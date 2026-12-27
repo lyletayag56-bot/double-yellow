@@ -19,6 +19,10 @@ jobs:
       url: ${{ steps.page.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+      - name: Switch Pages on if it is off
+        uses: actions/configure-pages@v5
+        with:
+          enablement: true
       - name: Collect the game
         run: mkdir site && cp -r index.html css src assets lib site/ && touch site/.nojekyll
       - uses: actions/upload-pages-artifact@v3
