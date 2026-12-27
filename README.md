@@ -2,6 +2,10 @@
 
 An original open-road racing game for one or two players on one screen. It runs in the browser with WebGL 2 and needs no install.
 
+**Play it:** https://lyletayag56-bot.github.io/double-yellow/
+
+Every push to `main` updates the live game (GitHub Pages, served from the root of `main`).
+
 ## Play locally
 
     node tools/serve.mjs 8080
