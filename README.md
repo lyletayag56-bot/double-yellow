@@ -31,6 +31,8 @@ Then open http://localhost:8080. Any static web server works.
 
 Press the camera key once for the view from inside. Player 1 looks out of the side windows with Q and E, player 2 with `[` and `]` (or 4 and 6 on the number pad), and a gamepad uses the right stick. Manual gears are on Z and X.
 
+The driver's hands act out what you do: the left presses the horn or flicks the light stalk, the right pulls the handbrake, changes gear and works the radio. Each move is a job in `_hands()` in `src/render/cockpit.js`.
+
 Interiors are built by `node tools/cars/cabin.mjs [car ...]` from each car's own body shape, and drawn by `src/render/cockpit.js`. Trim colours are the `TRIMS` table there. Rerun the builder after changing a car's body.
 
 ## Common changes

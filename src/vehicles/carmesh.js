@@ -30,8 +30,8 @@ export function loadCarGeometry(id) {
   }).catch(e => { cars.delete(id); throw e; }));
   return cars.get(id);
 }
-/** The driver's-eye interior: { meta, cab, wheel, hands, arm }. Loaded only for cars a player sits in. */
-export function loadCabin(id) { const k = id + '_in'; if (!cars.has(k)) cars.set(k, loadPack(new URL(`${k}.png`, BASE)).then(({ meta, arrays }) => ({ meta, ...Object.fromEntries(['cab', 'wheel', 'hands', 'arm'].map(n => [n, build(arrays, n, meta.scale)])) })).catch(e => { cars.delete(k); throw e; })); return cars.get(k); }
+/** The driver's-eye interior: { meta, cab, wheel, brake, shift, hand, arm }. The hand carries a second shape (aP2, aN2): open instead of gripping. Loaded only for cars a player sits in. */
+export function loadCabin(id) { const k = id + '_in'; if (!cars.has(k)) cars.set(k, loadPack(new URL(`${k}.png`, BASE)).then(({ meta, arrays }) => { const G = { meta, ...Object.fromEntries(['cab', 'wheel', 'brake', 'shift', 'hand', 'arm'].map(n => [n, build(arrays, n, meta.scale)])) }; G.hand.setAttribute('aP2', new THREE.BufferAttribute(Float32Array.from(arrays['hand.x.q'], v => v * meta.scale / 32767), 3)); G.hand.setAttribute('aN2', new THREE.BufferAttribute(arrays['hand.x.o'], 3, true)); return G; }).catch(e => { cars.delete(k); throw e; })); return cars.get(k); }
 /** -> { meta, rims:{ style:[lod0,lod1] }, disc, caliper }. Rims are unit radius and unit width, outer face toward +X. */
 export function loadWheels() {
   return wheels ||= loadPack(new URL('wheels.png', BASE)).then(({ meta, arrays }) => {
