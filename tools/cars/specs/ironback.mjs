@@ -1,0 +1,51 @@
+import { skin, V, K, S, shape, strip, path, track, cockpit, gtWing, deckLip, kitParts, smooth, shuts, badge, box4, bars, hoodScoop } from '../lib/common.mjs';
+import { smax } from '../lib/math.mjs';
+const wb = 3.18, F = wb / 2, R = 0.470;
+const dims = { length: 5.30, width: 2.26, height: 2.02, wheelbase: wb, trackF: track(1.125, 0.325, 0.025), trackR: track(1.130, 0.325, 0.025), wheelRF: R, wheelRR: R, rimRF: 0.235, rimRR: 0.235, tyreWF: 0.325, tyreWR: 0.325, cgH: 0.84 };
+export default {
+  id: 'ironback', dims, halfWidth: 1.02, box: [0, 0.02, -2.80, 1.28, 2.15, 2.75],
+  top: [[-2.7, 1.440], [-1.0, 1.430], [0, 1.415], [1.05, 1.410], [1.6, 1.375], [2.1, 1.300], [2.45, 1.200]], crown: [[-2.6, 0.01], [0.9, 0.01], [2.2, 0.04]], plan: [[-2.7, 0.985], [-1.6, 1.020], [-0.4, 0.955], [0.5, 0.955], [1.6, 1.015], [2.4, 0.945]],
+  waist: 1.06, sill: [[-2.7, 0.92], [-2.2, 0.78], [-1.0, 0.640], [0.8, 0.620], [1.7, 0.70], [2.4, 0.86]], tuckHi: [[-2.6, 0.03], [0, 0.05], [2.4, 0.04]], tuckLo: 0.050, kTop: [[-2.6, 0.05], [0, 0.07], [1.6, 0.12], [2.3, 0.12]],
+  nose: [[0.75, 2.33], [0.90, 2.42], [1.05, 2.45], [1.20, 2.435], [1.35, 2.38]], noseSweep: 0.15, nosePow: 3.2, kNose: 0.08, tail: [[0.8, -2.55], [1.0, -2.60], [1.4, -2.61], [1.6, -2.61]], tailSweep: 0.035, tailPow: 5, kTail: 0.04, kBot: 0.03,
+  humps: [{ z: 1.60, x: 0.86, h: 0.055, lz: 0.62, lx: 0.20, lo: 0.7 }], topLines: [{ pts: [[1.0, 0.44], [2.3, 0.36]], amp: 0.030, a: 0.05, b: 0.6, fade: 0.12 }],
+  arches: [{ z: F, y: R + 0.03, R: R + 0.125, xin: 0.62, flare: 0.112, w: 0.16, hi: [1.18, 1.42] }, { z: -F, y: R + 0.03, R: R + 0.125, xin: 0.60, flare: 0.112, w: 0.16, hi: [1.18, 1.44] }],
+  creases: [{ pts: [[-2.5, 1.20], [2.2, 1.15]], amp: 0.014, up: 0.08, dn: 0.05, fade: 0.2 }],
+  // open load bed
+  cut: (ax, y, z) => Math.max(smax(ax - 0.80, Math.abs(z + 1.80) - 0.72, 0.06), 1.02 - y), cutMat: S.trim, noArchCheck: true,
+  cab: { ws: [[1.13, 1.405], [0.46, 1.905]], bl: [[-0.955, 1.42], [-0.845, 1.92]], roof: [[-0.9, 1.965], [-0.3, 1.988], [0.2, 1.985], [0.5, 1.955]], w: [[-0.95, 0.830], [0, 0.850], [0.7, 0.830], [1.1, 0.780]], belt: 1.415, tumble: 0.22, sweepF: 0.10, sweepR: 0.02, bowF: 0.014, bowR: 0.004, bow: 0.004, crown: 0.025, kF: 0.075, kR: 0.055, kS: 0.065, floor: 1.1, z0: -0.94, kJ: 0.01 },
+  glass: { mRoof: 0.060, mFront: 0.052, mBack: 0.060, r: 0.024, rb: 0.02, pillars: [{ z: -0.34, k: -0.08, w: 0.030 }], sideTrim: S.trim, mA: 0.050, mC: 0.070, bl: [0.10, 0.86] },
+  regions: H => {
+    const { front, rear, side, top } = H;
+    return [
+      { name: 'roofpaint', mat: S.paint2, sd: (x, y, z) => 1.905 - y, where: skin, inset: 0 },
+      front('face', shape([[-0.72, 0.985, 0.04], [0.72, 0.985, 0.04], [0.80, 1.215, 0.05], [-0.80, 1.215, 0.05]]), S.carbon, { ...H.into(0.030), min: 0 }), front('grille', shape([[-0.40, 1.005, 0.02], [0.40, 1.005, 0.02], [0.42, 1.195, 0.02], [-0.42, 1.195, 0.02]]), S.mesh, { ...H.into(0.075), on: i => i.lab === 'face' }), front('sq1', box4(0.465, 1.110, 0.735, 1.190, 0.018), S.head, { ...H.into(0.012), min: 0, on: i => i.lab === 'face' }), front('sq2', box4(0.465, 1.015, 0.700, 1.080, 0.018), S.head, { ...H.into(0.012), min: 0, on: i => i.lab === 'face' }),
+      front('lower', shape([[-1.2, 0.5], [1.2, 0.5], [1.2, 0.925, 0], [-1.2, 0.925, 0]], 0), S.trim, { inset: 0.004, min: 0, on: i => i.lab !== 'under' }), rear('lampr', box4(0.800, 1.080, 0.955, 1.365, 0.02), S.carbon, { inset: 0.008, min: 0 }), ...[[1.270, 1.350, S.tail], [1.180, 1.255, S.tail], [1.095, 1.165, S.ind]].map(([a, b, m], i) => rear('st' + i, box4(0.818, a, 0.937, b, 0.012), m, { inset: 0.003, min: 0, on: j => j.lab === 'lampr' })), rear('low', shape([[-1.2, 0.5], [1.2, 0.5], [1.2, 0.985, 0], [-1.2, 0.985, 0]], 0), S.trim, { inset: 0.004, min: 0, on: i => i.lab !== 'under' }),
+      side('rocker', shape([[-3, 0.3], [3, 0.3], [3, 0.700], [-3, 0.720]], 0), S.trim, { inset: 0.004, on: i => i.lab !== 'under' && i.lab !== 'lower' && i.lab !== 'low' }), side('vent', shape([[0.72, 1.20, 0.02], [0.92, 1.20, 0.02], [0.96, 1.32, 0.02], [0.78, 1.32, 0.02]]), S.mesh, H.inward(0.03)), top('cowl', shape([[-0.76, 1.22], [0.76, 1.22], [0.74, 1.08], [-0.74, 1.08]], 0.02), S.trim, { inset: 0.005, on: i => i.tag !== 'cab' }), ...[0, 1].map(i => top('hv' + i, shape([[0.16, 1.90 - i * 0.22], [0.32, 1.89 - i * 0.22], [0.32, 1.76 - i * 0.22], [0.16, 1.77 - i * 0.22]], 0.02), S.mesh, H.down(0.02))),
+    ];
+  },
+  details: (H, half, extra, q) => {
+    const f = H.b.f, k = q > 1 ? 8 : 5, T = (pts, r = 0.026, m = S.paint2, g = half) => g.prim(K.tube(pts.length > 3 ? K.path(pts, 0.10) : pts, r, k), m, { crease: 80 }); cockpit(H, half, extra, q, { x: 0.40, y: 0.94, z: 0.06, recline: 0.24, dashZ: 0.74, dashY: 1.38, z0: -0.86, z1: 1.08, floor: 0.74, wheelY: 0.40, wheelZ: 0.44, h: 0.60 });
+    // front: skid plate, tube bumper, tow points
+    half.prim(K.outward(K.loft([[[0, 0.97, 2.50], [0.50, 0.97, 2.47]], [[0, 0.78, 2.44], [0.52, 0.78, 2.40]], [[0, 0.52, 2.02], [0.46, 0.52, 2.02]], [[0, 0.46, 1.55], [0.42, 0.46, 1.55]]].map(r => [...r, ...r.slice().reverse().map(p => [p[0], p[1] + 0.014, p[2] - 0.014])]))), S.chrome, { crease: 25 }); T([[0, 1.02, 2.58], [0.55, 1.02, 2.55], [0.66, 0.96, 2.49], [0.62, 0.80, 2.36]], 0.027, S.trim); T([[0, 1.02, 2.58], [0, 0.84, 2.49]], 0.022, S.trim, extra); for (const x of [0.16, 0.42]) K.roundLamp(half, q, [x, 0.905, 2.545], [0, 0, 1], 0.068, { bezel: S.trim, dome: 0.3, depth: 0.07 });
+    bars(H, half, q, { ys: [1.04, 1.08, 1.12, 1.16], x1: 0.405, depth: 0.045, th: 0.014, d: 0.03 });
+    // long-travel suspension
+    for (const z of [F]) { for (const dz of [0.17, -0.17]) { T([[0.40, 0.60, z + dz], [0.86, 0.47, z + dz * 0.25]], 0.028, S.disc); T([[0.44, 0.80, z + dz * 0.8], [0.84, 0.60, z + dz * 0.25]], 0.022, S.disc); } T([[0.52, 1.08, z - 0.06], [0.74, 0.52, z - 0.02]], 0.050, S.paint2); T([[0.0, 0.52, z], [0.86, 0.47, z]], 0.030, S.under); }
+    T([[0, R + 0.02, -F], [0.88, R, -F]], 0.055, S.under); extra.prim(K.rbox(0.36, 0.34, 0.36, 0.13, 2), S.under, { xf: K.move(0, R + 0.02, -F) }); T([[0.40, 0.70, -0.62], [0.74, R - 0.02, -F + 0.05]], 0.040, S.disc); T([[0.70, 1.30, -1.10], [0.76, 0.52, -F + 0.12]], 0.046, S.paint2); T([[0.66, 1.34, -1.24], [0.72, 0.52, -F + 0.02]], 0.040, S.chrome);
+    // chase rack, twin spares, light bar
+    T([[0.80, 1.02, -1.14], [0.80, 1.62, -1.14], [0.74, 1.90, -1.10], [0.60, 1.97, -1.08], [0, 1.985, -1.06]], 0.030); T([[0.78, 1.72, -1.13], [0.78, 1.02, -2.42]], 0.027); T([[0.79, 1.28, -1.14], [0.0, 1.28, -1.14]], 0.022); T([[0.76, 1.84, -1.11], [0.0, 1.10, -1.14]], 0.022);
+    for (const [y, z, a] of [[1.34, -1.72, 0.62], [1.30, -2.06, 0.62]]) { const n = [0, Math.cos(a), -Math.sin(a)]; extra.prim(K.lathe([[0.24, 0.13], [0.40, 0.15], [0.455, 0.11], [0.462, 0], [0.455, -0.11], [0.40, -0.15], [0.24, -0.13]], [0, y, z], n, q > 1 ? 28 : 14, true), S.tyre, { crease: 35 }); extra.prim(K.lathe([[0.245, 0.12], [0.225, 0.10], [0.20, 0.0], [0.09, 0.02], [0.0004, 0.03]], [0, y, z], n, q > 1 ? 28 : 14, true), S.rim, { crease: 40 }); }
+    half.prim(K.rbox(1.20, 0.075, 0.07, 0.02, 1), S.trim, { xf: K.move(0, 2.065, 0.40) }); half.prim(K.rbox(1.14, 0.050, 0.012, 0.004, 1), S.head, { xf: K.move(0, 2.065, 0.438) }); half.prim(K.tube([[0.52, 1.95, 0.36], [0.52, 2.06, 0.40]], 0.014, 5), S.trim); half.prim(K.rbox(0.13, 0.05, 0.03, 0.01, 1), S.ind, { xf: K.move(0.30, 2.02, -1.09) }); extra.prim(K.rbox(0.30, 0.055, 0.03, 0.01, 1), S.tail, { xf: K.move(0, 2.02, -1.09) });
+    K.mirror(half, q, { p: [1.045, 1.545, 0.72], arm: [0.850, 1.445, 0.76], s: [0.20, 0.22, 0.11], mat: S.trim, pinch: 0.2 }); K.exhaust(half, q, [0.62, 0.875, -2.60], 0.050, { len: 0.22 }); K.plate(extra, f, 'rear', 1.055, { z: -2.625, tilt: 0 }); half.prim(K.rbox(1.5, 0.13, 0.09, 0.03, 1), S.trim, { xf: K.move(0, 0.945, -2.62) }); for (const z of [0.98, -2.24]) half.prim(K.rbox(0.36, 0.34, 0.010, 0.004, 1), S.trim, { xf: K.move(0.94, 0.52, z) });
+    if (q > 1) {
+      shuts(H, half, { doors: [[[0.86, 0.71], [0.88, 1.05, 0.1], [0.82, 1.40]], [[0.86, 0.715], [-0.36, 0.725, 0.05], [-0.40, 1.05, 0.1], [-0.38, 1.41]]], hood: [[[0, 2.36], [0.66, 2.29, 0.05], [0.74, 1.5, 0.2], [0.76, 1.18]]], rear: [[[0.775, 1.42], [0.775, 1.00, 0.02], [0, 1.000]]], w: 0.008 }); K.handle(half, 2, f, -0.24, 1.300, { len: 0.17, h: 0.034, mat: S.trim }); extra.prim(K.rbox(0.20, 0.045, 0.02, 0.008, 1), S.trim, { xf: K.move(0, 1.300, -2.618) }); badge(half, f, 'front', 1.265, 0.046, { sides: 6 });
+      K.wiper(extra, H.b, () => 1.10, 0.05, 0.64); K.wiper(extra, H.b, () => 1.10, -0.58, -0.05); extra.prim(K.tube([[-0.76, 1.92, -1.10], [-0.80, 2.60, -1.28]], 0.005, 4), S.trim);
+    }
+  },
+  parts: {
+    spoiler: { lip: (H, h, e, q) => { h.prim(K.rbox(1.72, 0.035, 0.16, 0.014, 1), S.trim, { xf: K.move(0, 1.455, -2.56) }); }, duck: (H, h, e, q) => deckless(h, q), gt: (H, h, e, q) => gtWing(H, h, q, { z: -2.12, y: 1.95, span: 0.98, chord: 0.36, footX: 0.88, base: { p: [0.88, 1.43, -2.3] }, plateH: 0.24 }) },
+    kit: { sport: (H, h, e, q) => { h.prim(K.tube([[0.98, 0.66, 0.92], [0.98, 0.66, -0.92]], 0.036, 8), S.trim, { crease: 80 }); for (const z of [0.6, -0.6]) h.prim(K.tube([[0.98, 0.66, z], [0.82, 0.70, z]], 0.02, 5), S.trim); }, race: (H, h, e, q) => { h.prim(K.tube([[1.00, 0.62, 0.90], [1.00, 0.62, -0.90]], 0.038, 8), S.trim, { crease: 80 }); for (const z of [0.6, -0.6]) h.prim(K.tube([[1.00, 0.62, z], [0.82, 0.70, z]], 0.02, 5), S.trim); h.prim(K.tube(K.path([[0, 1.30, 2.60], [0.62, 1.30, 2.56], [0.74, 1.20, 2.50], [0.70, 1.00, 2.50]], 0.06), 0.028, 8), S.trim, { crease: 80 }); for (const x of [0.18, 0.50]) K.roundLamp(h, q, [x, 1.405, 2.56], [0, 0, 1], 0.082, { bezel: S.trim, dome: 0.3, depth: 0.09 }); } },
+    hood: { scoop: (H, h, e, q) => hoodScoop(H, h, q, { z0: 2.00, z1: 1.40, w: 0.24, h: 0.09 }) },
+  },
+  meta: () => ({ exhausts: [[0.62, 0.875, -2.61], [-0.62, 0.875, -2.61]], headlights: [[0.60, 1.12, 2.40], [-0.60, 1.12, 2.40]], taillights: [[0.878, 1.26, -2.61], [-0.878, 1.26, -2.61]] }),
+};
+const deckless = (h, q) => { h.prim(K.outward(K.loft([0, 0.5, 1].map(t => [[0.94 * t, 1.430, -2.42], [0.94 * t, 1.475, -2.50], [0.94 * t, 1.560 - 0.03 * t, -2.66], [0.94 * t, 1.535 - 0.03 * t, -2.665], [0.94 * t, 1.425, -2.58]]))), S.paint, { crease: 30 }); };

@@ -1,0 +1,14 @@
+<!DOCTYPE html><meta charset="utf-8"><title>check</title><script type="importmap">{"imports":{"three":"../../lib/three.module.min.js"}}</script>
+<script type="module">
+import { loadCarGeometry, loadWheels, makeTyre } from '../../src/vehicles/carmesh.js'; import { CARS, MAKES } from '../../src/data/cars.js';
+const out = [], bad = [];
+const test = (n, g, maxMat = 19) => { const p = g.attributes.position.array, N = g.attributes.normal, m = g.attributes.aMat.array, ix = g.index.array, nv = p.length / 3; for (const k of ['position', 'normal', 'uv', 'aMat', 'aAO']) if (!g.attributes[k] || g.attributes[k].count !== nv) bad.push(`${n}: ${k} missing or wrong length`); let e = 0, z = 0; for (let i = 0; i < ix.length; i++) if (ix[i] >= nv) e++; for (let i = 0; i < nv; i++) { if (!Number.isFinite(p[i * 3])) e++; const l = Math.hypot(N.getX(i), N.getY(i), N.getZ(i)); if (l < 0.9 || l > 1.1) z++; if (m[i] > maxMat) e++; } if (e) bad.push(`${n}: ${e} bad entries`); if (z > nv * 0.002) bad.push(`${n}: ${z} short normals of ${nv}`); return ix.length / 3; };
+try {
+  for (const c of CARS) {
+    const g = await loadCarGeometry(c.id), row = { id: c.id, body: g.body.map((b, i) => test(`${c.id} body${i}`, b)), glass: g.glass.map((b, i) => test(`${c.id} glass${i}`, b)), parts: 0 }; for (const [k, s] of Object.entries(g.parts)) for (const [n, b] of Object.entries(s)) { test(`${c.id} ${k}:${n}`, b); row.parts++; if (!c.parts[k].includes(n)) bad.push(`${c.id} data lacks ${k}:${n}`); }
+    for (const k of ['spoiler', 'kit', 'hood']) if (!c.parts[k].includes(c.defaults[k])) bad.push(`${c.id} default ${k} ${c.defaults[k]} missing`); const b = g.body[0].boundingBox; row.size = [b.max.x - b.min.x, b.max.y - b.min.y, b.max.z - b.min.z].map(x => +x.toFixed(2)); row.minY = +b.min.y.toFixed(3);
+    const d = c.dims; for (const [R, r, w] of [[d.wheelRF, d.rimRF, d.tyreWF], [d.wheelRR, d.rimRR, d.tyreWR]]) for (const l of [0, 1, 2]) test(`${c.id} tyre`, makeTyre(R, r, w, c.tyre, l)); if (c.colors.length !== 8) bad.push(c.id + ' colours'); if (!MAKES[c.make]) bad.push(c.id + ' make'); if (!/^#[0-9a-f]{6}$/.test(c.defaults.paint)) bad.push(c.id + ' paint'); out.push(row);
+  }
+  const w = await loadWheels(); for (const [n, l] of Object.entries(w.rims)) l.forEach((g, i) => test(`rim ${n} ${i}`, g)); test('disc', w.disc); test('caliper', w.caliper); for (const c of CARS) if (!w.rims[c.defaults.rim]) bad.push(`${c.id} rim ${c.defaults.rim}`); window.R = { out, bad, rims: Object.keys(w.rims) };
+} catch (e) { window.R = { out, bad: [...bad, String(e.stack || e)], rims: [] }; } document.title = 'ready';
+</script>

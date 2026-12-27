@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Double Yellow: sound bench</title>
+<style>
+:root{color-scheme:dark;--road:#17181a;--kerb:#232528;--line:#f2c230;--paint:#eceae4;--dim:#9a9a94}
+*{box-sizing:border-box}
+body{margin:0;background:var(--road);color:var(--paint);font:15px/1.45 system-ui,sans-serif;padding:24px clamp(16px,4vw,48px) 80px;max-width:1180px}
+h1{font-size:22px;margin:0 0 4px}h2{font-size:15px;margin:34px 0 10px;padding-top:12px;border-top:2px solid var(--line)}
+p{margin:0 0 14px;color:var(--dim);max-width:70ch}
+button,select{font:inherit;color:inherit;background:var(--kerb);border:1px solid #3a3d41;border-radius:4px;padding:7px 12px;cursor:pointer}
+button:hover{border-color:var(--line)}button.on,button:active{background:var(--line);color:#17181a;border-color:var(--line)}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--paint);outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px 24px}
+label{display:grid;grid-template-columns:104px 1fr 48px;gap:10px;align-items:center;font-size:14px}
+label output{text-align:right;color:var(--dim);font-variant-numeric:tabular-nums}
+input[type=range]{accent-color:var(--line);width:100%;min-width:0}
+canvas{width:100%;height:120px;background:#0e0f10;border-radius:4px;display:block;margin-top:14px}
+#state{color:var(--line);font-variant-numeric:tabular-nums}
+</style>
+<h1>Sound bench</h1>
+<p>Every sound in the game on one page. Press start first; browsers only allow audio after a click. Automated checks live in <code>tools/audio/test.mjs</code>.</p>
+<div class="row"><button id="start">Start audio</button><span id="state">not started</span></div>
+<canvas id="scope" width="1100" height="120"></canvas>
+
+<h2>Engine</h2>
+<div class="row"><select id="layout" aria-label="Layout"></select><button id="pull">Pull through the gears</button><button id="limit">Limiter</button><button id="fire">Backfire</button><button id="traffic">Six opponents pass</button></div>
+<div class="grid" id="engine" style="margin-top:14px"></div>
+<h2>Tyres</h2>
+<div class="row"><select id="surface" aria-label="Surface"></select></div>
+<div class="grid" id="tyres" style="margin-top:14px"></div>
+<h2>Places</h2><div class="grid" id="places"></div>
+<h2>Radio</h2>
+<div class="row" id="radio"></div><p id="now" style="margin-top:12px">Nothing playing</p>
+<h2>One-shots</h2><div class="row" id="shots"></div>
+<h2>Mixer</h2><div class="grid" id="mixer"></div>
+
+<script type="module">
+import { AudioEngine, SOUND_NAMES, LAYOUT_IDS } from '../../src/audio/audio.js';
+const $ = id => document.getElementById(id), au = window.audio = new AudioEngine({ base: '../../' });
+const S = { rpm: 900, throttle: 0, speed: 0, tone: .5, turbo: 0, supercharger: 0, skid: 0, spin: 0, tspeed: 20, wet: 0, limiter: false, auto: null };
+const slider = (box, name, key, max, on, init = S[key] || 0, min = 0) => {
+  const l = document.createElement('label'), i = Object.assign(document.createElement('input'), { type: 'range', min, max, step: max > 100 ? 10 : .01, value: init }), o = document.createElement('output');
+  const show = () => (o.textContent = max > 10 ? Math.round(i.value) : (+i.value).toFixed(2)); i.oninput = () => { S[key] = +i.value; show(); on && on(+i.value); };
+  l.append(name, i, o); $(box).append(l); show(); i.set = v => { i.value = v; S[key] = v; show(); }; return i;
+};
+for (const id of LAYOUT_IDS) $('layout').append(new Option(id, id)); $('layout').value = 'v8x';
+for (const s of ['asphalt', 'dirt', 'gravel', 'grass', 'sand', 'snow', 'water']) $('surface').append(new Option(s, s));
+let engine, tyres, others = [], red = 7000; const build = () => { if (engine) engine.dispose(); red = $('layout').value === 'ev' ? 15000 : 7600; rpm.max = red * 1.05; engine = au.createEngine({ layout: $('layout').value, redline: red, idle: 850, turbo: S.turbo, supercharger: S.supercharger, tone: S.tone }); };
+const rpm = slider('engine', 'rpm', 'rpm', 8000, null, 900, 0), thr = slider('engine', 'throttle', 'throttle', 1), spd = slider('engine', 'speed m/s', 'speed', 90);
+slider('engine', 'tone', 'tone', 1, build, .5); slider('engine', 'turbo', 'turbo', 1, build); slider('engine', 'blower', 'supercharger', 1, build);
+slider('tyres', 'skid', 'skid', 1); slider('tyres', 'spin', 'spin', 1); slider('tyres', 'speed m/s', 'tspeed', 80, null, 20); slider('tyres', 'wet', 'wet', 1);
+for (const k of ['wind', 'birds', 'sea', 'city', 'crickets', 'rain', 'crowd']) slider('places', k, 'a_' + k, 1, v => au.setAmbience({ [k]: v }));
+for (const [k, v] of Object.entries(au.levels)) slider('mixer', k, 'v_' + k, 1, x => au.setVolumes({ [k]: x }), v);
+for (const n of SOUND_NAMES) { const b = document.createElement('button'); b.textContent = n; b.onclick = () => au.play(n); $('shots').append(b); }
+const rb = (t, f) => { const b = document.createElement('button'); b.textContent = t; b.onclick = f; $('radio').append(b); return b; };
+au.music.stations.forEach((s, i) => rb(s.name, () => au.music.setStation(i))); rb('Previous', () => au.music.prev()); rb('Next', () => au.music.next()); rb('Garage', () => au.music.setMenu(!au.music.menu)); rb('Off', () => au.music.setStation(-1));
+au.music.onChange(n => ($('now').textContent = n ? `${n.stationName || 'Garage'}: ${n.title} by ${n.artist}` : 'Nothing playing'));
+$('layout').onchange = build; $('fire').onclick = () => engine && engine.backfire(); $('limit').onclick = e => { S.limiter = !S.limiter; e.target.classList.toggle('on', S.limiter); };
+$('pull').onclick = () => { S.auto = { t: 0, gear: 1 }; };
+$('traffic').onclick = () => { others.forEach(o => o.v.dispose()); others = LAYOUT_IDS.slice(1, 7).map((id, i) => ({ v: au.createEngine({ layout: id, detail: 'lite', redline: 7500, idle: 900 }), x: 4 + i * 1.4, z: -120 - i * 55, s: 42 + i * 5, r: 4200 + i * 420 })); };
+let ana, buf; $('start').onclick = async () => { const ok = await au.unlock(); if (!ok) { $('state').textContent = 'no audio here'; return; } if (!engine) { build(); tyres = au.createTyres(0); ana = au.ctx.createAnalyser(); ana.fftSize = 2048; au.master.connect(ana); buf = new Float32Array(2048); } };
+let last = performance.now(); const g = $('scope').getContext('2d');
+(function frame(now) {
+  const dt = Math.min(.05, (now - last) / 1000 || 0); last = now; requestAnimationFrame(frame);
+  if (S.auto && engine) { const a = S.auto; a.t += dt; thr.set(1); rpm.set(S.rpm + dt * red * (.62 / a.gear)); spd.set(Math.min(85, S.speed + dt * 9)); if (S.rpm > red * .97) { if (++a.gear > 5) { S.auto = null; thr.set(0); } else { engine.shift(true); rpm.set(red * .66); } } }
+  else if (S.throttle < .02 && S.rpm > 900 && document.activeElement !== rpm) rpm.set(Math.max(900, S.rpm - dt * red * .22));
+  if (engine) engine.update({ rpm: S.rpm, throttle: S.throttle, load: S.throttle, gear: 3, speed: S.speed, slip: 0, limiter: S.limiter, owner: 0, pos: [0, 0, 0], vel: [0, 0, 0] });
+  if (tyres) tyres.update({ skid: S.skid, spin: S.spin, surface: $('surface').value, speed: S.tspeed, wet: S.wet });
+  for (const o of others) { o.z += o.s * dt; o.v.update({ rpm: o.r, throttle: 1, load: 1, speed: o.s, owner: -1, pos: [o.x, 0, o.z], vel: [0, 0, o.s] }); }
+  if (au.ctx) $('state').textContent = `${au.ctx.state}, ${Math.round(au.progress * 100)}% built${au.ready ? ', ready' : ''}`;
+  if (ana) { ana.getFloatTimeDomainData(buf); g.clearRect(0, 0, 1100, 120); g.strokeStyle = '#f2c230'; g.beginPath(); for (let i = 0; i < 1100; i++) g.lineTo(i, 60 - buf[i] * 56); g.stroke(); }
+})(last);
+</script>
+</html>
