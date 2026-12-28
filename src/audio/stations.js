@@ -1,17 +1,15 @@
-// Radio stations and their tracks. All music is original, composed and rendered by tools/audio. Lengths are in seconds.
+// The stations on Sorrel Island. The songs are real ones by independent artists: see songs.js and assets/music/CREDITS.md.
+// freq is the place on the dial, who the person in data/missions.js that runs the station.
+import { SONGS } from './songs.js';
 export const STATIONS = [
-  { id: 'lantern', name: 'Lantern FM 98.6', dj: 'Dez', tagline: 'Windows down, volume up.', tracks: [
-    { title: 'Longspan', artist: 'Pier Eleven', file: 'assets/music/lantern_longspan.mp3', seconds: 143 },
-    { title: 'Green Wave', artist: 'Saffron Relay', file: 'assets/music/lantern_greenwave.mp3', seconds: 144 },
-  ] },
-  { id: 'lowtide', name: 'Low Tide 88.1', dj: 'Tobias', tagline: 'Old records for slow roads.', tracks: [
-    { title: 'Kettle Lake, 6 a.m.', artist: 'Mothwing', file: 'assets/music/lowtide_kettle.mp3', seconds: 143 },
-    { title: 'Salt on the Dash', artist: 'The Slow Ferries', file: 'assets/music/lowtide_salt.mp3', seconds: 141 },
-  ] },
-  { id: 'gravel', name: 'Gravel Radio', dj: 'Ines', tagline: 'Pace notes and bad manners.', tracks: [
-    { title: "Don't Cut", artist: 'Loose Surface', file: 'assets/music/gravel_dontcut.mp3', seconds: 140 },
-    { title: 'Flat Over Crest', artist: 'Hex Wrench Choir', file: 'assets/music/gravel_flatovercrest.mp3', seconds: 140 },
-  ] },
+  { id: 'lowtide', name: 'Low Tide', freq: 88.1, who: 'tobias', dj: 'Tobias', plays: 'Slow beats for slow roads', tracks: SONGS.lowtide },
+  { id: 'gravel', name: 'Gravel Radio', freq: 93.3, who: 'ines', dj: 'Ines', plays: 'Drum and bass, phonk, big bass', tracks: SONGS.gravel },
+  { id: 'lantern', name: 'Lantern FM', freq: 98.6, who: 'dez', dj: 'Dez', plays: 'Dance, house and future bass', tracks: SONGS.lantern },
+  { id: 'taillight', name: 'Taillight', freq: 104.3, who: 'juno', dj: 'Juno', plays: 'Synthwave for night drives', tracks: SONGS.taillight },
 ];
-// Seamless bed for menus and the garage. start and length mark the loop inside the file.
-export const MENU_LOOP = { title: 'Drip Tray', artist: 'Bay Four', file: 'assets/music/garage.mp3', start: 1, length: 72 };
+/** Plays in the menus and the garage. */
+export const MENU = { id: 'menu', tracks: SONGS.menu };
+/** 98.6, or 100.35 where a station needs it. */
+export const mhz = f => f.toFixed(Math.abs(f * 10 - Math.round(f * 10)) > .01 ? 2 : 1);
+/** The name with the frequency behind it, unless it is in there already. */
+export const label = s => s.freq && !s.name.includes(mhz(s.freq)) ? `${s.name} ${mhz(s.freq)}` : s.name;

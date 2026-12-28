@@ -58,7 +58,7 @@ export class AudioEngine {
   /** Touch screens only allow sound when the finger lifts, so keep trying on later gestures until the context runs. */
   _nag() {
     if (typeof document === 'undefined') return; const on = ['pointerup', 'touchend', 'click', 'keydown'], off = () => on.forEach(e => document.removeEventListener(e, f, true));
-    const f = () => { if (!this.ctx || this.running) return off(); this.ctx.resume().then(() => { if (this.running) { off(); if (this.music._audible()) this.music._play(); } }).catch(() => {}); }; on.forEach(e => document.addEventListener(e, f, true));
+    const f = () => { if (!this.ctx || this.running) return off(); this.ctx.resume().then(() => { if (this.running) { off(); this.music._wake(); } }).catch(() => {}); }; on.forEach(e => document.addEventListener(e, f, true));
   }
   async _boot() {
     this.builder = new Builder({ workers: this.workers }); await this._wake(); if (!this.running) this._nag();
@@ -99,7 +99,7 @@ export class AudioEngine {
   setVolumes(v = {}) { for (const k in LEVELS) if (Number.isFinite(+v[k]) && v[k] !== null) this.levels[k] = clamp(+v[k], 0, 1); this._applyVolumes(0.05); }
   _gainOf(k) { return Math.pow(this.levels[k], k === 'master' ? 1.3 : 1.7) * TRIM[k]; }
   _musicLevel() { return this._gainOf('master') * this._gainOf('music') * (1 - this.music.ducked); }
-  _applyVolumes(tau) { if (!this.bus) return; const t = this.ctx.currentTime, put = (p, g) => (tau ? p.setTargetAtTime(g, t, tau) : (p.value = g)); put(this.master.gain, this._gainOf('master')); for (const k in this.bus) put(this.bus[k].gain, this._gainOf(k)); }
+  _applyVolumes(tau) { if (!this.bus) return; const t = this.ctx.currentTime, put = (p, g) => (tau ? p.setTargetAtTime(g, t, tau) : (p.value = g)); put(this.master.gain, this._gainOf('master')); for (const k in this.bus) put(this.bus[k].gain, this._gainOf(k)); this.music._level(); }
   /** One listener per viewport. layout 'v' is side by side, 'h' is top and bottom. */
   setListeners(list, opt = {}) {
     if (!Array.isArray(list) || !list.length) return; if (opt.layout) this.split = opt.layout === 'h' ? 'h' : 'v';
@@ -156,5 +156,5 @@ export class AudioEngine {
   suspend() { this.music._suspend(); if (this.ctx && !this.offline && this.ctx.state === 'running') return this.ctx.suspend().catch(() => {}); return Promise.resolve(); }
   async resume() { await this._wake(); this.music._resume(); return this.running; }
   /** Tear everything down. The object cannot be used again. */
-  close() { clearInterval(this.timer); for (const v of [...this.voices]) v.dispose(); this.music.setStation(-1); this.music.setMenu(false); if (this.builder) this.builder.close(); if (this.ctx && this.ctx.close && !this.offline) this.ctx.close().catch(() => {}); }
+  close() { clearInterval(this.timer); for (const v of [...this.voices]) v.dispose(); this.music.setMenu(false); this.music.tune(''); if (this.builder) this.builder.close(); if (this.ctx && this.ctx.close && !this.offline) this.ctx.close().catch(() => {}); }
 }

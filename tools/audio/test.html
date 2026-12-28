@@ -56,8 +56,8 @@ for (const k of ['wind', 'birds', 'sea', 'city', 'crickets', 'rain', 'crowd']) s
 for (const [k, v] of Object.entries(au.levels)) slider('mixer', k, 'v_' + k, 1, x => au.setVolumes({ [k]: x }), v);
 for (const n of SOUND_NAMES) { const b = document.createElement('button'); b.textContent = n; b.onclick = () => au.play(n); $('shots').append(b); }
 const rb = (t, f) => { const b = document.createElement('button'); b.textContent = t; b.onclick = f; $('radio').append(b); return b; };
-au.music.stations.forEach((s, i) => rb(s.name, () => au.music.setStation(i))); rb('Previous', () => au.music.prev()); rb('Next', () => au.music.next()); rb('Garage', () => au.music.setMenu(!au.music.menu)); rb('Off', () => au.music.setStation(-1));
-au.music.onChange(n => ($('now').textContent = n ? `${n.stationName || 'Garage'}: ${n.title} by ${n.artist}` : 'Nothing playing'));
+au.music.stations.forEach(s => rb(s.name, () => au.music.tune(s.id))); rb('Previous', () => au.music.skip(-1)); rb('Next', () => au.music.skip()); rb('Garage', () => au.music.setMenu(!au.music.menu)); rb('Off', () => au.music.tune(''));
+au.music.onChange(n => ($('now').textContent = n ? `${n.stationName || 'Garage'}: ${n.line}` : 'Nothing playing'));
 $('layout').onchange = build; $('fire').onclick = () => engine && engine.backfire(); $('limit').onclick = e => { S.limiter = !S.limiter; e.target.classList.toggle('on', S.limiter); };
 $('pull').onclick = () => { S.auto = { t: 0, gear: 1 }; };
 $('traffic').onclick = () => { others.forEach(o => o.v.dispose()); others = LAYOUT_IDS.slice(1, 7).map((id, i) => ({ v: au.createEngine({ layout: id, detail: 'lite', redline: 7500, idle: 900 }), x: 4 + i * 1.4, z: -120 - i * 55, s: 42 + i * 5, r: 4200 + i * 420 })); };

@@ -24,7 +24,8 @@ Then open http://localhost:8080. Any static web server works.
 | `src/game/` | Simulation, racing lines, computer drivers, races, scoring, save data, cameras |
 | `src/data/` | Cars, events, challenges, story missions |
 | `src/ui/`, `src/audio/` | Interface and sound |
-| `tools/world`, `tools/cars`, `tools/tex`, `tools/audio` | Generators that made the island, cars, textures and music |
+| `tools/world`, `tools/cars`, `tools/tex` | Generators that made the island, cars and textures |
+| `tools/audio` | Prepares the songs for the radio, and tests the sound |
 | `tools/test/` | Automated tests |
 
 ## Driver's seat
@@ -68,6 +69,21 @@ Press T while driving (D-pad up on a gamepad). Drag the sun along the day, pick 
 
 Rain and snow take grip by type of tyre (`weatherGrip()` in `src/vehicles/physics.js`). Rivals brake earlier, everyday drivers slow down and switch their lights on, and people put up umbrellas. An event's `hour`, `cover` and `wet`, or `sky: 'storm'`, are its planned conditions.
 
+## Radio
+
+Press J while driving (D-pad left on a gamepad, the FM button on a phone) to open the radio, N for the next station and K for the next song. Four stations belong to the island. Live FM finds real stations by country, kind or name and plays them as they are on air; the ones you keep join the island's. While a live station is on, N goes along the list it was picked from and passes over stations that do not answer.
+
+| File | What it does |
+|---|---|
+| `src/audio/music.js` | The radio: songs that run into each other, stations that play on while nobody listens, live streams, music for the menus |
+| `src/audio/stations.js`, `songs.js` | The island's stations. The second one is written by `tools/audio/songs.py`. |
+| `src/audio/live.js` | Asks the open [Radio Browser](https://www.radio-browser.info/) directory for real stations and tidies up what comes back. Nothing is asked before somebody picks Live FM. |
+| `src/ui/radio.js` | The panel with the tuner dial, the list of countries, the song credits |
+
+Add a song: check that its licence allows games, put it into `tools/audio/songs.json` and run `python3 tools/audio/songs.py`. That evens out the loudness, writes `songs.js`, and adds the artist to `assets/music/CREDITS.md`, which the licences ask for.
+
+Live streams play outside the game's own mixer, because most stations do not let a web page touch their sound. A page on https can only play stations on https, so the others are left out, and so are broadcasters who refuse web pages (`CLOSED` in `live.js`).
+
 ## The lookout on Mount Orrin
 
 Summit Road climbs to a terrace 603 m up. `tools/world/summit.py` shapes the road and the ground (it runs as part of `carve.py`), and the rest is built from one plan:
@@ -102,6 +118,8 @@ Brown signs on the quickest way up are placed by `src/world/props.js` from the r
     node tools/test/grip.test.mjs         # braking and cornering on dry, wet and snowy roads
     node tools/test/events.test.mjs 0/1 snow       # or "rain": every course again on slippery roads
     node tools/test/sky.mjs               # real keys, mouse and gamepad on the time and weather panel
+    node tools/test/radio.mjs             # the radio with keys, mouse, gamepad and touch; good and broken live stations
+    node tools/audio/test.mjs             # everything that makes a sound, and every song
     node tools/test/input.mjs             # real key presses through the menus and two-player driving
     node tools/test/lookout.mjs           # real key presses at the lookout, alone and with two players
 
@@ -109,5 +127,8 @@ Append `?q=low`, `medium`, `high` or `ultra` to the address to force a graphics 
 
 ## Credits
 
-Everything in the game was made for it: the island, cars, characters, textures, sounds and music.
-Third-party pieces: three.js (MIT), Overpass and Barlow Condensed (SIL Open Font License).
+The island, cars, characters, textures and sounds were made for the game.
+
+The songs are by independent artists who let everybody use their work, under CC BY or CC0: see [`assets/music/CREDITS.md`](assets/music/CREDITS.md), or Settings > Sound > Songs and credits in the game.
+
+Third-party pieces: three.js (MIT), Overpass and Barlow Condensed (SIL Open Font License). Live stations are listed by [Radio Browser](https://www.radio-browser.info/) and belong to their broadcasters.
