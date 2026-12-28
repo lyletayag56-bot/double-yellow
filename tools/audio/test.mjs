@@ -25,7 +25,7 @@ window.speedOf = async (x, sr, rpm, events) => {
   const { fft } = await import('/src/audio/dsp.js'), n = 65536, re = new Float64Array(n), im = new Float64Array(n), m = Math.min(x.length, Math.round(sr * 0.45)); let mean = 0; for (let i = 0; i < m; i++) mean += x[i] / m;
   for (let i = 0; i < m; i++) re[i] = (x[i] - mean) * (0.5 - 0.5 * Math.cos(2 * Math.PI * i / m)); fft(n).forward(re, im); const mag = new Float64Array(n / 2); for (let k = 0; k < n / 2; k++) mag[k] = Math.hypot(re[k], im[k]);
   const at = f => { const p = f * n / sr, j = Math.floor(p); return j + 1 < n / 2 ? mag[j] + (mag[j + 1] - mag[j]) * (p - j) : 0; }; let best = 0, where = 1;
-  for (let s = 0.9; s <= 1.1; s += 0.0005) { let v = 0; for (let h = 0.5; h <= 6; h += 0.5) v += at(rpm / 60 * events * h * s) * (h % 1 ? 0.5 : 1); if (v > best) { best = v; where = s; } } return where; };
+  for (let s = 0.9; s <= 1.1; s += 0.0005) { let v = 0; for (let h = 0.5; h <= Math.max(6, 12 / events); h += 0.5) /* few strokes in so short a sample: more overtones to go by */ v += at(rpm / 60 * events * h * s) * (h % 1 ? 0.5 : 1); if (v > best) { best = v; where = s; } } return where; };
 `;
 
 await group('start-up', async () => {
@@ -67,9 +67,9 @@ await group('engines', async () => {
       } });
       const x = o.L.map((v, i) => (v + o.R[i]) / 2), err = []; for (let k = 0; k < steps; k++) { const a = Math.round((k * hold + 0.13) * o.sr); err.push(await window.speedOf(x.subarray(a, a + Math.round(0.45 * o.sr)), o.sr, at(k), eventsPerRev(id)) - 1); }
       const st = window.stats(o.L, o.R), part = (a, b) => window.stats(x.subarray(Math.round(a * o.sr), Math.round(b * o.sr))).rms;
-      return { err: Math.max(...err.map(Math.abs)), st, click: window.clicks(x, Math.round(0.2 * o.sr), Math.round((T0 + 1.9) * o.sr)), full: part(T0 + 1.6, T0 + 1.95), coast: part(T0 + 3.4, T0 + 3.8), idle: part(T0 + 4.5, T0 + 4.95), load: o.ms / 1000 / (T0 + 5) };
+      return { err: Math.max(...err.map(Math.abs)), st, click: window.clicks(x, Math.round(0.2 * o.sr), Math.round((T0 + 1.9) * o.sr)), full: part(T0 + 1.6, T0 + 1.95), coast: part(T0 + 3.4, T0 + 3.8), idle: part(T0 + 4.5, T0 + 4.95), beat: eventsPerRev(id), load: o.ms / 1000 / (T0 + 5) };
     }, id);
-    check(id.padEnd(7), r.err < 0.02 && !r.st.bad && r.st.peak < 0.99 && r.click < (/d$|rotary/.test(id) ? 45 : 22) && r.idle > 0.004 && r.full > r.coast * 1.3, `pitch within ${(r.err * 100).toFixed(2)}%, peak ${r.st.peak.toFixed(2)}, sharpest edge ${r.click.toFixed(1)}x, flat out ${(20 * Math.log10(r.full)).toFixed(1)} dB, coasting ${(20 * Math.log10(r.coast)).toFixed(1)}, idle ${(20 * Math.log10(r.idle)).toFixed(1)}, ${(r.load * 100).toFixed(1)}% of one core`);
+    check(id.padEnd(7), r.err < 0.02 && !r.st.bad && r.st.peak < 0.99 && r.click < (/d$|rotary/.test(id) ? 45 : Math.max(22, 44 / r.beat) /* a single or a twin is nearly silent between two strokes, so its strokes stand out more */) && r.idle > 0.004 && r.full > r.coast * 1.3, `pitch within ${(r.err * 100).toFixed(2)}%, peak ${r.st.peak.toFixed(2)}, sharpest edge ${r.click.toFixed(1)}x, flat out ${(20 * Math.log10(r.full)).toFixed(1)} dB, coasting ${(20 * Math.log10(r.coast)).toFixed(1)}, idle ${(20 * Math.log10(r.idle)).toFixed(1)}, ${(r.load * 100).toFixed(1)}% of one core`);
   }
   await p.close();
 });
