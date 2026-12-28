@@ -110,6 +110,8 @@ vec3 shade(Surf s, vec3 p, vec3 V, float vis){
 vec3 fogged(vec3 col, vec3 p){
   vec3 d = p - uCam; float l = length(d); vec3 v = d / max(l, 1e-3); float k = uFog.y, h0 = exp(-max(uCam.y, 0.0) * k), t = v.y * l * k, w = abs(t) > 1e-3 ? (1.0 - exp(-t)) / t : 1.0, od = uFog.x * l * h0 * w;
   float f = 1.0 - exp(-od); vec3 sky = skyAt(normalize(vec3(v.x, max(v.y, 0.0) + .035, v.z)), uSkyLod - 4.0);
+  if (uFog.z > 0.0 && v.y < 0.0) { // dawn: mist in the low places, seen from the heights
+    float lay = max(exp(-max(p.y, 0.0) * .019) - exp(-uCam.y * .019), 0.0) * 53.0 / max(-v.y, .055), pat = smoothstep(.34, .74, vnoise(p.xz * .0013 + uTime * .0021) * .62 + vnoise(p.xz * .0049 - uTime * .004) * .38); f = 1.0 - (1.0 - f) * exp(-min(uFog.z * lay * (.10 + .90 * pat), 2.6)); }
   return mix(col, sky, vec3(pow(f, 1.12), pow(f, 1.03), f) * uFog.w);
 }
 // Rain: darker, glossier ground with puddles in the low spots.

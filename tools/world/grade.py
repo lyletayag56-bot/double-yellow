@@ -1,6 +1,7 @@
 """Road heights, solved for the whole island at once so nothing on a road can throw a car into the air.
 Every road keeps close to its planned height, but (1) wherever two roads share ground their surfaces lie in one plane,
-and (2) no lane may curve over a crest or through a dip tighter than its type allows."""
+and (2) no lane may curve over a crest or through a dip tighter than its type allows.
+level: {road name: (which of its stations lie flat, how high)}, for a road that runs out onto a square."""
 import numpy as np
 from scipy import sparse
 from scipy.sparse.linalg import splu
@@ -9,7 +10,7 @@ from terrain import city_y, in_city
 KMAX = {'highway': .00062, 'main': .00095, 'pass': .0013, 'dirt': .0022, 'circuit': .0007}  # 1/m; a car leaves the ground when speed^2 * curvature passes 9.81
 SHOULDER = 2.2
 
-def solve(roads, rivd, W, PX, iters=60, log=print):
+def solve(roads, rivd, W, PX, iters=60, log=print, level={}):
     free = [r for r in roads if r['type'] in KMAX]; off = {}; n = 0
     for r in free: off[r['name']] = n; n += len(r['p'])
     N = 2 * n; y0 = np.concatenate([r['p'][:, 2] for r in free]); b0 = np.concatenate([r['bankv'] for r in free]); P = np.concatenate([r['p'][:, :2] for r in free])
@@ -57,6 +58,9 @@ def solve(roads, rivd, W, PX, iters=60, log=print):
                     nj += 1
                     if fixed: row([o + i, n + o + i], [1, -u], yb - v * (q['bankv'][s] * (1 - t) + q['bankv'][e] * t), 4e5)
                     else: g = off[q['name']]; row([o + i, n + o + i, g + s, g + e, n + g + s, n + g + e], [1, -u, -(1 - t), -t, v * (1 - t), v * t], 0, 4e5)
+    for r in free:
+        flat, y_ = level.get(r['name'], ([], 0))
+        for i in np.flatnonzero(flat) + off[r['name']]: row([i], [1.0], y_, 4e5); row([n + i], [1.0], 0, 4e5)
     # water below: never sink toward the river or the sea
     nr = rivd[np.clip(((P[:, 1] + W / 2) / PX).astype(int), 0, rivd.shape[0] - 1), np.clip(((P[:, 0] + W / 2) / PX).astype(int), 0, rivd.shape[1] - 1)]; floor = np.where(nr < 14, y0 - .25, np.minimum(y0, 2.6)); fl = m; 
     for i in range(n): row([i], [1], floor[i], 0.0)

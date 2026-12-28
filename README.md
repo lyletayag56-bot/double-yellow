@@ -56,6 +56,18 @@ Player 1 pauses with Esc, player 2 with Backspace (or minus on the number pad), 
 
 The people come from `node tools/people/build.mjs all`. Settings > Graphics > People sets how many there are.
 
+## The lookout on Mount Orrin
+
+Summit Road climbs to a terrace 603 m up. `tools/world/summit.py` shapes the road and the ground (it runs as part of `carve.py`), and the rest is built from one plan:
+
+| File | What it does |
+|---|---|
+| `src/world/summit.js` | The plan: terrace, parapets, deck, hut, observatory, parking, solid parts |
+| `src/render/summit.js`, `src/render/vista.js` | Draws it, and what there is to see from up there: the mainland, balloons, paragliders, sails, the ferry, mist at dawn |
+| `src/game/view.js`, `src/ui/lookout.js` | The slow flight round the top with place names, the greeting and its reward |
+
+Brown signs on the quickest way up are placed by `src/world/props.js` from the road graph, so they follow when roads change.
+
 ## Common changes
 
 - Add a race: one entry in `src/data/events.js`, then run `node tools/test/events.test.mjs 0/1`.
@@ -75,6 +87,7 @@ The people come from `node tools/people/build.mjs all`. Settings > Graphics > Pe
     node tools/test/people.test.mjs 1 3 life       # or "menace": pavements, crossings, getting clear of cars
     node tools/test/bus.test.mjs 1 3      # lines, stops, pulling out
     node tools/test/input.mjs             # real key presses through the menus and two-player driving
+    node tools/test/lookout.mjs           # real key presses at the lookout, alone and with two players
 
 Append `?q=low`, `medium`, `high` or `ultra` to the address to force a graphics level.
 

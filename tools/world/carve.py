@@ -4,11 +4,12 @@ from numba import njit, prange
 from scipy import ndimage as ndi
 from terrain import OUT, W, CITY_Y, grid, fbm, sm, city_y, city_slope, in_city
 from roads import finish, TYPES
+import summit
 M = 2048; PX = W / M
 
 @njit
-def raster(p, hw, bank, bridge, closed, inner, R, scut, sfill, NEAR, YIN, LO, HI, RD, IDX, rid, W, PX):
-    """For one road: nearest distance and surface height inside, slope envelopes outside."""
+def raster(p, hw, bank, bridge, abut, closed, inner, R, scut, sfill, NEAR, YIN, LO, HI, RD, IDX, rid, W, PX):
+    """For one road: nearest distance and surface height inside, slope envelopes outside. abut: ground wanted under the ends of a bridge."""
     n = p.shape[0]; M = NEAR.shape[0]
     for i in range(n if closed else n - 1):
         j = (i + 1) % n; ax, az, ay = p[i]; bx, bz, by = p[j]; dx, dz = bx - ax, bz - az; L2 = dx * dx + dz * dz
@@ -30,10 +31,11 @@ def raster(p, hw, bank, bridge, closed, inner, R, scut, sfill, NEAR, YIN, LO, HI
                     NEAR[zi, xi] = d
                     if d <= hw + inner: YIN[zi, xi] = yb if not br else 1e6 + yb
                 e = d - hw - inner
+                if br: LO[zi, xi] = max(LO[zi, xi], min(abut[i], abut[j]) - max(e, 0.0) * sfill[zi, xi])
                 if e > 0:
                     if br:
                         if e < 7: HI[zi, xi] = min(HI[zi, xi], yb - 1.7)
-                    else: LO[zi, xi] = max(LO[zi, xi], yb - 0.25 - e * sfill); HI[zi, xi] = min(HI[zi, xi], yb - 0.15 + e * scut[zi, xi])
+                    else: LO[zi, xi] = max(LO[zi, xi], yb - 0.25 - e * sfill[zi, xi]); HI[zi, xi] = min(HI[zi, xi], yb - 0.15 + e * scut[zi, xi])
 
 @njit(parallel=True, fastmath=True)
 def horizon_ao(h, step_m, PX, dirs, nst):
@@ -62,11 +64,12 @@ def main():
     cx = np.maximum(np.maximum(-140 - X, X - np.interp(Z, [1370, 1428], [778, 890])), 0); cz = np.maximum(1108 - Z, 0); out = np.hypot(cx, cz)
     grow = sm(165, 14, (out + fbm(X, Z, 200, 3, 87) * 36 * np.clip(out / 40, 0, 1)) * (1 + 4 * sm(1430, 1550, Z))) * sm(1560, 1535, Z)
     h = h * (1 - grow) + city_y(Z) * grow; city = np.maximum(city, grow)
+    h = summit.spurs(h, X, Z)
     rough = sm(0.15, 0.7, np.hypot(*np.gradient(ndi.gaussian_filter(h, 3), PX))); calm = 1 - np.clip(pan + city, 0, 1)
     h += (fbm(X, Z, 46, 3, 201) * (0.55 + 2.6 * rough) + fbm(X, Z, 13, 2, 203) * (0.10 + 0.7 * rough)) * calm * (h > 0.6)
 
     # crags on the high massif: ridged detail that follows steepness
-    hi = sm(95, 260, h) * (1 - mesa) * sm(0.25, 0.75, rough); cr = fbm(X, Z, 118, 5, 211, 0.55, True); h += hi * ((cr - 0.45) * 34 + fbm(X, Z, 30, 3, 213, 0.5, True) * 4 - 2)
+    hi = sm(95, 260, h) * (1 - mesa) * sm(0.25, 0.75, rough); cr = fbm(X, Z, 118, 5, 211, 0.55, True); h += hi * ((cr - 0.45) * 34 + fbm(X, Z, 30, 3, 213, 0.5, True) * 4 - 2); h = summit.crown(h, X, Z)
     # river channel
     R = np.load(f'{OUT}/river.npy'); yin = np.full((M, M), np.nan); lo = np.full((M, M), -1e9); hi = np.full((M, M), 1e9); rd = np.full((M, M), 1e9); idx = np.zeros((M, M), np.int16)
     from scipy.spatial import cKDTree
@@ -76,7 +79,7 @@ def main():
     v = h[zi, xi]; v = np.where(d < rw, np.minimum(v, bed), np.minimum(v, lim)); h[zi, xi] = np.where((d > rw) & (wl > 0.3), np.maximum(v, low), v)
     rivd = np.full((M, M), 99.0); rivd[zi, xi] = d - rw
 
-    roads = pickle.load(open(f'{OUT}/roads.pkl', 'rb'))
+    roads = pickle.load(open(f'{OUT}/roads.pkl', 'rb')); summit.extend(roads, h, PX)
     # current widths, and hairpins opened up so the inside edge keeps a sensible radius
     for r in roads:
         r['hw'] = TYPES[r['type']]['hw']
@@ -98,19 +101,21 @@ def main():
         if q['type'] == 'street': q['bankv'] = city_slope(q['p'][:, 1]) * np.sign(q['p'][-1, 0] - q['p'][0, 0])
     # one smooth surface for the whole network: level junctions, no crest that lifts a car
     from grade import solve
-    solve(roads, rivd, W, PX)
+    solve(roads, rivd, W, PX, level=summit.level(roads)); h = summit.settle(h, X, Z, roads, PX)
     # Carve. A road always keeps the ground it stands on: only another road passing right underneath may take it away, and then
     # that stretch becomes a bridge. (Cuttings of a lower road used to dig the hill out from under a higher one.)
     from itertools import groupby
-    scut = 0.62 + 1.1 * mesa + 0.35 * sm(90, 260, h); near = np.full((M, M), 1e9); base = h.copy()
+    scut = 0.62 + 1.1 * mesa + 0.35 * sm(90, 260, h); near = np.full((M, M), 1e9); base = h.copy(); sfill = np.full((M, M), 0.5); steep = summit.slopes(h, scut)
     at = lambda f, x, z, **k: ndi.map_coordinates(f, [(z + W / 2) / PX - 0.5, (x + W / 2) / PX - 0.5], order=1, **k)
     for turn in range(10):
         lo[:] = -1e9; hi[:] = 1e9; rd[:] = 1e9; idx[:] = 0; YF = np.full((M, M), 1e9); deck = np.full((M, M), 1e9)
         for k, r in enumerate(roads):
             p = r['p']; g = at(base, p[:, 0], p[:, 1]); nr = at(rivd, p[:, 0], p[:, 1], mode='nearest')
-            gap = p[:, 2] - g; br = (gap > 5.5) | ((nr < 7) & (gap > 1.0)) | (g < -0.4); br = ndi.binary_closing(np.pad(br, 12), iterations=5)[12:-12]; br = ndi.binary_dilation(ndi.binary_opening(br, iterations=1), iterations=1) | r.get('over', False)
+            gap = p[:, 2] - g; br = (gap > 5.5) | ((nr < 7) & (gap > 1.0)) | (g < -0.4); br = ndi.binary_closing(np.pad(br, 12), iterations=5)[12:-12]; br = ndi.binary_dilation(ndi.binary_opening(br, iterations=1), iterations=1) | r.get('over', False); ab = np.full(len(p), -1e9)
+            if 'climb' in r: # on the way up the mountain only the ravines are bridged; the ground rises to meet both ends of the span
+                c = r['climb'] - 3; br[c:] = ndi.binary_dilation(r['gully'], iterations=1)[c:]; k_ = ndi.distance_transform_edt(br); ab[c:] = np.where(br, p[:, 2] - 1.9 - np.maximum(k_ - 1, 0) * 4 * .8, -1e9)[c:]
             r['bridge'] = br; near[:] = 1e9; yin[:] = np.nan
-            raster(p, r['hw'], r['bankv'], br, r['closed'], 5.0 if r['type'] in ('highway', 'main') else 3.8, 95.0 if r['type'] in ('highway', 'main', 'pass') else 60.0, scut, 0.5, near, yin, lo, hi, rd, idx, k, W, PX)
+            raster(p, r['hw'], r['bankv'], br, ab, r['closed'], 5.0 if r['type'] in ('highway', 'main') else 3.8, 95.0 if r['type'] in ('highway', 'main', 'pass') else 60.0, *(steep if r['name'] == 'Summit Road' else (scut, sfill)), near, yin, lo, hi, rd, idx, k, W, PX)
             s = ~np.isnan(yin); isb = s & (yin > 5e5); YF = np.where(s & ~isb, np.minimum(YF, yin - 0.2), YF); deck = np.where(isb, np.minimum(deck, yin - 1e6 - 1.8), deck)
         h = np.minimum(np.maximum(base, np.where(lo > hi, hi, lo)), np.minimum(hi, deck)); h = np.where(YF < 1e8, np.minimum(YF, deck), h)
         more = 0
@@ -119,6 +124,7 @@ def main():
             for u in (-.8, -.4, 0, .4, .8): u = u * r['hw']; bad |= p[:, 2] - u * r['bankv'] - at(h, p[:, 0] + d[:, 1] * u, p[:, 1] - d[:, 0] * u) > 1.3
             bad &= ~r['bridge']
             if r['type'] in ('street', 'runway'): continue
+            if 'climb' in r: bad[r['climb'] - 3:] &= ~ndi.binary_dilation(r['bridge'], iterations=3)[r['climb'] - 3:]
             if bad.any(): more += int(bad.sum()); q = ndi.binary_closing(np.pad(bad, 12), iterations=4)[12:-12]; r['over'] = r.get('over', np.zeros(len(p), bool)) | ndi.binary_dilation(q, iterations=2)
         print('carve pass', turn + 1, 'stations without ground:', more)
         if not more: break
@@ -128,6 +134,7 @@ def main():
     for r in roads:
         if r['bridge'].any(): print(r['name'], 'bridge spans (m):', [len(list(b)) * 4 for a, b in groupby(r['bridge']) if a])
     blend = ndi.gaussian_filter(h, 0.7); edge = (rd > 4.0) & (rd < 40) & (np.abs(h - base) > 0.05); h = np.where(edge, blend, h)
+    h = summit.faces(h, X, Z, rd, roads)
     core = in_city(X, Z, -2.0) | ((X > 118) & (X < 902) & (Z > 1700) & (Z <= 1850)); h = np.where(core & ((X > 118) | (Z < 1822)), city_y(Z) - np.where(Z > 1535, .12, .5), h)
     ao = horizon_ao(ndi.gaussian_filter(h, 1), 5.0, PX, 12, 9)
     np.save(f'{OUT}/h2048.npy', h.astype(np.float32)); np.save(f'{OUT}/rd.npy', rd.astype(np.float32)); np.save(f'{OUT}/ridx.npy', idx); np.save(f'{OUT}/ao.npy', ao); np.save(f'{OUT}/rivd.npy', rivd.astype(np.float32))

@@ -23,7 +23,7 @@ salt = pan * (1 - desert * 0.5) * sm(0.35, 0.75, pan + n2 * 0.18)
 beach = sm(3.4, 1.7, h + n3 * 0.7) * (1 - desert * 0.4) * (h > -8) * (city < 0.5)
 wood_c = gauss(X, Z, 1330, -330, 820, 1080, 0.1); alp = gauss(X, Z, -60, -1330, 1250, 760)
 forest = np.clip(sm(0.30, 0.52, wood_c + 0.30 * n1 + 0.22 * n2) + sm(0.33, 0.55, alp + 0.32 * n1 + 0.24 * n2) * sm(300, 205, h + n2 * 40) + sm(0.24, 0.34, n1 * 0.7 + n2 * 0.55) * 0.9, 0, 1)
-forest *= (1 - desert) * (1 - salt) * (1 - snow * 0.6) * sm(1.15, 0.8, sl) * sm(4, 9, h) * (1 - city) * land
+forest *= sm(335, 265, h + n2 * 50) * (1 - desert) * (1 - salt) * (1 - snow * 0.6) * sm(1.15, 0.8, sl) * sm(4, 9, h) * (1 - city) * land
 circ = sm(1.25, 0.95, np.hypot((X + 705) / 500, (Z - 1545) / 250)); forest *= 1 - circ
 
 # farmland patchwork around Fennimore
@@ -46,7 +46,11 @@ cc = np.array([(.085, .135, .040), (.360, .265, .095), (.420, .360, .030), (.120
 C[:] = C * (1 - fw[..., None]) + cc * fw[..., None]; mix(hedge * 0.8, col3(.040, .060, .020))
 mix(forest * 0.86, col3(.060, .056, .028) * (1 + n3 * 0.3)[..., None]); mix(desert, (col3(.36, .200, .105) * (1 + n2 * 0.28)[..., None] + col3(.02, .015, .01) * n3[..., None]))
 rockw = sm(0.62, 1.0, sl + n3 * 0.16) * land; strat = 0.5 + 0.5 * np.sin(h * 0.42 + n2 * 2.2); redr = col3(.37, .165, .085) * (0.70 + 0.55 * strat)[..., None] + col3(.10, .08, .05) * (strat > 0.86)[..., None]
-grey = col3(.175, .168, .155) * (1 + n2 * 0.35 + n3 * 0.3)[..., None]; dm = sm(0.25, 0.6, mesa)[..., None]; mix(rockw, grey * (1 - dm) + redr * dm)
+grey = col3(.175, .168, .155) * (1 + n2 * 0.35 + n3 * 0.3)[..., None]
+# high rock: light and dark beds lying on top of each other, gullies dark and wet, ribs bleached, a warm stain here and there
+high = sm(110, 210, h) * (1 - sm(.25, .6, mesa)); fold = h * .062 + n2 * 3.1 + n1 * 5; bed = .5 + .32 * np.sin(fold) + .18 * np.sin(fold * 2.7 + 1.3 + n3 * 2); hollow = np.clip((ndi.gaussian_filter(h, 3) - h) / 3.2, -1, 1); stain = sm(.12, .5, r(210, 3, 331) + n3 * .2)
+grey *= (1 + high * ((bed - .5) * .75 - hollow * .42 + r(17, 2, 333) * .35))[..., None]; grey = grey * (1 - (high * stain)[..., None]) + grey * col3(1.32, 1.02, .74) * (high * stain)[..., None]
+dm = sm(0.25, 0.6, mesa)[..., None]; mix(rockw, grey * (1 - dm) + redr * dm)
 mix(sm(0.20, 0.55, sl) * (1 - forest) * (1 - desert) * sm(110, 200, h) * 0.45, grey)
 mix(beach, col3(.480, .400, .275) * (1 + n3 * 0.10)[..., None]); mix(beach * sm(1.0, 0.2, h) * 0.55, col3(.250, .200, .135)); mix(salt, col3(.660, .640, .590) * (1 + n2 * 0.08)[..., None]); mix(snow, col3(.80, .83, .87) * (1 + n3 * 0.03)[..., None])
 verge = sm(3.6, 0.4, rd + n3 * 1.6) * (rtype < 3) * land; mix(verge * 0.75, col3(.165, .130, .092)); mix(sm(8, 1, rivd + n3 * 2) * (rivd > -20) * (rivd < 50) * 0.7, col3(.150, .125, .085)); mix((((X > -152) & (X < 905) & (Z > 1426) & (Z < 1852)) * 0.85), col3(.15, .148, .142))
@@ -85,7 +89,7 @@ for _ in range(900):
         a = rng.uniform(0, 6.28); put('barn', x, z, a, 13, 22, 6.2); put('silo', x + np.cos(a) * 14, z - np.sin(a) * 14, 0, 6, 6, 13); put('house', x - np.sin(a) * 26, z - np.cos(a) * 26, a + 1.57, 12, 9, 5.6)
 for k, x in enumerate(np.arange(-1560, -1150, 62)): put('hangar', x, 1180, np.pi, 46, 34, 11, y=7.0)
 put('tower', -1120, 1165, np.pi, 8, 8, 21, y=7.0); put('lighthouse', *next((x, z) for x, z in ((2330, -835), (2290, -835), (2250, -830), (2200, -830)) if h[int((z + W / 2) / PX), int((x + W / 2) / PX)] > 4), 0, 9, 9, 30)
-sr = next(q for q in roads if q['name'] == 'Summit Road')['p']; e = sr[-1]; dv = sr[-1, :2] - sr[-6, :2]; dv /= np.linalg.norm(dv); put('observatory', e[0] + dv[0] * 24, e[1] + dv[1] * 24, 0, 17, 17, 12, y=float(e[2]) - .2)
+TOP = next(q for q in roads if q['name'] == 'Summit Road')['top']; put('observatory', TOP['dome'][0], TOP['dome'][1], 0, 17, 17, 12, y=TOP['dome'][3]); occ += [(x + (u - x) * t, z + (v - z) * t, a + 3) for (x, z, a), (u, v, b) in zip(TOP['line'], TOP['line'][1:]) for t in (0, .33, .67, 1)]
 cr = next(q for q in roads if q['name'] == 'Saltmarsh Ring')['p']; i = int(np.argmin(cr[:, 1] * -1)); td = cr[(i + 3) % len(cr), :2] - cr[i - 3, :2]; td /= np.linalg.norm(td); nv = np.array([td[1], -td[0]]); nv = nv if nv[1] > 0 else -nv; START = int(i)
 for k in range(-2, 3): c = cr[i, :2] + td * k * 34 + nv * 25; put('grandstand', c[0], c[1], float(np.arctan2(-nv[0], -nv[1])), 32, 13, 10)
 c = cr[i, :2] - nv * 26; put('pits', c[0], c[1], float(np.arctan2(nv[0], nv[1])), 92, 12, 6.5)
@@ -122,13 +126,13 @@ def emit(x, z, sp, s): T.append(np.column_stack([x - W / 2, z - W / 2, np.broadc
 at = lambda A, x, z: A[(z / PX).astype(int), (x / PX).astype(int)]
 x, z = scatter(70000, np.where(ok, forest * near, 0), 4.6, 9.5, 1, W, PX); hh = at(h, x, z); u = rng.random(len(x)); con = np.clip(sm(60, 190, hh) * .75 + .32 + at(n1, x, z) * .8, .08, .97); bi = np.clip(.16 + at(n2, x, z) * .5, 0, .5)
 sp = np.where(u < con, np.where(rng.random(len(x)) < .62, 0, 1), np.where(rng.random(len(x)) < bi, 4, np.where(rng.random(len(x)) < .55, 2, 3))); emit(x, z, sp, rng.uniform(.72, 1.28, len(x)))
-opn = np.where(ok & ~infarm, (1 - forest) * (1 - desert) * (1 - salt) * (1 - snow) * (sl < .7) * (.05 + .16 * np.clip(n2 + .15, 0, 1)) * near * (1 - circ), 0); x, z = scatter(9000, opn, 8, 60, 2, W, PX); u = rng.random(len(x)); emit(x, z, np.where(u < .42, 2, np.where(u < .70, 3, np.where(u < .86, 4, 1))), rng.uniform(.8, 1.35, len(x)))
+opn = np.where(ok & ~infarm, (1 - forest) * (1 - desert) * (1 - salt) * (1 - snow) * (sl < .7) * (h < 250) * (.05 + .16 * np.clip(n2 + .15, 0, 1)) * near * (1 - circ), 0); x, z = scatter(9000, opn, 8, 60, 2, W, PX); u = rng.random(len(x)); emit(x, z, np.where(u < .42, 2, np.where(u < .70, 3, np.where(u < .86, 4, 1))), rng.uniform(.8, 1.35, len(x)))
 x, z = scatter(9000, np.where(ok & hedge, .16, 0), 9, 26, 3, W, PX); emit(x, z, np.where(rng.random(len(x)) < .55, 2, 6), rng.uniform(.7, 1.1, len(x)))
 x, z = scatter(26000, np.where(hedge & (rd > 3) & ~occm, .95, 0), 2.1, 3.0, 4, W, PX); emit(x, z, 11, rng.uniform(.8, 1.3, len(x)))
 x, z = scatter(9000, np.where(ok & (h < 9) & (Z > 900), sm(2.2, 3.2, h) * sm(9, 5, h) * (1 - city) * .5 * near, 0), 8, 26, 5, W, PX); emit(x, z, 5, rng.uniform(.75, 1.25, len(x)))
 x, z = scatter(11000, np.where(ok & (rd > 3) & (sl < .8), desert * .30 * near, 0), 5, 30, 6, W, PX); u = rng.random(len(x)); emit(x, z, np.where(u < .30, 7, np.where(u < .50, 8, np.where(u < .56, 10, 12))), rng.uniform(.7, 1.3, len(x)))
-x, z = scatter(17000, np.where((rd > 2.4) & land & ~occm & (rivd > 1), np.clip(forest * .55 + .10 * np.clip(n2 + .3, 0, 1) * (1 - desert) * ~infarm, 0, 1) * (1 - salt) * (1 - snow) * sm(150, 30, rd) * (city < .5) * (1 - circ), 0), 2.6, 9, 7, W, PX); emit(x, z, 11, rng.uniform(.6, 1.25, len(x)))
-rk = np.where((rd > 5) & land & ~occm & (rtype != 4), np.clip(sm(.5, .9, sl) * .28 + desert * .10 + sm(120, 220, h) * .16 + beach * .05 + .012, 0, 1) * (1 - salt) * (city < .3) * near, 0); x, z = scatter(8000, rk, 5, 40, 8, W, PX); emit(x, z, 13 + rng.integers(0, 3, len(x)), rng.uniform(.5, 1, len(x)) ** 2 * 2.6 + .35)
+x, z = scatter(17000, np.where((rd > 2.4) & (sl < 1.0) & (h < 340) & land & ~occm & (rivd > 1), np.clip(forest * .55 + .10 * np.clip(n2 + .3, 0, 1) * (1 - desert) * ~infarm, 0, 1) * (1 - salt) * (1 - snow) * sm(150, 30, rd) * (city < .5) * (1 - circ), 0), 2.6, 9, 7, W, PX); emit(x, z, 11, rng.uniform(.6, 1.25, len(x)))
+rk = np.where((rd > 5) & (sl < 1.1) & land & ~occm & (rtype != 4), np.clip(sm(.5, .9, sl) * .28 + desert * .10 + sm(120, 220, h) * .16 + beach * .05 + .012, 0, 1) * (1 - salt) * (city < .3) * near, 0); x, z = scatter(8000, rk, 5, 40, 8, W, PX); emit(x, z, 13 + rng.integers(0, 3, len(x)), rng.uniform(.5, 1, len(x)) ** 2 * 2.6 + .35)
 # avenue of blossom trees on Fenn Road, poplars on Pan Road, palms on the harbour side of the coast road
 def avenue(name, a, b, stp, sp, off, sc=(.9, 1.1)):
     q = next(k for k in roads if k['name'] == name); p = q['p']; dd = np.gradient(p[:, :2], axis=0); dd /= np.linalg.norm(dd, axis=1)[:, None]; ii = np.arange(a, min(b, len(p) - 1), stp); ii = ii[~q['bridge'][ii]]
@@ -148,6 +152,6 @@ R = []; pts = []; off = 0
 for q in roads:
     p = q['p']; R.append(dict(name=q['name'], title=q['title'], type=q['type'], closed=bool(q['closed']), hw=q['hw'], off=off, n=len(p), attach=[[int(a), b, int(c)] for a, b, c in q['attach']])); pts.append(np.column_stack([p[:, 0], p[:, 2], p[:, 1], q['bankv'], q['bridge']])); off += len(p)
 P = np.concatenate(pts); riv = L('river'); print('roads', pack.write(f'{DEST}/roads.png', {'xyz': (np.round(P[:, :3] * np.array([100, 1000, 100])).astype(np.int32), 3), 'bank': np.round(P[:, 3] * 10000).astype(np.int16), 'bridge': P[:, 4].astype(np.uint8), 'river': (np.round(riv * 100).astype(np.int32), 4)}, {'roads': R}))
-json.dump({'buildings': B, 'lake': {'x': 760, 'z': -640, 'y': 78.0, 'r': 330}, 'city': {'y': CITY_Y, 'x0': -130, 'x1': 790, 'xs': [-60, 90, 210, 330, 450, 570, 720], 'zs': [1120, 1230, 1340, 1450, 1560, 1670, 1790], 'quayZ': 1850, 'quayX': [120, 900]}, 'circuitStart': START}, open(f'{DEST}/places.json', 'w'), separators=(',', ':'), default=lambda o: o.item())
+json.dump({'buildings': B, 'lake': {'x': 760, 'z': -640, 'y': 78.0, 'r': 330}, 'city': {'y': CITY_Y, 'x0': -130, 'x1': 790, 'xs': [-60, 90, 210, 330, 450, 570, 720], 'zs': [1120, 1230, 1340, 1450, 1560, 1670, 1790], 'quayZ': 1850, 'quayX': [120, 900]}, 'circuitStart': START, 'summit': {'y': round(TOP['y'], 3), 'line': TOP['line'], 'dome': [round(v, 3) for v in TOP['dome']]}}, open(f'{DEST}/places.json', 'w'), separators=(',', ':'), default=lambda o: o.item())
 im = Image.fromarray((np.clip(srgb(C * 2.2 * (0.35 + 0.95 * np.clip((gx * .55 + gy * .45 + .7) / np.sqrt(slope ** 2 + 1), 0, 1))[..., None]), 0, 1) * 255).astype(np.uint8)); px = np.array(im); w = h < 0; px[w] = (np.array((60, 140, 165)) * (1 - np.clip(-h[w] / 46, 0, 1) * .6)[:, None]).astype(np.uint8); i = ((T[:, 0] + W / 2) / PX).astype(int); j = ((T[:, 1] + W / 2) / PX).astype(int); tc = np.where((T[:, 2] < 13) & (T[:, 2] != 12), 1, 0).astype(bool); px[j[tc], i[tc]] = (px[j[tc], i[tc]] * .45).astype(np.uint8)
 Image.fromarray(px).resize((1000, 1000), Image.LANCZOS).save(f'{OUT}/paint.png'); print('s', round(time.time() - t0, 1))

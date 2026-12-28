@@ -3,6 +3,7 @@
 import { loadPack } from '../core/pack.js';
 import { clamp, sat, lerp, smooth, hypot2 } from '../core/math.js';
 import { cityY, inCity } from './hill.js';
+import { Summit } from './summit.js';
 
 export const WORLD = 5120, HALF = WORLD / 2, N = 2048, PX = WORLD / N;
 export const SURF = { asphalt: 0, dirt: 1, gravel: 2, grass: 3, sand: 4, snow: 5, rock: 6, water: 7, salt: 8, concrete: 9 };
@@ -51,7 +52,7 @@ export class World {
     const p = plants.arrays, n = p.x.length; w.plants = { n, species: plants.meta.species, x: new Float32Array(n), z: new Float32Array(n), y: new Float32Array(n), sp: p.s, scale: new Float32Array(n), rot: new Float32Array(n) };
     for (let i = 0; i < n; i++) { const P = w.plants; P.x[i] = p.x[i] / 65535 * WORLD - HALF; P.z[i] = p.z[i] / 65535 * WORLD - HALF; P.scale[i] = p.c[i] / 80; P.rot[i] = p.r[i] / 255 * Math.PI * 2; P.y[i] = w.terrain(P.x[i], P.z[i]); }
     w.buildings = places.buildings.map(b => ({ kind: b[0], x: b[1], y: b[2], z: b[3], yaw: b[4], w: b[5], d: b[6], h: b[7], seed: b[8] }));
-    w.city.hs = w.byName['Quay St'].hw; w.city.hb = w.byName.coast.hw; /* half widths of streets and boulevard */ w._index(); w._graph(); w._tight(); w._colliders(); w.ramps = []; w.rampCells = new Map(); return w;
+    w.city.hs = w.byName['Quay St'].hw; w.city.hb = w.byName.coast.hw; /* half widths of streets and boulevard */ w._index(); w._graph(); w._tight(); w._colliders(); w.summit = places.summit ? new Summit(w, places.summit) : null; w.ramps = []; w.rampCells = new Map(); return w;
   }
   /** Raw terrain height, bilinear. */
   terrain(x, z) {
@@ -118,6 +119,7 @@ export class World {
       }
       if (sw > 0) { const ry = sy / sw; y = lerp(Math.min(y, ry), ry, cov); }
     }
+    const top = this.summit; if (top && top.near(x, z)) { const f = top.floor(x, z); if (f === f && yHint + 2.6 > f) { y = f; out.surface = SURF.concrete; if (out.road && Math.abs(out.u) > out.road.hw) out.road = null; } } // the paving at the end of the mountain road
     if (out.surface < 0) out.surface = this.surface(x, z, y);
     if (y < 0.0 && !out.road) out.surface = SURF.water;
     out.y = y; return out;
@@ -165,6 +167,15 @@ export class World {
     const legs = [{ e: B.e, fwd: da < db, s0: da < db ? 0 : B.e.len, s1: B.s }]; let n = da < db ? B.e.a : B.e.b, p = P.get(n);
     while (!p.s) { legs.unshift({ e: p.o.e, fwd: p.o.fwd, s0: p.o.fwd ? 0 : p.o.e.len, s1: p.o.fwd ? p.o.e.len : 0 }); n = p.n; p = P.get(n); }
     legs.unshift({ e: A.e, fwd: p.fwd, s0: A.s, s1: p.fwd ? A.e.len : 0 }); return { legs, len: Math.min(da, db) };
+  }
+  /** Carry on past the end of a route for a while, straight on at each junction. */
+  onward(leg, dist) {
+    const out = []; let { e, fwd } = leg, s = leg.s1;
+    while (dist > 1) {
+      const go = Math.min(fwd ? e.len - s : s, dist), r = e.r, g = fwd ? 1 : -1, i = fwd ? e.i1 : e.i0; if (go > .5) out.push({ e, fwd, s0: s, s1: s + g * go }); dist -= go; if (dist <= 1) break;
+      let best = null, top = -.35; for (const q of (fwd ? e.b : e.a).out || []) { if (q.e === e) continue; const R = q.e.r, j = q.fwd ? q.e.i0 : q.e.i1, c = (R.tx[j] * r.tx[i] + R.tz[j] * r.tz[i]) * g * (q.fwd ? 1 : -1) + (R === r ? 1 : 0) - (R.dirt && !r.dirt ? .8 : 0); if (c > top) { top = c; best = q; } }
+      if (!best) break; ({ e, fwd } = best); s = fwd ? 0 : e.len;
+    } return out;
   }
   closestEdge(x, z) {
     let best = null, bd = 1e12; for (const e of this.edges) { const r = e.r, n = (e.i1 - e.i0 + r.n) % r.n || r.n - 1; for (let k = 0; k <= n; k = k < n && k + 2 > n ? n : k + 2) { const i = (e.i0 + k) % r.n, d = (r.x[i] - x) ** 2 + (r.z[i] - z) ** 2; if (d < bd) { bd = d; let s = r.s[i] - r.s[e.i0]; if (s < 0) s += r.length; best = { e, s: clamp(s, 0, e.len) }; } } } if (best) best.d = Math.sqrt(bd); return best;

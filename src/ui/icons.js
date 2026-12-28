@@ -1,5 +1,5 @@
 // Sign-shaped icons, drawn once on canvas and reused on the map, markers, lists and HUD.
-export const ICONS = ['road', 'street', 'dirt', 'scramble', 'climb', 'drag', 'finale', 'garage', 'mission', 'trap', 'zone', 'drift', 'jump', 'cone', 'lost', 'person'];
+export const ICONS = ['road', 'street', 'dirt', 'scramble', 'climb', 'drag', 'finale', 'garage', 'mission', 'trap', 'zone', 'drift', 'jump', 'cone', 'lost', 'person', 'view'];
 const Y = '#f7b90a', K = '#1b1c1f', P = '#f5f2e7', G = '#0a6646', B = '#114a87', O = '#e2700c', R = '#ad1019', W = '#69401f';
 const poly = (g, n, r, a = 0, x = 64, y = 64) => { g.beginPath(); for (let i = 0; i < n; i++) { const t = a + i / n * Math.PI * 2; g.lineTo(x + Math.cos(t) * r, y + Math.sin(t) * r); } g.closePath(); };
 const two = (g, f, c, k) => { g.lineJoin = 'round'; f(56); g.fillStyle = k; g.strokeStyle = k; g.lineWidth = 8; g.stroke(); g.fill(); f(52); g.fillStyle = c; g.fill(); f(44); g.strokeStyle = k; g.lineWidth = 4; g.stroke(); };
@@ -18,6 +18,7 @@ export function drawIcon(g, k) {
   else if (n === 'drift') { two(g, r => { g.beginPath(); g.roundRect(64 - r * .8, 64 - r, r * 1.6, r * 2, 12); }, P, K); line(g, 7, K, g => { for (const x of [0, 18]) { g.moveTo(48 + x, 96); g.bezierCurveTo(48 + x, 72, 74 + x * .6, 68, 66 + x * .8, 34); } }); }
   else if (n === 'jump') { two(g, r => { g.beginPath(); g.roundRect(64 - r * .8, 64 - r, r * 1.6, r * 2, 12); }, P, K); g.fillStyle = K; g.beginPath(); g.moveTo(36, 94); g.lineTo(78, 94); g.lineTo(78, 70); g.fill(); line(g, 7, K, g => { g.moveTo(54, 56); g.quadraticCurveTo(72, 34, 92, 44); }); }
   else if (n === 'cone') { two(g, r => rect(g, r * .92), W, P); g.fillStyle = Y; g.beginPath(); g.moveTo(57, 34); g.lineTo(71, 34); g.lineTo(86, 88); g.lineTo(42, 88); g.fill(); g.fillStyle = P; g.fillRect(50, 62, 28, 9); g.fillStyle = Y; g.fillRect(34, 86, 60, 8); }
+  else if (n === 'view') { two(g, r => rect(g, r * .92), W, P); g.fillStyle = P; g.beginPath(); g.moveTo(24, 92); g.lineTo(52, 42); g.lineTo(66, 66); g.lineTo(76, 52); g.lineTo(104, 92); g.fill(); g.fillStyle = W; g.beginPath(); g.moveTo(52, 53); g.lineTo(60, 68); g.lineTo(53, 64); g.lineTo(43, 69); g.fill(); g.fillStyle = Y; g.beginPath(); g.arc(88, 38, 9, 0, 7); g.fill(); }
   else { two(g, r => rect(g, r * .92), W, P); g.fillStyle = P; g.beginPath(); g.moveTo(30, 82); g.lineTo(34, 64); g.lineTo(48, 60); g.lineTo(58, 46); g.lineTo(80, 46); g.lineTo(88, 62); g.lineTo(98, 66); g.lineTo(98, 82); g.fill(); g.fillStyle = W; for (const x of [47, 82]) { g.beginPath(); g.arc(x, 82, 9, 0, 7); g.fill(); } }
   g.restore();
 }

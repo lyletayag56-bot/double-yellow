@@ -29,10 +29,10 @@ export class Traffic {
   }
   /** Lanes by 64 m cell, and places to start from. */
   grid() {
-    if (this.cells) return this.cells; const G = this.cells = new Map(), S = this.spots = new Map(); for (const L of this.net.lanes) { if (L.r.dirt || L.r.type === 'circuit' || L.r.type === 'runway') continue; const r = L.r, e = L.e; let last = -99; for (let k = 0; k < r.n; k++) { const i = (e.i0 + k) % r.n, key = (Math.floor(r.x[i] / 64) + 64) * 256 + Math.floor(r.z[i] / 64) + 64; let c = G.get(key); if (!c) G.set(key, c = []); if (!c.includes(L)) c.push(L); if (k * 4 - last >= 12) { last = k * 4; let q = S.get(key); if (!q) S.set(key, q = []); q.push({ L, x: r.x[i], z: r.z[i], f: (L.fwd ? k * 4 : e.len - k * 4) / e.len }); } if (i === e.i1) break; } } return G;
+    if (this.cells) return this.cells; const G = this.cells = new Map(), S = this.spots = new Map(); for (const L of this.net.lanes) { if (L.r.dirt || L.r.type === 'circuit' || L.r.type === 'runway') continue; const r = L.r, e = L.e; let last = -99; for (let k = 0; k < r.n; k++) { const i = (e.i0 + k) % r.n, key = (Math.floor(r.x[i] / 64) + 64) * 256 + Math.floor(r.z[i] / 64) + 64; let c = G.get(key); if (!c) G.set(key, c = []); if (!c.includes(L)) c.push(L); if (k * 4 - last >= 12) { last = k * 4; let q = S.get(key); if (!q) S.set(key, q = []); q.push({ L, x: r.x[i], z: r.z[i], f: (L.fwd ? k * 4 : e.len - k * 4) / e.len }); } if (k && i === e.i1) break; } } return G;
   }
   /** Can a vehicle of this kind go down there? */
-  open(L, D) { return !L.r.dirt && !(L.to.J.n.dead) && !(D?.semi && !['highway', 'main'].includes(L.r.type)) && !(D?.big && L.r.type === 'pass') && !this.ban?.has(L.r); }
+  open(L, D) { return !L.r.dirt && !(L.to.J.n.dead && !L.to.J.turn) && !(D?.semi && !['highway', 'main'].includes(L.r.type)) && !(D?.big && L.r.type === 'pass') && !this.ban?.has(L.r); }
   /** Somewhere to appear: out of sight, in an empty bit of lane. at: [{x, z, fx, fz}] the players and which way they look. */
   spot(at, rmin, rmax, o = {}) {
     this.grid(); const a = o.from || at[this.rnd() * at.length | 0], len = o.len || 5; for (let t = 0; t < (o.tries || 24); t++) {
