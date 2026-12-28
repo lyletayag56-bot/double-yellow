@@ -3,29 +3,8 @@
 import { smax, smin, clamp, lerp, smooth, shape, path, curve } from './math.mjs';
 import { V, Geo, rbox, tube, lathe, loft, outward, clip, hit, move, rotX, rotY, rotZ, chain } from './geo.mjs';
 import { polygonize, grad } from './polygonize.mjs'; import { simplify } from './finish.mjs'; import * as K from './kit.mjs';
+export * from './soft.mjs'; import { cap, ell, box, slab, wide, uni, cut, solid, zSide, zEnd } from './soft.mjs'; import { helmet } from './helmet.mjs';
 export const S = { ...K.S, suit: 20, accent: 21, legs: 22 }; const PI = Math.PI, H = Math.hypot;
-// ---- implicit shapes, all f(x, y, z), negative inside
-export const cap = (a, b, ra, rb = ra, flat = 1) => (x, y, z) => { const p = [(x - a[0]) / flat, y - a[1], z - a[2]], d = [(b[0] - a[0]) / flat, b[1] - a[1], b[2] - a[2]], t = clamp((p[0] * d[0] + p[1] * d[1] + p[2] * d[2]) / (d[0] * d[0] + d[1] * d[1] + d[2] * d[2] + 1e-9), 0, 1); return H(p[0] - d[0] * t, p[1] - d[1] * t, p[2] - d[2] * t) - lerp(ra, rb, t); };
-export const ell = (c, r, a = 0) => { const s = Math.sin(a), k = Math.cos(a); return (x, y, z) => { const X = x - c[0], Y = (y - c[1]) * k - (z - c[2]) * s, Z = (y - c[1]) * s + (z - c[2]) * k, q = H(X / r[0], Y / r[1], Z / r[2]), g = H(X / r[0] ** 2, Y / r[1] ** 2, Z / r[2] ** 2); return q * (q - 1) / (g || 1e-6); }; };
-export const box = (c, h, r = .02, a = 0) => { const s = Math.sin(a), k = Math.cos(a); return (x, y, z) => { const X = Math.abs(x - c[0]) - h[0] + r, Yp = (y - c[1]) * k - (z - c[2]) * s, Zp = (y - c[1]) * s + (z - c[2]) * k, Y = Math.abs(Yp) - h[1] + r, Z = Math.abs(Zp) - h[2] + r; return H(Math.max(X, 0), Math.max(Y, 0), Math.max(Z, 0)) + Math.min(0, Math.max(X, Y, Z)) - r; }; };
-/** A side view (z, y) given thickness: W(z, y) is the half width, k how soft the edge is. */
-export const slab = (pts, W, k = .05, r = .02) => { const s = shape(pts, r); return (x, y, z) => smax(s.sd(z, y), Math.abs(x) - W(z, y), k); };
-export const wide = (zs, ys, o = {}) => { const a = curve(zs, o.sz ?? .05), b = ys ? curve(ys, o.sy ?? .05) : () => 1; return (z, y) => a(z) * b(y); };
-export const uni = (k, ...f) => (x, y, z) => { let v = f[0](x, y, z); for (let i = 1; i < f.length; i++) v = smin(v, f[i](x, y, z), k); return v; };
-export const cut = (a, b, k = .02) => (x, y, z) => smax(a(x, y, z), -b(x, y, z), k);
-export const lathe_ = (p, c, a, n) => outward(lathe(p, c, a, n));
-export const clamp01 = x => clamp(x, 0, 1);
-export const bounds = pts => { const z = pts.map(p => p[0]), y = pts.map(p => p[1]); return [Math.min(...z), Math.min(...y), Math.max(...z), Math.max(...y)]; };
-/** Mesh an implicit solid into g. zones: [{ mat, sd(x,y,z), uv }] are cut out cleanly, first match wins. */
-export function solid(g, f, bx, mat, { h = .012, tris = 1400, err = .0007, zones = [], crease = 50, half = true, q = 2 } = {}) {
-  if (q < 2) { h *= 2; tris *= .22; err *= 5; } let m = polygonize(f, bx, h, { half }); const t = new Geo(); t.prim(m, mat, { crease }); if (t.nt > tris) { const s = simplify(t, tris, err, .25); m = { pos: s.pos, tri: s.tri }; const w = new Map(), id = [], pos = []; for (let i = 0; i < m.pos.length; i += 3) { const k = [0, 1, 2].map(a => Math.round(m.pos[i + a] * 1e5)).join(); if (!w.has(k)) { w.set(k, pos.length / 3); pos.push(m.pos[i], m.pos[i + 1], m.pos[i + 2]); } id.push(w.get(k)); } m = { pos, tri: m.tri.map(i => id[i]) }; }
-  let rest = m; const N = p => grad(f, p[0], p[1], p[2], .004), put = (mm, mt, uv) => { if (!mm.tri.length) return; const b = g.nv, P = mm.pos, n0 = new Geo(); n0.prim(mm, mt, { crease, uv }); // smooth normals come from the field, except across real edges
-    for (let i = 0; i < n0.nv; i++) { const p = n0.pos.slice(i * 3, i * 3 + 3), n = N(p), o = n0.nor.slice(i * 3, i * 3 + 3); if (V.dot(n, o) > .90) for (let k = 0; k < 3; k++) n0.nor[i * 3 + k] = n[k]; if (half && Math.abs(p[0]) < 1e-6) { n0.nor[i * 3] = 0; const l = H(n0.nor[i * 3 + 1], n0.nor[i * 3 + 2]) || 1; n0.nor[i * 3 + 1] /= l; n0.nor[i * 3 + 2] /= l; } } g.merge(n0); };
-  for (const z of zones) { if (q < 2 && z.fine) continue; put(clip(rest, (x, y, zz) => -z.sd(x, y, zz)), z.mat, z.uv); rest = clip(rest, z.sd); } put(rest, mat); return g;
-}
-/** Zone seen from the side: polygon in (z, y); from the front or rear: polygon in (x, y). */
-export const zSide = (pts, mat, r = .012, o = {}) => { const s = shape(pts, r); return { mat, sd: (x, y, z) => s.sd(z, y), ...o }; };
-export const zEnd = (pts, mat, z0, r = .010, o = {}) => { const s = shape(pts, r), [a, b, c, d] = s.box; return { mat, sd: (x, y, z) => Math.max(s.sd(x, y), z0 > 0 ? z0 - z : z - z0), uv: p => [clamp((p[0] - a) / (c - a), 0, 1), clamp((p[1] - b) / (d - b), 0, 1)], ...o }; };
 // ---- hard parts
 const rect = (w, h, r) => { const o = [], a = w / 2 - r, b = h / 2 - r; for (const [x, y, s] of [[a, b, 0], [-a, b, 1], [-a, -b, 2], [a, -b, 3]]) for (let i = 0; i < 3; i++) { const t = (s + i / 2) * PI / 2; o.push([x + r * Math.cos(t), y + r * Math.sin(t)]); } return o; };
 /** Bar with a rounded rectangular section along a path. sz: [width across x, height] at each point. */
@@ -62,10 +41,7 @@ export function rider(R, q = 2) {
   const back = V.norm(V.sub(ch, hip)), f0 = uni(.09, cap([0, hip[1] + .02, hip[2]], [0, lerp(hip[1], ch[1], .5), lerp(hip[2], ch[2], .5)], .125 * bulk, .115 * bulk, 1.28), cap([0, lerp(hip[1], ch[1], .5), lerp(hip[2], ch[2], .5)], ch, .115 * bulk, .135 * bulk, 1.25), cap([0, sh[1] - .035, sh[2] - .01], [sh[0] * .62, sh[1] - .030, sh[2] - .01], .098, .085)), f1 = uni(.05, f0, cap([sh[0] * .6, sh[1] - .025, sh[2]], sh, .080, .068), cap([0, sh[1] - .01, sh[2]], neck, .075, .062)), n = V.norm([0, -(ch[2] - hip[2]), ch[1] - hip[1]]), hump = R.hump ? uni(.05, f1, ell([0, sh[1] + .01, sh[2] - .115], [.075, .085, .06], .5)) : f1;
   const bx = (a, b, m) => [0, Math.min(a[1], b[1]) - m, Math.min(a[2], b[2]) - m, .42, Math.max(a[1], b[1]) + m, Math.max(a[2], b[2]) + m], sideIn = p => 0;
   solid(torso, hump, bx(hip, neck, .24), S.suit, { ...o, tris: 1300, zones: R.jacket === 'race' ? [{ mat: S.accent, sd: (x, y, z) => .085 - Math.abs(x) + .35 * Math.max(0, (sh[1] - .10) - y) + (y > sh[1] - .22 ? 0 : .05) }] : R.jacket === 'jersey' ? [{ mat: S.accent, sd: (x, y, z) => Math.abs((y - hip[1]) - .30 + .5 * Math.abs(x)) - .05 }] : [] });
-  // helmet: shell, visor, chin bar, trim
-  const hc = [0, ...R.head], tilt = R.nod || 0, shell = uni(.03, ell(hc, [.118, .138, .150], tilt), ell([0, hc[1] - .062, hc[2] + .055], [.088, .062, .088], tilt)), beak = R.peak ? uni(.012, shell, slab([[hc[2] + .05, hc[1] + .115], [hc[2] + .24, hc[1] + .135], [hc[2] + .245, hc[1] + .125], [hc[2] + .06, hc[1] + .085]], wide([[hc[2], .10], [hc[2] + .24, .075]]), .01, .003)) : shell, rot = (y, z) => [hc[1] + (y - hc[1]) * Math.cos(tilt) - (z - hc[2]) * Math.sin(tilt), hc[2] + (y - hc[1]) * Math.sin(tilt) + (z - hc[2]) * Math.cos(tilt)];
-  const vz = shape([[-.012, -.036], [.30, -.044], [.30, .062], [.02, .058], [-.02, .02]], .016), stripe = { mat: S.paint2, sd: (x, y, z) => Math.abs(x) - .028 };
-  solid(torso, beak, [0, hc[1] - .17, hc[2] - .19, .16, hc[1] + .19, hc[2] + .28], S.paint, { ...o, h: .010, tris: 900, zones: [{ mat: R.open ? S.suit : S.carbon, sd: (x, y, z) => { const [Y, Z] = rot(y, z); return vz.sd(Z - hc[2], Y - hc[1]); } }, { mat: S.trim, sd: (x, y, z) => { const [Y] = rot(y, z); return Y - hc[1] + .108; } }, stripe] });
+  helmet(torso, q, [0, ...R.head], { tilt: R.nod || 0, shell: S.paint, stripe: S.paint2, peak: R.peak });
   // legs, boots
   const hj = [.095, hip[1] - .015, hip[2] + .02], kn = R.knee, an = R.ankle, toe = R.toe || [an[0] + .01, an[1] - .062, an[2] + .155], leg = uni(.05, cap(hj, kn, .092 * bulk, .062), cap(kn, V.add(V.mul(V.sub(an, kn), .45), kn), .062, .060), cap(V.add(V.mul(V.sub(an, kn), .40), kn), an, .058, .042)), seat = uni(.06, leg, cap([.0, hip[1] - .01, hip[2] - .02], [.10, hip[1] - .02, hip[2]], .118, .105));
   const all = [hj, kn, an, hip], lo = [0, 1, 2].map(k => Math.min(...all.map(p => p[k])) - .16), hi = [0, 1, 2].map(k => Math.max(...all.map(p => p[k])) + .16), split = R.boot ?? .5, sd = V.norm(V.sub(kn, an)), bh = V.len(V.sub(kn, an)) * split, bootZ = (x, y, z) => bh - V.dot(V.sub([x, y, z], an), sd) > 0 && V.len(V.sub([x, y, z], an)) < bh * 1.35 ? -Math.min(.05, bh - V.dot(V.sub([x, y, z], an), sd)) : .05;

@@ -7,7 +7,7 @@ export const U = {
   uTime: v(0), uCam: v(new THREE.Vector3()), uSunDir: v(new THREE.Vector3(.4, .7, .3)), uSunCol: v(new THREE.Color(16, 15, 13)), uSH: v(Array.from({ length: 9 }, () => new THREE.Vector3())),
   uSky: v(null), uSkyLod: v(9), uFog: v(new THREE.Vector4(0.00022, 0.0035, 0, 1)), uShadowMap: v(null), uShadowM: v([0, 1, 2].map(() => new THREE.Matrix4())), uShadowTexel: v(new THREE.Vector4(1 / 4096, 0, 0, 0)), uShadowOn: v(1),
   uTerrSh: v(null), uCloudTex: v(null), uCloud: v(new THREE.Vector4(0, 0, .4, 1)), uNightTex: v(null), uNight: v(0), uWet: v(0), uLamps: v(Array.from({ length: 8 }, () => new THREE.Vector4())), uLampDir: v(Array.from({ length: 8 }, () => new THREE.Vector4())), uLampN: v(0),
-  uWind: v(new THREE.Vector3(1, 0.4, 1)), uCarBox: v(Array.from({ length: 12 }, () => new THREE.Vector4())), uCarBoxB: v(Array.from({ length: 12 }, () => new THREE.Vector4())), uCarN: v(0), uSnowCover: v(0), uEmi: v(1), uSSR: v(null), uSSRm: v(new THREE.Matrix4()), uSSRp: v(new THREE.Vector4()), uCityY: v(0),
+  uWind: v(new THREE.Vector3(1, 0.4, 1)), uCarBox: v(Array.from({ length: 12 }, () => new THREE.Vector4())), uCarBoxB: v(Array.from({ length: 12 }, () => new THREE.Vector4())), uCarN: v(0), uNeonP: v(Array.from({ length: 6 }, () => new THREE.Vector4())), uNeonL: v(Array.from({ length: 6 }, () => new THREE.Vector4())), uNeonF: v(Array.from({ length: 6 }, () => new THREE.Vector4())), uNeonC: v(Array.from({ length: 6 }, () => new THREE.Vector4())), uNeonN: v(0), uSnowCover: v(0), uEmi: v(1), uSSR: v(null), uSSRm: v(new THREE.Matrix4()), uSSRp: v(new THREE.Vector4()), uCityY: v(0),
 };
 
 export const GLSL_COMMON = /* glsl */`
@@ -26,7 +26,7 @@ export const GLSL_LIGHT = /* glsl */`
 uniform vec3 uSunDir, uSunCol, uSH[9]; uniform sampler2D uSky; uniform float uSkyLod; uniform vec4 uFog;
 uniform sampler2DShadow uShadowMap; uniform mat4 uShadowM[3]; uniform vec4 uShadowTexel; uniform float uShadowOn;
 uniform sampler2D uTerrSh, uCloudTex, uNightTex; uniform vec4 uCloud; uniform float uNight, uWet, uEmi;
-uniform vec4 uLamps[8], uLampDir[8]; uniform int uLampN; uniform vec4 uCarBox[12], uCarBoxB[12]; uniform int uCarN; uniform sampler2D uSSR; uniform mat4 uSSRm; uniform vec4 uSSRp; uniform float uCityY;
+uniform vec4 uLamps[8], uLampDir[8]; uniform int uLampN; uniform vec4 uCarBox[12], uCarBoxB[12]; uniform int uCarN; uniform vec4 uNeonP[6], uNeonL[6], uNeonF[6], uNeonC[6]; uniform int uNeonN; uniform sampler2D uSSR; uniform mat4 uSSRm; uniform vec4 uSSRp; uniform float uCityY;
 vec4 gRefl = vec4(0); float gHt = 0.0; // screen reflection for this pixel; height above the street for lamp light
 struct Surf { vec3 alb; vec3 N; vec3 Ng; float rough; float metal; float ao; vec3 emi; float trans; float spec; };
 Surf surf(vec3 alb, vec3 N, float rough){ Surf s; s.alb = alb; s.N = N; s.Ng = N; s.rough = rough; s.metal = 0.0; s.ao = 1.0; s.emi = vec3(0); s.trans = 0.0; s.spec = 1.0; return s; }
@@ -89,12 +89,22 @@ vec3 lamps(Surf s, vec3 p, vec3 V){
   for (int i = 0; i < uLampN; i++) { vec3 d = uLamps[i].xyz - p; float r2 = dot(d, d), rng = uLamps[i].w; if (r2 > rng * rng) continue; float r = sqrt(r2); vec3 L = d / r; float c = dot(-L, uLampDir[i].xyz), cone = smoothstep(uLampDir[i].w, mix(uLampDir[i].w, 1.0, .55), c); if (cone <= 0.0) continue; float f = 1.0 - r / rng; o += direct(s, V, L, vec3(1.0, .94, .82) * 3.7 * (rng / 95.0) * cone * f * f * (.12 + .88 * smoothstep(1.0, 13.0, r))); }
   vec3 nl = texture(uNightTex, p.xz / 5120.0 + .5).rgb * exp(-max(gHt - 4.5, 0.0) * .17); o += s.alb * (1.0 - s.metal * .7) * nl * .15 * uNight * (.16 + .84 * saturate(s.N.y * .75 + .25)) * s.ao; return o;
 }
+// Underglow: a ring of light strips tucked under a car's sills and bumpers, shining on whatever is really there.
+// uNeonP: ground point below the car, strip height   uNeonL / uNeonF: its left and forward, half width / half length of the ring   uNeonC: colour
+vec3 neon(Surf s, vec3 p){
+  vec3 o = vec3(0); for (int i = 0; i < uNeonN; i++) {
+    vec3 d = p - uNeonP[i].xyz; if (dot(d, d) > 90.0) continue; vec3 X = uNeonL[i].xyz, Z = uNeonF[i].xyz, Y = cross(Z, X); vec3 l = vec3(dot(d, X), dot(d, Y), dot(d, Z)); vec2 b = vec2(uNeonL[i].w, uNeonF[i].w), q = abs(l.xz) - b, g = vec2(l.x < 0.0 ? -1.0 : 1.0, l.z < 0.0 ? -1.0 : 1.0);
+    vec2 e = max(q.x, q.y) > 0.0 ? clamp(l.xz, -b, b) : q.x > q.y ? vec2(g.x * b.x, l.z) : vec2(l.x, g.y * b.y); // nearest point of the ring
+    vec3 D = vec3(e.x - l.x, uNeonP[i].w - l.y, e.y - l.z); float r2 = dot(D, D) + .012, r = sqrt(r2); vec3 L = (X * D.x + Y * D.y + Z * D.z) / r; float w = smoothstep(1.9, .35, r) * smoothstep(4.0 * uNeonP[i].w, 1.4 * uNeonP[i].w, l.y); /* the floor keeps it out of the cabin */
+    o += uNeonC[i].rgb * w * (saturate(dot(s.N, L)) / r + .10 * saturate(.6 - .4 * dot(s.N, Y)) * exp(-3.2 * max(l.y, 0.0)) * step(.02, l.y)); // straight light, plus a little thrown back up by the road
+  } return o * (s.alb * .55 + .045) * uEmi;
+}
 vec3 shade(Surf s, vec3 p, vec3 V, float vis){
   float nv = clamp(dot(s.N, V), 1e-3, 1.0); vec3 f0 = mix(vec3(.04 * s.spec), s.alb, s.metal), R = reflect(-V, s.N); R = normalize(mix(R, s.N, s.rough * s.rough * .7)); R.y = abs(R.y) * .96 + .04;
   vec3 amb = ambient(s.N) * s.ao, col = s.alb * (1.0 - s.metal) * amb / PI;
   float so = saturate(pow(nv + s.ao, exp2(-16.0 * s.rough - 1.0)) - 1.0 + s.ao); col += mix(skyAt(R, sqrt(s.rough) * uSkyLod), gRefl.rgb, gRefl.a) * envBRDF(f0, s.rough, nv) * mix(min(s.spec * 1.15, 1.0), 1.0, s.metal) * so * mix(1.0, .45, saturate(s.rough * 1.2));
   col += direct(s, V, uSunDir, uSunCol * vis); if (s.trans > 0.0) col += s.alb * ambient(-s.N) * s.ao * s.trans * .5 / PI;
-  return col + lamps(s, p, V) + s.emi * uEmi;
+  return col + lamps(s, p, V) + (uNeonN > 0 ? neon(s, p) : vec3(0)) + s.emi * uEmi;
 }
 // Aerial perspective: distance and height fog tinted by the actual sky in that direction.
 vec3 fogged(vec3 col, vec3 p){

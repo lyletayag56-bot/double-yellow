@@ -1,9 +1,9 @@
 // Reusable car details. Every function adds to a Geo; q is quality (2 = LOD0, 1 = LOD1).
 import { smax, clamp, lerp, smooth, roundLine, path, shape } from './math.mjs';
 import { V, rbox, tube, lathe, loft, extrude, outward, wing, hit, ribbon, move, rotX, rotY, rotZ, chain, Geo, clip } from './geo.mjs';
-import { polygonize } from './polygonize.mjs';
+import { polygonize } from './polygonize.mjs'; import { helmet } from './helmet.mjs';
 
-export const S = { paint: 0, paint2: 1, glass: 2, trim: 3, carbon: 4, chrome: 5, head: 6, tail: 7, ind: 8, rev: 9, mesh: 10, plate: 11, inner: 12, under: 13, rim: 14, tyre: 15, disc: 16, cal: 17, ex: 18, driver: 19 };
+export const S = { paint: 0, paint2: 1, glass: 2, trim: 3, carbon: 4, chrome: 5, head: 6, tail: 7, ind: 8, rev: 9, mesh: 10, plate: 11, inner: 12, under: 13, rim: 14, tyre: 15, disc: 16, cal: 17, ex: 18, driver: 19, helmet: 23, helmet2: 24 };
 const seg = (q, a, b) => q > 1 ? a : b;
 
 export function exhaust(g, q, [x, y, z], r = 0.045, { len = 0.12, sq = 1, dir = [0, 0, -1], mat = S.ex } = {}) {
@@ -57,10 +57,8 @@ export function seat(g, q, x, y, z, { w = 0.46, recline = 0.38, h = 0.62, bucket
 export function driver(g, q, x, y, z, { recline = 0.38, wheel = [0.42, 0.42], scale = 1 } = {}) {
   const n = seg(q, 14, 8), D = S.driver, hip = [x, y + 0.13, z - 0.06], sh = V.add(hip, [0, 0.47 * Math.cos(recline) * scale, -0.47 * Math.sin(recline) * scale]), k = seg(q, 3, 1);
   g.prim(tube([hip, V.add(hip, [0, 0.16, -0.07]), V.add(sh, [0, -0.05, 0]), V.add(sh, [0, 0.045, 0.01])], t => lerp(0.145, 0.165, Math.sin(t * Math.PI)) * (t > 0.95 ? 0.55 : 1), n), D, { crease: 80, xf: p => [x + (p[0] - x) * 1.22, p[1], p[2]] });
-  const head = V.add(sh, [0, 0.20 * scale, 0.055]), ring = []; g.eye = [head[0], +(head[1] + 0.02).toFixed(3), +(head[2] + 0.10).toFixed(3)]; // helmet: squashed sphere with visor
-  const N = seg(q, 10, 6), rr = [0.128, 0.135, 0.158]; for (let i = 0; i <= N; i++) { const t = -Math.PI / 2 + i / N * Math.PI; ring.push(Array.from({ length: n + 4 }, (_, j) => { const a = j / (n + 4) * 2 * Math.PI, c = Math.max(Math.cos(t), 0.002); return [head[0] + rr[0] * c * Math.cos(a), head[1] + rr[1] * Math.sin(t) * (t < 0 ? 0.92 : 1), head[2] + rr[2] * c * Math.sin(a) + (t < 0 ? 0.02 * -Math.sin(t) * 1 : 0)]; })); }
-  g.prim(outward(loft(ring, { caps: false })), p => D, { crease: 80 });
-  const vis = []; for (const [yy, o] of [[-0.034, 1.045], [0.012, 1.065], [0.054, 1.045]]) vis.push(Array.from({ length: 15 }, (_, j) => { const a = lerp(0.26, Math.PI - 0.26, j / 14), c = Math.sqrt(1 - (yy / rr[1]) ** 2) * o; return [head[0] + rr[0] * c * Math.cos(a), head[1] + yy, head[2] + rr[2] * c * Math.sin(a)]; })); g.prim(fixDir(loft(vis, { closed: false, caps: false }), [0, 0, 1]), S.carbon, { crease: 80 });
+  const head = V.add(sh, [0, 0.20 * scale, 0.055]); g.eye = [head[0], +(head[1] + 0.02).toFixed(3), +(head[2] + 0.10).toFixed(3)];
+  g.prim(tube([V.add(sh, [0, -0.01, -0.005]), V.add(sh, [0, 0.05, 0.018]), V.add(head, [0, -0.075, -0.012])], t => lerp(0.074, 0.060, t), n), D, { crease: 80 }); helmet(g, q, head, { scale: 0.98, shell: S.helmet, stripe: S.helmet2 });
   for (const s of [1, -1]) { // arms to the wheel, legs forward
     const S0 = V.add(sh, [s * 0.185, -0.045, 0.0]), H = [x + s * 0.155, wheel[1] + y + 0.02, z + wheel[0] - 0.03], el = V.add(V.mul(V.add(S0, H), 0.5), [s * 0.075, -0.085, -0.01]);
     g.prim(tube(path([S0, el, H], 0.08), t => lerp(0.055, 0.036, t), seg(q, 8, 5)), D, { crease: 80 }); g.prim(rbox(0.05, 0.085, 0.07, 0.022, k > 1 ? 2 : 1), D, { xf: move(...H) });
