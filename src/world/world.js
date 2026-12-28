@@ -127,7 +127,7 @@ export class World {
   /** 0 outside the city; otherwise 1 at street level rising to 2 on the raised pavement, with a sloped kerb. */
   cityFloor(x, z) {
     const c = this.city; if (x < -152 || x > 905 || z < 1428 || z > 1850) return 0; if (x < 118 && z > 1822) return 0; const hs = c.hs, hb = c.hb; let e = Math.abs(z - 1560) - hb; const X = c.xs, Z = c.zs;
-    if (x > X[0] - hs && x < X[6] + hs) for (const a of Z) e = Math.min(e, Math.abs(z - a) - (a === 1560 ? hb : hs)); if (z > Z[0] - hs && z < Z[3] + hs) for (const a of X) e = Math.min(e, Math.abs(x - a) - hs); if (z < 1452) { const f = this.byName['Fenn Road'], k = clamp((1450 - z) / 4, 0, 12), i = k | 0; e = Math.min(e, Math.abs(x - lerp(f.x[i], f.x[i + 1], k - i)) - f.hw - .6); } // the kerb opens where the road really runs return e <= 0 ? 1 : 1 + Math.min(1, e / .5);
+    if (x > X[0] - hs && x < X[6] + hs) for (const a of Z) e = Math.min(e, Math.abs(z - a) - (a === 1560 ? hb : hs)); if (z > Z[0] - hs && z < Z[3] + hs) for (const a of X) e = Math.min(e, Math.abs(x - a) - hs); if (z < 1452) { const f = this.byName['Fenn Road'], k = clamp((1450 - z) / 4, 0, 12), i = k | 0; e = Math.min(e, Math.abs(x - lerp(f.x[i], f.x[i + 1], k - i)) - f.hw - .6); } /* the kerb opens where the road really runs */ return e <= 0 ? 1 : 1 + Math.min(1, e / .5);
   }
   _graph() {
     // Junction nodes: road ends that touch another road, plus the street grid crossings.
