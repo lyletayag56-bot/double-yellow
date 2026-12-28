@@ -28,7 +28,9 @@ export class Racer {
 /** Everyday drivers: keep right, slow for bends and cars ahead, turn at junctions. */
 export class Commuter {
   constructor(sim, e, edge, fwd, s, rnd = Math.random) { this.ln = rnd() < .65; /* outer or inner lane */ Object.assign(this, { sim, e, rnd, ed: edge, fwd, s, cruise: lerp(14, 24, rnd()) * (edge.r.type === 'highway' ? 1.35 : 1), q: {}, stuck: 0 }); this.next = this._pick(); e.car.assist = { ...e.car.assist, auto: true, steer: .4 }; }
-  _pick() { const n = this.fwd ? this.ed.b : this.ed.a, o = (n.out || []).filter(x => x.e !== this.ed && !x.e.r.dirt); return o.length ? o[this.rnd() * o.length | 0] : null; }
+  _pick() { const n = this.fwd ? this.ed.b : this.ed.a, o = (n.out || []).filter(x => x.e !== this.ed && !x.e.r.dirt); if (this.e.spec.kind === 'truck' && o.length > 1) { // lorries take the widest, straightest way on
+      const a = this.lane(this.ed, this.fwd, this.ed.len - 8, {}), cost = x => { const b = this.lane(x.e, x.fwd, Math.min(22, x.e.len), {}); return 1 - (a.tx * b.tx + a.tz * b.tz) + (x.e.r.hw < 7.4 ? .6 : 0) + this.rnd() * .12; }; return o.map(x => [cost(x), x]).sort((p, q) => p[0] - q[0])[0][1]; }
+    return o.length ? o[this.rnd() * o.length | 0] : null; }
   lane(ed, fwd, s, o) { const r = ed.r, t = fwd ? s : ed.len - s, w = r.type === 'highway' ? r.hw * (this.ln ? .79 : .48) : r.type === 'street' ? (this.ln ? 5.4 : 2) : r.dirt ? r.hw * .45 : r.hw * (this.ln ? .71 : .25); r.point(r.s[ed.i0] + clamp(t, 0, ed.len), 0, o); const sg = fwd ? 1 : -1; o.x -= o.tz * w * sg; o.z += o.tx * w * sg; o.tx *= sg; o.tz *= sg; return o; }
   update(dt) {
     const c = this.e.car, v = c.speed, ctl = this.e.ctl, la = 6 + v * .55, q = this.q; this.s += (c.v[0] * (this.tx || c.f[0]) + c.v[2] * (this.tz || c.f[2])) * dt; let t = this.s + la, ed = this.ed, fw = this.fwd; if (this.s > ed.len - 4) { if (!this.next) { this.end = true; ctl.brake = 1; ctl.throttle = 0; return; } this.s = 0; this.ed = this.next.e; this.fwd = this.next.fwd; this.next = this._pick(); ed = this.ed; fw = this.fwd; t = la; }

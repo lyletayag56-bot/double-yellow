@@ -37,7 +37,7 @@ function glassRegions(b, s) {
     out.push({ name: 'sideglass', mat: S.glass, sd: (x, y, z) => { let v = base(x, y, z) + bw; for (const p of pil) v = Math.max(v, p.w - Math.abs(z - p.z - p.k * (y - c.belt(z)))); return v; }, where: i => i.lab === 'dlo', inset: 0.0055, wallMat: S.trim });
   }
   const mA = g.mA ?? 0.055, wt = [0.05, 0.965, ...[]], W = g.ws ?? [0.055, 0.955], Bk = g.bl ?? [0.07, 0.94], len = c.ws.l;
-  const wsd = (x, y, z) => { const p = c.parts(x, y, z), t = c.wsT(Math.abs(x), y, z); return smax(smax(p.side + mA, (W[0] - t) * len, 0.05), (t - W[1]) * len, 0.05); };
+  const wsd = (x, y, z) => { const p = c.parts(x, y, z), t = c.wsT(Math.abs(x), y, z); return Math.max(smax(smax(p.side + mA, (W[0] - t) * len, 0.05), (t - W[1]) * len, 0.05), (g.wsBack ?? -99) - z); }; // wsBack: an upright screen would otherwise cut the wall behind it too
   if (!g.noFront) { out.push({ name: 'wsb', mat: S.carbon, sd: wsd, where: i => i.tag === 'cab' && i.n[2] > 0.12, inset: 0.002 }); out.push({ name: 'windshield', mat: S.glass, sd: (x, y, z) => wsd(x, y, z) + bw, where: i => i.lab === 'wsb', inset: 0.0045 }); }
   if (c.bl && !g.noRear) { const bl = c.bl.l, mC = g.mC ?? 0.07, bsd = (x, y, z) => { const p = c.parts(x, y, z), t = c.blT(Math.abs(x), y, z); return smax(smax(p.side + mC, (Bk[0] - t) * bl, 0.06), (t - Bk[1]) * bl, 0.06); };
     out.push({ name: 'blb', mat: S.carbon, sd: bsd, where: i => i.tag === 'cab' && i.n[2] < (g.blN ?? -0.10), inset: 0.002 }); if (!g.rearOpaque) out.push({ name: 'backlight', mat: S.glass, sd: (x, y, z) => bsd(x, y, z) + bw, where: i => i.lab === 'blb', inset: 0.0045 }); }

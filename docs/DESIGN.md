@@ -50,11 +50,15 @@ S: kilo   Kilo One              electric hyper coupe, smooth, full-width light b
 X: norrsken Lindqvist Norrsken  hypercar, teardrop cabin, active wing
 X: lm1    Penhallow LM-1        closed-cockpit endurance prototype, big rear fin/wing
 Shapes must be original designs that read as their archetype, never a replica of a real model.
+Added later: kontor Brandt (saloon, B), fjell Lindqvist (turbo estate, C), overland Dray (SUV, C), stella Orsini (1966 coupe, C), mistral Marceau (rally hatch, A), arrow Penhallow (single seater, X)
+Motorbikes: moucheron Marceau (scooter, D), magpie Penhallow (cafe racer, D), criquet Marceau (enduro, D), deacon Harlan (cruiser, C), hibari Asahina (sports, A)
+Trucks: longhaul Dray (long nose, D), timmer Lindqvist (cab over, C), bulwark Harlan (circuit racer, B). Trailers: box, tanker, logs, boat
 
 ## Material slots (vertex attribute aMat, Uint8)
 0 paint  1 paint2 (accent)  2 glass  3 trim (matte black)  4 carbon/gloss black  5 chrome
 6 headlight lens  7 tail/brake light  8 indicator  9 reverse light  10 grille mesh  11 plate (uv 0..1)
 12 interior  13 underbody/wheel well  14 rim  15 tyre  16 brake disc  17 caliper  18 exhaust metal  19 driver
+20 rider's jacket  21 rider's accent  22 rider's trousers (colours from `rider` in the vehicle's data; trailers use them for logs and canvas)
 Glass (2) is a separate draw; every other slot is drawn in one call by an uber shader keyed on aMat.
 
 ## Skills / progression words

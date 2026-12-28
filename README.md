@@ -19,7 +19,7 @@ Then open http://localhost:8080. Any static web server works.
 | `index.html`, `css/`, `src/`, `assets/`, `lib/` | The game. These five are all that ships. |
 | `src/main.js` | Boot, main loop, game modes |
 | `src/world/` | Island data, road graph, ground queries, roadside props |
-| `src/vehicles/` | Car physics and car geometry loading |
+| `src/vehicles/` | Physics for cars, motorbikes, trucks and trailers, and geometry loading |
 | `src/render/` | Sky, terrain, roads, water, plants, city, cars, effects, post-processing |
 | `src/game/` | Simulation, racing lines, computer drivers, races, scoring, save data, cameras |
 | `src/data/` | Cars, events, challenges, story missions |
@@ -36,6 +36,11 @@ The driver's hands act out what you do: the left presses the horn or flicks the 
 Interiors are built by `node tools/cars/cabin.mjs [car ...]` from each car's own body shape, and drawn by `src/render/cockpit.js`. Trim colours are the `TRIMS` table there. Rerun the builder after changing a car's body.
 
 ## Two players
+
+
+**Motorbikes** are `tools/cars/moto/*.mjs`, built with `node tools/cars/bikes.mjs [bike ...]`, which also writes `src/data/bikes.js`. They run on the same physics as the cars, on four hidden contact points, so they cannot fall over; the lean, the wheelies and the rider's arms are worked out from what the bike is doing. The view from the saddle shows the machine itself and adds clocks, hands and sleeves.
+
+**Trailers** come from `node tools/cars/trailers.mjs` (`src/data/trailers.js`). `src/vehicles/trailer.js` pulls them: the nose rides on the truck's hitch and the wheels can only roll, so a trailer cuts corners, folds when pushed back and passes knocks on to the truck. Trailers come along in free driving and are left behind for races. Run `node tools/test/trailer.test.mjs` after changing them.
 
 Player 1 pauses with Esc, player 2 with Backspace (or minus on the number pad), and a gamepad with its Menu button. The pause menu has a car button for each player: both share one garage, and `game.bench` is the car being worked on. If both pick the same car, player 2 gets a copy in another colour (`carFor()` in `src/main.js`).
 
