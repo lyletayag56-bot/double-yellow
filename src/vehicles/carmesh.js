@@ -24,7 +24,7 @@ function geometry(P, N, U, M, O, I) {
 /** -> { meta, body:[lod0,lod1,lod2], glass:[lod0,lod1], parts:{ spoiler:{name:geo}, kit:{}, hood:{} } } */
 export function loadCarGeometry(id) {
   if (!cars.has(id)) cars.set(id, loadPack(new URL(`${id}.png`, BASE)).then(({ meta, arrays }) => {
-    const g = k => build(arrays, k, meta.scale), out = { meta, body: [g('body0'), g('body1'), g('body2')], glass: [g('glass0'), g('glass1')].filter(Boolean), parts: { spoiler: {}, kit: {}, hood: {} } };
+    const g = k => build(arrays, k, meta.scale), out = { meta, body: [g('body0'), g('body1'), g('body2')], glass: [g('glass0'), g('glass1')].filter(Boolean), parts: { spoiler: {}, kit: {}, hood: {} } }; for (const n of ['fork', 'stand', 'legs', 'torso', 'glove', 'wheelF', 'wheelR']) if (meta.keys.includes(n + '0')) out[n] = [g(n + '0'), g(n + '1') || g(n + '0')]; if (meta.keys.includes('limb')) out.limb = g('limb');
     for (const k of meta.keys) if (k.startsWith('part:')) { const [, kind, name] = k.split(':'); (out.parts[kind] ||= {})[name] = g(k); }
     return out;
   }).catch(e => { cars.delete(id); throw e; }));

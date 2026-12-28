@@ -112,8 +112,8 @@ export const chain = (...f) => p => f.reduce((q, g) => g(q), p);
 
 /** First surface hit looking along a projection axis. side: (z,y), rear/front: (x,y), top: (x,z). -> {p, n} or null */
 export function hit(f, proj, u, v, from) {
-  const D = { side: [-1, 0, 0], rear: [0, 0, 1], front: [0, 0, -1], top: [0, -1, 0] }[proj], O = { side: [1.4, v, u], rear: [u, v, -3.3], front: [u, v, 3.3], top: [u, 2.4, v] }[proj]; if (from !== undefined) O[{ side: 0, rear: 2, front: 2, top: 1 }[proj]] = from;
-  let t = 0, d = f(...O); while (d > 0 && t < 6.6) { t += Math.max(d * 0.6, 0.0015); d = f(O[0] + D[0] * t, O[1] + D[1] * t, O[2] + D[2] * t); } if (d > 0) return null;
+  const D = { side: [-1, 0, 0], rear: [0, 0, 1], front: [0, 0, -1], top: [0, -1, 0] }[proj], O = { side: [1.4, v, u], rear: [u, v, -3.3], front: [u, v, 3.3], top: [u, 2.4, v] }[proj]; if (from !== undefined) O[{ side: 0, rear: 2, front: 2, top: 1 }[proj]] = from; const far = f.reach || 0, end = 6.6 + far * 2; if (far && from === undefined) O.forEach((x, i) => O[i] -= D[i] * far); // big bodies start their rays further out
+  let t = 0, d = f(...O); while (d > 0 && t < end) { t += Math.max(d * 0.6, 0.0015); d = f(O[0] + D[0] * t, O[1] + D[1] * t, O[2] + D[2] * t); } if (d > 0) return null;
   let a = t - 0.03, b = t; for (let i = 0; i < 18; i++) { const m = (a + b) / 2; if (f(O[0] + D[0] * m, O[1] + D[1] * m, O[2] + D[2] * m) > 0) a = m; else b = m; }
   const p = O.map((x, i) => x + D[i] * b); return { p, n: grad(f, ...p, 0.003) };
 }

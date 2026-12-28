@@ -95,5 +95,6 @@ export function makeBody(s) {
     return best;
   };
   const botY = (ax, z) => { const S = Zs(z); const x = Math.abs(ax); return S.sill + Math.max(S.ramp ? S.ramp * (1 - smooth(diff.x - 0.035, diff.x + 0.035, x)) : 0, S.up ? S.up * cornerX(x) : 0); };
+  if (s.reach) for (const g of [f, solid, lower, cabin]) g.reach = s.reach;
   return { botY, f, solid, lower, cabin, lowerParts, wells, tag, cab, topY, sideX, top, plan, sill, nose, tail, waist, spec: s };
 }

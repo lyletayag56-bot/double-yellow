@@ -87,13 +87,13 @@ export async function buildCar(s, outFile, { log = console.log, fast = !!process
   const parts = {}, pmeta = {}; for (const [kind, set] of Object.entries(s.parts || {})) for (const [name, fn] of Object.entries(set)) { const half = new Geo(), extra = new Geo(); fn(H, half, extra, 2); const o2 = fast ? occ : new Occluder([solidOf(half0), solidOf(half0.mirrored()), half, half.mirrored(), extra]); o2.bake(half); o2.bake(extra); parts[`${kind}:${name}`] = { half, extra }; }
   // split opaque / glass and write
   const arrays = {}, index = {}; let tris = {};
-  const put = (key, half, extra) => { for (const [sfx, g] of [['h', half], ['x', extra]]) { if (!g || !g.nt) continue; const q = quant(g), k = `${key}.${sfx}`; arrays[`${k}.p`] = { data: q.P, stride: 3 }; arrays[`${k}.n`] = { data: q.N, stride: 3 }; arrays[`${k}.u`] = { data: q.U, stride: 2 }; arrays[`${k}.m`] = q.M; arrays[`${k}.a`] = q.A; arrays[`${k}.i`] = { data: q.I, stride: 3 }; tris[key] = (tris[key] || 0) + g.nt * (sfx === 'h' ? 2 : 1); } index[key] = 1; };
+  const put = (key, half, extra) => { for (const [sfx, g] of [['h', half], ['x', extra]]) { if (!g || !g.nt) continue; const q = quant(g, s.scale), k = `${key}.${sfx}`; arrays[`${k}.p`] = { data: q.P, stride: 3 }; arrays[`${k}.n`] = { data: q.N, stride: 3 }; arrays[`${k}.u`] = { data: q.U, stride: 2 }; arrays[`${k}.m`] = q.M; arrays[`${k}.a`] = q.A; arrays[`${k}.i`] = { data: q.I, stride: 3 }; tris[key] = (tris[key] || 0) + g.nt * (sfx === 'h' ? 2 : 1); } index[key] = 1; };
   const split = (key, half, extra) => { put(`body${key}`, filter(half, m => !isGlass(m)), filter(extra, m => !isGlass(m))); if (key < 2) put(`glass${key}`, filter(half, isGlass), filter(extra, isGlass)); };
   split(0, half0, D0.extra); split(1, half1, D1.extra); split(2, half2, ex2);
   for (const [k, v] of Object.entries(parts)) put(`part:${k}`, v.half, v.extra);
   const cz = s.cab ? s.cab.ws[0][0] + 0.16 : s.id === 'wren' ? 0.72 : 0.62, nz = [0.35, 0.45, 0.55, 0.7, 0.9, 1.0].map(y => b.nose(y)).reduce((a, c) => Math.max(a, c), 0), eye = D0.extra.eye || [0.35, d.height - 0.2, 0];
   const cams = { hood: [0, +(b.topY(0, cz) + 0.17).toFixed(3), +cz.toFixed(3)], bumper: [0, +Math.max(0.42, b.botY(0, nz - 0.2) + 0.22).toFixed(3), +(nz + 0.06).toFixed(3)], driver: eye };
-  const meta = { id: s.id, scale: SCALE, cams, uvMetric: 8, keys: Object.keys(index), tris, dims: d, ...(s.meta ? s.meta(H) : {}) };
+  const meta = { id: s.id, scale: s.scale ?? SCALE, cams, uvMetric: 8, keys: Object.keys(index), tris, dims: d, ...(s.meta ? s.meta(H) : {}) };
   const bytes = writePack(outFile, arrays, meta); if (process.env.STATS) { const c = {}; for (const [n, g] of [['shell', full], ['half', D0.half], ['extra', D0.extra], ['half1', half1], ['extra1', D1.extra]]) { c[n] = {}; for (let i = 0; i < g.tri.length; i += 3) c[n][g.mat[g.tri[i]]] = (c[n][g.mat[g.tri[i]]] || 0) + 1; } log(JSON.stringify(c)); }
   log(`${s.id}: ${(bytes / 1024) | 0} KB, body0 ${tris.body0} glass0 ${tris.glass0 || 0} body1 ${tris.body1} body2 ${tris.body2}, ${((Date.now() - t0) / 1000).toFixed(1)}s`);
   return { bytes, tris, meta };

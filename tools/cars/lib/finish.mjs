@@ -40,9 +40,9 @@ export class Occluder {
   }
 }
 export const SCALE = 3.2767;
-export function quant(g) {
+export function quant(g, SC = SCALE) {
   const n = g.nv, P = new Int16Array(n * 3), N = new Int16Array(n * 3), U = new Uint16Array(n * 2), M = new Uint8Array(n), A = new Uint8Array(n), q = x => Math.max(-32767, Math.min(32767, Math.round(x)));
-  for (let i = 0; i < n * 3; i++) { P[i] = q(g.pos[i] / SCALE * 32767); N[i] = q(g.nor[i] * 127) * 258; }
+  for (let i = 0; i < n * 3; i++) { P[i] = q(g.pos[i] / SC * 32767); N[i] = q(g.nor[i] * 127) * 258; }
   for (let i = 0; i < n * 2; i++) U[i] = Math.max(0, Math.min(65535, Math.round(g.uv[i] * 65535)));
   for (let i = 0; i < n; i++) { M[i] = g.mat[i]; A[i] = Math.round(255 * Math.max(0, Math.min(1, g.ao[i] < 0 ? 1 : g.ao[i]))); }
   return { P, N, U, M, A, I: n > 65535 ? new Uint32Array(g.tri) : new Uint16Array(g.tri) };

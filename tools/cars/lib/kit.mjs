@@ -73,7 +73,7 @@ export function steering(g, q, x, y, z, { r = 0.175, tilt = 0.42 } = {}) {
 }
 /** Inner cabin skin seen through the glass, with the window openings left out. */
 export function cabinShell(b, { z0, z1, floor = 0.2, off = 0.05, h = 0.055, open } ) {
-  const g = (x, y, z) => Math.max(b.solid(x, y, z) + off, floor - y, z - z1, z0 - z, Math.abs(x) - (b.plan(z) - 0.1)), m = polygonize(g, [0, floor - 0.15, z0 - 0.15, 1.05, 2.6, z1 + 0.15], h, { band: 0.3 }), t = [];
+  const g = (x, y, z) => Math.max(b.solid(x, y, z) + off, floor - y, z - z1, z0 - z, Math.abs(x) - (b.plan(z) - 0.1)), big = b.spec.reach || 0, m = polygonize(g, [0, floor - 0.15, z0 - 0.15, big ? 1.3 : 1.05, 2.6 + big, z1 + 0.15], h, { band: 0.3 }), t = [];
   for (let i = 0; i < m.tri.length; i += 3) t.push(m.tri[i], m.tri[i + 2], m.tri[i + 1]); return open ? clip({ pos: m.pos, tri: t }, open) : { pos: m.pos, tri: t };
 }
 export function shut(g, f, proj, pts, { r = 0.05, w = 0.0055, ds = 0.022, mat = S.trim } = {}) { ribbon(g, f, proj, roundLine(pts, r, ds), w, mat); }
