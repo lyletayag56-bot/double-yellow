@@ -35,6 +35,10 @@ The driver's hands act out what you do: the left presses the horn or flicks the 
 
 Interiors are built by `node tools/cars/cabin.mjs [car ...]` from each car's own body shape, and drawn by `src/render/cockpit.js`. Trim colours are the `TRIMS` table there. Rerun the builder after changing a car's body.
 
+## Two players
+
+Player 1 pauses with Esc, player 2 with Backspace (or minus on the number pad), and a gamepad with its Menu button. The pause menu has a car button for each player: both share one garage, and `game.bench` is the car being worked on. If both pick the same car, player 2 gets a copy in another colour (`carFor()` in `src/main.js`).
+
 ## Common changes
 
 - Add a race: one entry in `src/data/events.js`, then run `node tools/test/events.test.mjs 0/1`.

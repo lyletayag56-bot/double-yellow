@@ -3,7 +3,7 @@ import { clamp } from './math.js';
 const K1 = { left: ['KeyA'], right: ['KeyD'], gas: ['KeyW'], brake: ['KeyS'], hand: ['Space'], up: ['KeyX'], down: ['KeyZ'], cam: ['KeyC'], reset: ['KeyR'], horn: ['KeyH'], look: ['KeyB'], lookL: ['KeyQ'], lookR: ['KeyE'], action: ['KeyF'], lights: ['KeyL'] };
 const K2 = { left: ['ArrowLeft'], right: ['ArrowRight'], gas: ['ArrowUp'], brake: ['ArrowDown'], hand: ['ShiftRight', 'Numpad0', 'ControlRight'], up: ['Numpad9'], down: ['Numpad7'], cam: ['Period'], reset: ['Comma', 'Numpad1'], horn: ['Slash', 'Numpad3'], look: ['Numpad5', 'Quote'], lookL: ['BracketLeft', 'Numpad4', 'Delete'], lookR: ['BracketRight', 'Numpad6', 'PageDown'], action: ['Enter', 'NumpadEnter'], lights: ['Semicolon'] };
 const KS = Object.fromEntries(Object.keys(K1).map(k => [k, [...K1[k], ...(k === 'hand' ? [] : K2[k])]])); // solo: either hand
-const GLOBAL = { pause: ['Escape', 'KeyP'], map: ['KeyM', 'Tab'], photo: ['F2', 'KeyO'], radio: ['KeyN'], fps: ['F3'] };
+const GLOBAL = { pause: ['Escape', 'KeyP', 'Backspace', 'NumpadSubtract'], map: ['KeyM', 'Tab'], photo: ['F2', 'KeyO'], radio: ['KeyN'], fps: ['F3'] };
 const EMPTY = () => ({ steer: 0, throttle: 0, brake: 0, hand: 0, look: 0, lx: 0, ly: 0, glance: 0, analog: false, hit: {} });
 
 export class Input {
@@ -11,7 +11,7 @@ export class Input {
     this.down = new Set(); this.pressed = new Set(); this.frame = new Set(); this.padHits = new Map(); this.touchHits = new Set(); this.players = 1; this.dev = ['any', 'kb2']; this.nav = []; this.padPrev = new Map(); this.lastDev = 'kb'; this.touch = { on: false, steer: 0, gas: 0, brake: 0, hand: 0, hits: new Set() }; this.padError = false; this.typing = false; this.rep = {};
     addEventListener('keydown', e => { if (this.typing) return; if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'Tab', 'F2', 'F3', 'Slash', 'Quote', 'PageDown', 'Delete'].includes(e.code)) e.preventDefault(); if (!e.repeat) { this.down.add(e.code); this.pressed.add(e.code); this.lastDev = 'kb'; } this._key(e); }); addEventListener('keyup', e => this.down.delete(e.code)); addEventListener('blur', () => { this.down.clear(); this.onBlur?.(); });
   }
-  _key(e) { const m = { ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', Enter: 'ok', NumpadEnter: 'ok', Space: 'ok', Escape: 'back', Backspace: 'back', KeyQ: 'tabL', KeyE: 'tabR' }[e.code]; if (m && !(e.repeat && ['ok', 'back'].includes(m))) this.onNav?.(m, 'kb', e); }
+  _key(e) { const m = { ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', Enter: 'ok', NumpadEnter: 'ok', Space: 'ok', Escape: 'back', Backspace: 'back', NumpadSubtract: 'back', KeyQ: 'tabL', KeyE: 'tabR', BracketLeft: 'tabL', BracketRight: 'tabR' }[e.code]; if (m && !(e.repeat && ['ok', 'back'].includes(m))) this.onNav?.(m, 'kb', e); }
   pads() { try { return Array.from(navigator.getGamepads?.() || []).filter(p => p && p.connected && p.buttons.length >= 8); } catch { this.padError = true; return []; } }
   /** Devices ready to use: keyboard halves and each connected pad. */
   devices() { return [{ id: 'kb1', name: 'Keyboard, left hand (W A S D)' }, { id: 'kb2', name: 'Keyboard, arrow keys' }, ...this.pads().map(p => ({ id: 'pad' + p.index, name: 'Gamepad ' + (p.index + 1) }))]; }
@@ -23,6 +23,11 @@ export class Input {
     this.touchHits = this.touch.hits; this.touch.hits = new Set();
   }
   global(a) { return GLOBAL[a].some(k => this.frame.has(k)) || (a === 'pause' && [...this.padHits.values()].some(h => h.has(9))) || (a === 'map' && [...this.padHits.values()].some(h => h.has(8))) || this.touchHits.has(a); }
+  /** Which player pressed pause: by their pad, or by their half of the keyboard (Backspace and minus belong to the right half). */
+  pauser() {
+    if (this.players < 2) return 0; for (const [k, h] of this.padHits) if (h.has(9)) return Math.max(0, this.dev.indexOf('pad' + k));
+    const right = this.frame.has('Backspace') || this.frame.has('NumpadSubtract'), i = this.dev.indexOf(right ? 'kb2' : 'kb1'); return i >= 0 ? i : Math.max(0, this.dev.findIndex(d => String(d).startsWith('kb')));
+  }
   read(i) {
     const o = EMPTY(), d = this.dev[i], solo = this.players === 1, kb = (m) => { const on = k => m[k].some(c => this.down.has(c)), hit = k => m[k].some(c => this.frame.has(c)); const s = (on('left') ? 1 : 0) - (on('right') ? 1 : 0); if (s) { o.steer = s; o.analog = false; } if (on('gas')) o.throttle = 1; if (on('brake')) o.brake = 1; if (on('hand')) o.hand = 1; if (on('look')) o.look = 1; const g = (on('lookR') ? 1 : 0) - (on('lookL') ? 1 : 0); if (g) o.glance = g; for (const k of ['up', 'down', 'cam', 'reset', 'horn', 'action', 'lights']) if (hit(k)) o.hit[k] = true; if (on('horn')) o.horn = true; if (on('reset')) o.resetHeld = true; };
     const pad = p => { const b = k => p.buttons[k]?.value || 0, x = p.axes[0] || 0, dz = .10, a = Math.abs(x) < dz ? 0 : (Math.abs(x) - dz) / (1 - dz), h = this.padHits.get(p.index) || new Set(); if (a) { o.steer = -Math.sign(x) * Math.pow(a, 1.45); o.analog = true; } o.throttle = Math.max(o.throttle, b(7)); o.brake = Math.max(o.brake, b(6)); if (b(0) > .5) o.hand = 1; if (b(11) > .5) o.look = 1; const rx = p.axes[2] || 0, ry = p.axes[3] || 0; if (Math.abs(rx) > .15) o.lx = rx; if (Math.abs(ry) > .15) o.ly = ry; const M = { 5: 'up', 4: 'down', 3: 'cam', 1: 'reset', 10: 'horn', 2: 'action', 13: 'lights' }; for (const k in M) if (h.has(+k)) o.hit[M[k]] = true; if (b(10) > .5) o.horn = true; if (b(1) > .5) o.resetHeld = true; o.pad = p; };
@@ -31,5 +36,5 @@ export class Input {
     return o;
   }
   rumble(i, strong, weak, ms) { try { const d = this.dev[i], p = this.pads().find(p => d === 'any' ? this.lastDev === 'pad' + p.index : 'pad' + p.index === d); p?.vibrationActuator?.playEffect?.('dual-rumble', { duration: ms, strongMagnitude: clamp(strong, 0, 1), weakMagnitude: clamp(weak, 0, 1) }); } catch { } }
-  hint(a, i = 0) { const d = this.players === 1 ? this.lastDev : this.dev[i], pad = String(d).startsWith('pad'); const P = { look: 'right stick', action: 'X', reset: 'B', cam: 'Y', map: 'View', pause: 'Menu', horn: 'L3', hand: 'A' }, A = { look: 'Q and E', action: 'F', reset: 'R', cam: 'C', map: 'M', pause: 'Esc', horn: 'H', hand: 'Space' }, B = { look: '[ and ]', action: 'Enter', reset: ',', cam: '.', map: 'M', pause: 'Esc', horn: '/', hand: 'Right Shift' }; return (pad ? P : d === 'kb2' ? B : A)[a]; }
+  hint(a, i = 0) { const d = this.players === 1 ? this.lastDev : this.dev[i], pad = String(d).startsWith('pad'); const P = { look: 'right stick', action: 'X', reset: 'B', cam: 'Y', map: 'View', pause: 'Menu', horn: 'L3', hand: 'A' }, A = { look: 'Q and E', action: 'F', reset: 'R', cam: 'C', map: 'M', pause: 'Esc', horn: 'H', hand: 'Space' }, B = { look: '[ and ]', action: 'Enter', reset: ',', cam: '.', map: 'M', pause: 'Backspace', horn: '/', hand: 'Right Shift' }; return (pad ? P : d === 'kb2' ? B : A)[a]; }
 }
