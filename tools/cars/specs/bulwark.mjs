@@ -25,7 +25,7 @@ export default {
     ];
   },
   details: (H, half, extra, q) => {
-    const f = H.b.f; cockpit(H, half, extra, q, { x: 0.480, y: 1.170, z: 1.600, recline: 0.26, dashZ: 2.180, dashY: 1.640, z0: 1.080, z1: 2.800, floor: 0.980, wheelY: 0.400, wheelZ: 0.440, h: 0.62 });
+    const f = H.b.f; cockpit(H, half, extra, q, { x: 0.480, y: 1.170, z: 1.600, recline: 0.26, dashZ: 2.180, dashY: 1.640, z0: 1.080, z1: 2.800, floor: 0.980, wheelY: 0.440, wheelZ: 0.450, h: 0.62 });
     chassis(H, half, extra, q, FR);
     // cage inside the cab
     for (const p of [path([[0.98, 1.05, 1.260], [1.00, 1.70, 1.260], [0.92, 2.46, 1.260], [0.80, 2.57, 1.260], [0, 2.60, 1.260]], 0.12), [[0.90, 2.52, 1.260], [0.86, 2.42, 2.360], [0.98, 1.70, 2.680]], [[0.84, 2.42, 2.360], [0, 2.44, 2.380]], [[0.96, 1.75, 1.260], [0, 2.56, 1.260]], [[0.99, 1.30, 1.280], [1.00, 1.62, 2.30]]]) tube(half, q, S.inner, p, 0.026, 8);
@@ -46,7 +46,7 @@ export default {
       shuts(H, half, { doors: [[[2.700, 1.695], [2.720, 1.180, 0.10], [2.520, 1.160, 0.05]], [[1.400, 1.695], [1.390, 1.180, 0.06], [1.560, 1.130, 0.06]]], w: 0.008 }); K.handle(half, 2, f, 1.560, 1.560, { len: 0.17, h: 0.034, mat: S.trim, out: 0.02 }); half.prim(K.tube([[1.420, 1.70], [1.440, 2.50]].map(([z, y]) => { const h = K.hit(f, 'side', z, y); return V.add(h.p, V.mul(h.n, -0.003)); }), 0.006, 5), S.trim); K.wiper(extra, H.b, () => 2.80, 0.02, 0.62, { lift: 0.03, up: 0 }); for (const x of [0.92, -0.40]) extra.prim(K.tube([[x, 2.60, 1.40], [x, 3.02, 1.24]], 0.0045, 4), S.trim);
     }
   },
-  lod2: (H, half, extra) => { chassisFar(half, extra, { ...FR }); half.prim(K.loft([[1.000, 2.700], [0.180, 1.330]].map(([z, y]) => [[0, 1.13, z], [1.10, 1.13, z], [1.08, y - 0.10, z], [0.94, y, z], [0, y, z]])), S.paint); half.prim(slab(0.10, 0.76, 2.00, 1.165, 0.680, 0.00), S.paint); half.prim(slab(1.10, 0.05, 0.42, 0.55, 2.900, 0.780), S.paint2); half.prim(slab(0.020, 0.56, 0.56, 1.107, 2.740, 0.740), S.paint); half.prim(slab(0.66, 0.03, 1.10, 0.900, 1.140, -1.800), S.paint); half.prim(slab(1.16, 0.03, 0.50, 0.58, 0.197, 2.900), S.carbon); half.prim(slab(0.19, 0.31, 0.10, 1.345, 1.960, 2.370), S.carbon); },
+  lod2: (H, half, extra) => { chassisFar(half, extra, { ...FR }); half.prim(K.outward(K.loft([[1.000, 2.700], [0.180, 1.330]].map(([z, y]) => [[0, 1.13, z], [1.10, 1.13, z], [1.08, y - 0.10, z], [0.94, y, z], [0, y, z]]))), S.paint); half.prim(slab(0.10, 0.76, 2.00, 1.165, 0.680, 0.00), S.paint); half.prim(slab(1.10, 0.05, 0.42, 0.55, 2.900, 0.780), S.paint2); half.prim(slab(0.020, 0.56, 0.56, 1.107, 2.740, 0.740), S.paint); half.prim(slab(0.66, 0.03, 1.10, 0.900, 1.140, -1.800), S.paint); half.prim(slab(1.16, 0.03, 0.50, 0.58, 0.197, 2.900), S.carbon); half.prim(slab(0.19, 0.31, 0.10, 1.345, 1.960, 2.370), S.carbon); },
   parts: {},
   meta: () => ({ exhausts: [[1.28, 0.525, 0.25], [-1.28, 0.525, 0.25]], headlights: [[1.00, 0.96, 3.00], [-1.00, 0.96, 3.00]], taillights: [[0.985, 0.800, -2.74], [-0.985, 0.800, -2.74]] }),
 };

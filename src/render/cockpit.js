@@ -87,7 +87,7 @@ const F = (w, s, f = 'Overpass') => `${w} ${s}px ${f},sans-serif`, TAU = Math.PI
 /** Instruments and screens for one car, drawn to two small canvases. */
 class Dash {
   constructor(meta, spec, trim) {
-    Object.assign(this, { meta, spec, trim }); const mk = (w, [a, b]) => { const c = document.createElement('canvas'); c.width = w; c.height = Math.round(w * b / a); return c; }; this.c = mk(768, meta.cluster); this.s = mk(meta.style === 'retro' || meta.style === 'classic' ? 384 : 512, meta.screen); this.tc = tex(this.c); this.ts = tex(this.s); this.ev = spec.engine.layout === 'ev'; const v = Math.cbrt(spec.engine.hp * 745.7 * .85 / .43) * 3.6; this.top = v; this.maxR = Math.ceil((spec.engine.redline + 400) / 1000); this.rpm = 0; this.k = 0; this.tick = 0; this.bg = {};
+    Object.assign(this, { meta, spec, trim }); const mk = (w, [a, b]) => { const c = document.createElement('canvas'); c.width = w; c.height = Math.round(w * b / a); return c; }; this.c = mk(768, meta.cluster); this.s = mk(meta.style === 'retro' || meta.style === 'classic' ? 384 : 512, meta.screen); this.tc = tex(this.c); this.ts = tex(this.s); this.ev = spec.engine.layout === 'ev'; const v = Math.cbrt(spec.engine.hp * 745.7 * .85 / .43) * 3.6; this.top = spec.kind ? spec.topSpeed : v; /* the power rule suits cars; lorries and bikes state their own */ this.maxR = Math.ceil((spec.engine.redline + 400) / 1000); this.rpm = 0; this.k = 0; this.tick = 0; this.bg = {};
   }
   dispose() { this.tc.dispose(); this.ts.dispose(); }
   scale(mph) { const v = this.top * (mph ? .621 : 1) * 1.06, st = v > 260 ? 40 : v > 130 ? 20 : 10; return { max: Math.ceil(v / st) * st, st }; }

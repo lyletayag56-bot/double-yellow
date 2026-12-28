@@ -44,7 +44,7 @@ export default {
       for (const [x0, x1] of [[0.10, 0.92], [-0.86, -0.04]]) { const P = []; for (let i = 0; i <= 8; i++) { const x = x0 + (x1 - x0) * i / 8, h = K.hit(f, 'front', x, 2.030); P.push(V.add(h.p, V.mul(h.n, 0.018))); } extra.prim(K.tube(P, 0.009, 5), S.trim); }
     }
   },
-  lod2: (H, half, extra) => { chassisFar(half, extra, { ...FR }); half.prim(K.loft([[2.62, 3.20, 0.92], [1.90, 3.53, 1.09], [0.96, 3.68, 1.145]].map(([z, y, w]) => [[0, 3.09, z], [w, 3.09, z], [w, y - 0.12, z], [w - 0.14, y, z], [0, y, z]])), S.paint); half.prim(slab(0.40, 0.62, 1.80, 1.00, 0.660, 0.180), S.paint); half.prim(slab(0.05, 2.20, 0.60, 1.170, 2.400, 0.700), S.paint); half.prim(slab(0.22, 0.56, 0.12, 1.415, 2.385, 2.600), S.trim); },
+  lod2: (H, half, extra) => { chassisFar(half, extra, { ...FR }); half.prim(K.outward(K.loft([[2.62, 3.20, 0.92], [1.90, 3.53, 1.09], [0.96, 3.68, 1.145]].map(([z, y, w]) => [[0, 3.09, z], [w, 3.09, z], [w, y - 0.12, z], [w - 0.14, y, z], [0, y, z]]))), S.paint); half.prim(slab(0.40, 0.62, 1.80, 1.00, 0.660, 0.180), S.paint); half.prim(slab(0.05, 2.20, 0.60, 1.170, 2.400, 0.700), S.paint); half.prim(slab(0.22, 0.56, 0.12, 1.415, 2.385, 2.600), S.trim); },
   parts: {},
   meta: () => ({ exhausts: [[-0.72, 0.640, 0.02]], headlights: [[0.99, 0.810, 3.30], [-0.99, 0.810, 3.30]], taillights: [[1.025, 0.740, -3.34], [-1.025, 0.740, -3.34]] }),
 };
