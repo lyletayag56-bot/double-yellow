@@ -3,7 +3,7 @@ import numpy as np, heapq, json, sys
 from numba import njit
 from scipy import ndimage as ndi, sparse
 from scipy.sparse.linalg import spsolve
-from terrain import OUT, W, CITY_Y, grid, fbm, sm
+from terrain import OUT, W, CITY_Y, grid, fbm, sm, city_y
 
 DIRS = np.array([(1,0),(2,1),(1,1),(1,2),(0,1),(-1,2),(-1,1),(-2,1),(-1,0),(-2,-1),(-1,-1),(-1,-2),(0,-1),(1,-2),(1,-1),(2,-1)], np.int64)
 N = 512; CELL = W / N
@@ -278,7 +278,22 @@ def build():
     tck, _ = splprep(np.vstack([cp, cp[:1]]).T, s=0, per=1); net.add('Saltmarsh Ring', 'circuit', np.array(splev(np.linspace(0, 1, 500)[:-1], tck)).T, True, title='Saltmarsh Ring')
     # Airfield runway
     net.add('Runway 09', 'runway', [(-1840, 1085), (-1040, 1085)] if False else [(-1625, 1090), (-885, 1090)], yfun=lambda p, t, w: (np.full(len(p), 7.0), w), title='Pan Airfield')
+    grow(net)
     return net
+
+def grow(net):
+    """The hill districts: three more streets behind the old grid, the avenues carried on up to them, and Fenn Road leaving from the top.
+    Runs last, so that no other road on the island changes its course."""
+    yf = lambda p, t, w: (city_y(p[:, 1]), w); R = net.roads; old = {q['name']: k for k, q in enumerate(R)}
+    for q in [q for q in R if q['type'] == 'street' and q['name'].endswith('Ave')]:
+        k = old[q['name']]; x = float(q['p'][0, 0]); net.add(q['name'], 'street', [(x, 1120), (x, 1790)], yfun=yf, step=5); R[k] = R.pop()
+    R[old['Chandler St']]['p'][:, 2] = city_y(1450); at = old['Harbour Walk'] + 1
+    for nm, z in (('Hilltop Row', 1120), ('Orchard St', 1230), ('Weaver St', 1340)): net.add(nm, 'street', [(-60, z), (720, z)], yfun=yf, step=5); R.insert(at, R.pop())
+    f = next(q for q in R if q['name'] == 'Fenn Road'); p = f['p']; J = int(np.argmin(np.hypot(p[:, 0] - 234.6, p[:, 1] - 1003))); q = np.concatenate([[(210, z) for z in np.arange(1120, 1086, -4)], [(210.4, 1080.), (211.6, 1072.), (213.8, 1064.)], p[J:J + 30, :2]])
+    d = resample(q, 4.0, False); d = gsmooth(d, 14, False); d[:4] = [(210, 1120 - 4 * i) for i in range(4)]; d = resample(d, 4.0, False); m = int(np.argmin(np.hypot(*(d - p[J + 12, :2]).T))); head = d[:m]; g = np.linspace(0, 1, m); y = city_y(head[:, 1]); s = sm(1096, 1000, head[:, 1])
+    f['p'] = np.vstack([np.column_stack([head, y * (1 - s) + p[J + 12, 2] * s]), p[J + 12:]]); cut = J + 12 - m
+    for r in R: r['attach'] = [(a, b, c - cut) if b == 'Fenn Road' else (a, b, c) for a, b, c in r['attach']]
+    f['attach'] = []; print('   Fenn Road starts on the hill now,', cut, 'points shorter')
 
 def finish(net):
     """Curvature and banking, then a compact JSON for the game."""

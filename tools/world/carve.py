@@ -2,7 +2,7 @@
 import numpy as np, pickle, time
 from numba import njit, prange
 from scipy import ndimage as ndi
-from terrain import OUT, W, CITY_Y, grid, fbm, sm
+from terrain import OUT, W, CITY_Y, grid, fbm, sm, city_y, city_slope, in_city
 from roads import finish, TYPES
 M = 2048; PX = W / M
 
@@ -58,6 +58,10 @@ def main():
     h = ndi.zoom(H, 2, order=3, mode='nearest', grid_mode=True); mesa = ndi.zoom(np.load(f'{OUT}/mesa1024.npy'), 2, order=1, grid_mode=True, mode='nearest')
     pan = ndi.zoom(np.load(f'{OUT}/pan1024.npy'), 2, order=1, grid_mode=True, mode='nearest'); city = ndi.zoom(np.load(f'{OUT}/city1024.npy'), 2, order=1, grid_mode=True, mode='nearest')
     h = np.where((X > 118) & (X < 902) & (Z <= 1850) & (Z > 1700), CITY_Y, h); h = np.where((X > 118) & (X < 902) & (Z > 1850) & (Z < 2050), np.minimum(h, -7), h)
+    # the hill districts: the ground follows the streets, and runs back into the old hillside around them
+    cx = np.maximum(np.maximum(-140 - X, X - np.interp(Z, [1370, 1428], [778, 890])), 0); cz = np.maximum(1108 - Z, 0); out = np.hypot(cx, cz)
+    grow = sm(165, 14, (out + fbm(X, Z, 200, 3, 87) * 36 * np.clip(out / 40, 0, 1)) * (1 + 4 * sm(1430, 1550, Z))) * sm(1560, 1535, Z)
+    h = h * (1 - grow) + city_y(Z) * grow; city = np.maximum(city, grow)
     rough = sm(0.15, 0.7, np.hypot(*np.gradient(ndi.gaussian_filter(h, 3), PX))); calm = 1 - np.clip(pan + city, 0, 1)
     h += (fbm(X, Z, 46, 3, 201) * (0.55 + 2.6 * rough) + fbm(X, Z, 13, 2, 203) * (0.10 + 0.7 * rough)) * calm * (h > 0.6)
 
@@ -90,9 +94,11 @@ def main():
     n = N(); n.roads = roads
     import io, contextlib
     with contextlib.redirect_stdout(io.StringIO()): finish(n)
+    for q in roads: # streets across the slope lean with it, so that every crossing is one plane
+        if q['type'] == 'street': q['bankv'] = city_slope(q['p'][:, 1]) * np.sign(q['p'][-1, 0] - q['p'][0, 0])
     # one smooth surface for the whole network: level junctions, no crest that lifts a car
     from grade import solve
-    solve(roads, (-156, 909, 1424, 1854, CITY_Y), rivd, W, PX)
+    solve(roads, rivd, W, PX)
     # Carve. A road always keeps the ground it stands on: only another road passing right underneath may take it away, and then
     # that stretch becomes a bridge. (Cuttings of a lower road used to dig the hill out from under a higher one.)
     from itertools import groupby
@@ -122,7 +128,7 @@ def main():
     for r in roads:
         if r['bridge'].any(): print(r['name'], 'bridge spans (m):', [len(list(b)) * 4 for a, b in groupby(r['bridge']) if a])
     blend = ndi.gaussian_filter(h, 0.7); edge = (rd > 4.0) & (rd < 40) & (np.abs(h - base) > 0.05); h = np.where(edge, blend, h)
-    core = (X > -150) & (X < 902) & (Z > 1428) & (Z <= 1850); h = np.where(core & (X > 118) | (core & (Z < 1822)), CITY_Y - 0.12, h)
+    core = in_city(X, Z, -2.0) | ((X > 118) & (X < 902) & (Z > 1700) & (Z <= 1850)); h = np.where(core & ((X > 118) | (Z < 1822)), city_y(Z) - np.where(Z > 1535, .12, .5), h)
     ao = horizon_ao(ndi.gaussian_filter(h, 1), 5.0, PX, 12, 9)
     np.save(f'{OUT}/h2048.npy', h.astype(np.float32)); np.save(f'{OUT}/rd.npy', rd.astype(np.float32)); np.save(f'{OUT}/ridx.npy', idx); np.save(f'{OUT}/ao.npy', ao); np.save(f'{OUT}/rivd.npy', rivd.astype(np.float32))
     np.save(f'{OUT}/mesa.npy', mesa.astype(np.float32)); np.save(f'{OUT}/pan.npy', pan.astype(np.float32)); np.save(f'{OUT}/city.npy', city.astype(np.float32))

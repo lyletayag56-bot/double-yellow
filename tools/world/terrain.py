@@ -8,6 +8,19 @@ OUT = _os.environ.get('DY_CACHE', _os.path.join(_os.path.dirname(_os.path.dirnam
 W = 5120.0
 SEA = 0.0
 CITY_Y = 4.2
+# Port Lantern climbs the hill behind its boulevard: level up to HILL[1], then an even slope, level again beyond HILL[0].
+# src/world/hill.js holds the same numbers.
+HILL = (1100.0, 1530.0, .06, .0009)  # z at the top, z at the foot, slope, curvature of both ends (1/m)
+def city_y(z):
+    z0, z1, s, k = HILL; L = s / k; a = np.clip(z1 - np.asarray(z, float), 0, z1 - z0); A = z1 - z0
+    return CITY_Y + np.where(a < L, k * a * a / 2, np.where(a < A - L, s * (a - L / 2), s * (A - L) - k * (A - a) ** 2 / 2))
+def city_slope(z):
+    """dy/dz: negative, because north is uphill."""
+    z0, z1, s, k = HILL; L = s / k; a = np.clip(z1 - np.asarray(z, float), 0, z1 - z0); A = z1 - z0
+    return -np.where(a < L, k * a, np.where(a < A - L, s, k * (A - a)))
+def in_city(x, z, m=0.0):
+    """The paved ground of the city: the old town by the bay, and the narrower hill districts above it."""
+    return (x > -152 - m) & (z < 1850 + m) & (((z > 1428 - m) & (x < 905 + m)) | ((z > 1098 - m) & (x < 790 + m)))
 
 @njit(inline='always')
 def _hash(ix, iy, seed):

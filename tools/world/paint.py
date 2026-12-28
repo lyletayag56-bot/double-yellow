@@ -4,7 +4,7 @@ import numpy as np, pickle, json, sys, time
 from numba import njit
 from scipy import ndimage as ndi
 from PIL import Image
-from terrain import OUT, W, CITY_Y, grid, fbm, sm, gauss, coast, _hash
+from terrain import OUT, W, CITY_Y, grid, fbm, sm, gauss, coast, _hash, in_city
 sys.path.insert(0, 'tools/lib'); import pack
 M = 2048; PX = W / M; DEST = 'assets/world'
 t0 = time.time(); rng = np.random.default_rng(77)
@@ -76,7 +76,7 @@ def along(name, s0, s1, gap, off, prob, kinds):
                 if 0 < jx < M and 0 < jz < M and sl[jz, jx] < 0.30 and not q['bridge'][i] and free(x, z, np.hypot(w, dp) / 2 + 1, dp / 2 + 3): put(k, x, z, float(np.arctan2(-side * dd[i, 1], side * dd[i, 0])), w, dp, ht)
         i += int(gap / 4 * rng.uniform(.8, 1.4))
 house = [('house', 11, 8.5, 5.6), ('house', 13, 9, 5.8), ('cottage', 9.5, 7.5, 3.4), ('house', 10, 9, 5.6)]
-along('Fenn Road', 250, 356, 24, 7, .86, house); along('Mesa Road', 4, 110, 26, 7, .80, house); along('Wood Road', 6, 60, 28, 8, .70, house); along('Orrin Pass', 6, 55, 30, 8, .6, house)
+along('Fenn Road', 133, 239, 24, 7, .86, house); along('Mesa Road', 4, 110, 26, 7, .80, house); along('Wood Road', 6, 60, 28, 8, .70, house); along('Orrin Pass', 6, 55, 30, 8, .6, house)
 along('Coast', 0, 0, 1, 1, 0, house) if False else None
 along('Gull Key Loop', 0, 300, 44, 9, .55, [('cottage', 9, 8, 3.4), ('house', 11, 8, 5.4)]); along('Lakeshore Drive', 20, 210, 70, 12, .5, [('cabin', 9, 8, 3.6)]); along('Pan Road', 60, 400, 120, 14, .4, [('cottage', 9, 8, 3.4)]); along('coast', 0, 4000, 90, 16, .30, [('house', 12, 9, 5.6), ('cottage', 10, 8, 3.4), ('villa', 16, 11, 6.4)])
 for _ in range(900):
@@ -99,7 +99,7 @@ print('buildings', len(B), {k: sum(b[0] == k for b in B) for k in {b[0] for b in
 occm = np.zeros((M, M), bool)
 for x, z, c in occ:
     i, j = (x + W / 2) / PX, (z + W / 2) / PX; q = c / PX + 1.2; a, b = max(0, int(j - q)), max(0, int(i - q)); occm[a:int(j + q) + 1, b:int(i + q) + 1] = True
-clear = np.array([10.0, 8.0, 4.8, 5.0, 24.0, 30.0])[rtype]; ok = land & (rd > clear) & ~occm & (rivd > 2.5) & (city < .6) & (h > 2.0)
+clear = np.array([10.0, 8.0, 4.8, 5.0, 24.0, 30.0])[rtype]; ok = land & (rd > clear) & ~occm & (rivd > 2.5) & (city < .985) & ~in_city(X, Z, 6.0) & (h > 2.0)
 # thinner away from roads, where nobody drives
 near = 0.40 + 0.60 * sm(230, 60, rd)
 @njit
@@ -134,7 +134,7 @@ def avenue(name, a, b, stp, sp, off, sc=(.9, 1.1)):
     q = next(k for k in roads if k['name'] == name); p = q['p']; dd = np.gradient(p[:, :2], axis=0); dd /= np.linalg.norm(dd, axis=1)[:, None]; ii = np.arange(a, min(b, len(p) - 1), stp); ii = ii[~q['bridge'][ii]]
     for s in (1, -1):
         x = p[ii, 0] + s * dd[ii, 1] * (q['hw'] + off) + W / 2; z = p[ii, 1] - s * dd[ii, 0] * (q['hw'] + off) + W / 2; k = (at(rd, x, z) > off - 1.2) & ~at(occm, x, z) & (at(h, x, z) > 2); emit(x[k], z[k], sp, rng.uniform(*sc, k.sum()))
-avenue('Fenn Road', 24, 330, 5, 9, 6.0); avenue('Pan Road', 12, 180, 5, 6, 6.5); avenue('Gull Key Loop', 0, 306, 7, 5, 6.5)
+avenue('Fenn Road', 12, 213, 5, 9, 6.0); avenue('Pan Road', 12, 180, 5, 6, 6.5); avenue('Gull Key Loop', 0, 306, 7, 5, 6.5)
 T = np.concatenate(T); o = np.lexsort(((T[:, 0] // 160), (T[:, 1] // 160))); T = T[o]; print('plants', len(T), {SP[k]: int((T[:, 2] == k).sum()) for k in range(len(SP))})
 pack.write(f'{DEST}/plants.png', {'x': np.round((T[:, 0] + W / 2) / W * 65535).astype(np.uint16), 'z': np.round((T[:, 1] + W / 2) / W * 65535).astype(np.uint16), 's': T[:, 2].astype(np.uint8), 'c': np.clip(T[:, 3] * 80, 1, 255).astype(np.uint8), 'r': (T[:, 4] * 255).astype(np.uint8)}, {'species': SP})
 
@@ -148,6 +148,6 @@ R = []; pts = []; off = 0
 for q in roads:
     p = q['p']; R.append(dict(name=q['name'], title=q['title'], type=q['type'], closed=bool(q['closed']), hw=q['hw'], off=off, n=len(p), attach=[[int(a), b, int(c)] for a, b, c in q['attach']])); pts.append(np.column_stack([p[:, 0], p[:, 2], p[:, 1], q['bankv'], q['bridge']])); off += len(p)
 P = np.concatenate(pts); riv = L('river'); print('roads', pack.write(f'{DEST}/roads.png', {'xyz': (np.round(P[:, :3] * np.array([100, 1000, 100])).astype(np.int32), 3), 'bank': np.round(P[:, 3] * 10000).astype(np.int16), 'bridge': P[:, 4].astype(np.uint8), 'river': (np.round(riv * 100).astype(np.int32), 4)}, {'roads': R}))
-json.dump({'buildings': B, 'lake': {'x': 760, 'z': -640, 'y': 78.0, 'r': 330}, 'city': {'y': CITY_Y, 'x0': -130, 'x1': 790, 'xs': [-60, 90, 210, 330, 450, 570, 720], 'zs': [1450, 1560, 1670, 1790], 'quayZ': 1850, 'quayX': [120, 900]}, 'circuitStart': START}, open(f'{DEST}/places.json', 'w'), separators=(',', ':'), default=lambda o: o.item())
+json.dump({'buildings': B, 'lake': {'x': 760, 'z': -640, 'y': 78.0, 'r': 330}, 'city': {'y': CITY_Y, 'x0': -130, 'x1': 790, 'xs': [-60, 90, 210, 330, 450, 570, 720], 'zs': [1120, 1230, 1340, 1450, 1560, 1670, 1790], 'quayZ': 1850, 'quayX': [120, 900]}, 'circuitStart': START}, open(f'{DEST}/places.json', 'w'), separators=(',', ':'), default=lambda o: o.item())
 im = Image.fromarray((np.clip(srgb(C * 2.2 * (0.35 + 0.95 * np.clip((gx * .55 + gy * .45 + .7) / np.sqrt(slope ** 2 + 1), 0, 1))[..., None]), 0, 1) * 255).astype(np.uint8)); px = np.array(im); w = h < 0; px[w] = (np.array((60, 140, 165)) * (1 - np.clip(-h[w] / 46, 0, 1) * .6)[:, None]).astype(np.uint8); i = ((T[:, 0] + W / 2) / PX).astype(int); j = ((T[:, 1] + W / 2) / PX).astype(int); tc = np.where((T[:, 2] < 13) & (T[:, 2] != 12), 1, 0).astype(bool); px[j[tc], i[tc]] = (px[j[tc], i[tc]] * .45).astype(np.uint8)
 Image.fromarray(px).resize((1000, 1000), Image.LANCZOS).save(f'{OUT}/paint.png'); print('s', round(time.time() - t0, 1))

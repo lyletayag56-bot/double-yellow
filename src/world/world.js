@@ -2,6 +2,7 @@
 // Pure data and maths, so the physics and AI run the same code in the browser and in Node.
 import { loadPack } from '../core/pack.js';
 import { clamp, sat, lerp, smooth, hypot2 } from '../core/math.js';
+import { cityY, inCity } from './hill.js';
 
 export const WORLD = 5120, HALF = WORLD / 2, N = 2048, PX = WORLD / N;
 export const SURF = { asphalt: 0, dirt: 1, gravel: 2, grass: 3, sand: 4, snow: 5, rock: 6, water: 7, salt: 8, concrete: 9 };
@@ -99,9 +100,9 @@ export class World {
   }
   /** Drivable ground: writes y, surface and road info into out. */
   _ground(x, z, yHint, out) {
-    const q = this._q ||= {}; let y = this.terrain(x, z); out.road = null; out.surface = -1; const c = this.city;
-    if (z > c.zs[0] - 24 && z < c.quayZ && x > c.x0 - 20 && x < c.x1 + 116 && (yHint < c.y + 6 || yHint > 1e8)) {
-      const s = this.cityFloor(x, z); if (s) { out.y = c.y + .16 * (s - 1); out.surface = s > 1 ? SURF.concrete : SURF.asphalt; this.nearest(x, z, q, yHint); if (q.road && Math.abs(q.u) < q.road.hw) { out.road = q.road; out.u = q.u; out.i = q.i; } return out; }
+    const q = this._q ||= {}; let y = this.terrain(x, z); out.road = null; out.surface = -1;
+    if (inCity(x, z)) {
+      const s = this.cityFloor(x, z), cy = cityY(z); if (s && (yHint < cy + 6 || yHint > 1e8)) { out.y = cy + .16 * (s - 1); out.surface = s > 1 ? SURF.concrete : SURF.asphalt; this.nearest(x, z, q, yHint); if (q.road && Math.abs(q.u) < q.road.hw) { out.road = q.road; out.u = q.u; out.i = q.i; } return out; }
     }
     // Blend every road whose corridor covers this point. Weights fall to zero at each road's edge,
     // so the surface is continuous where roads merge or cross.
@@ -127,11 +128,11 @@ export class World {
     if (s.snow[o] > 110) return SURF.snow; if (s.salt[o] > 120) return SURF.salt; if (s.sand[o] > 120) return SURF.sand; if (s.desert[o] > 120) return SURF.dirt; if (s.dirt[o] > 140) return SURF.dirt; return SURF.grass;
   }
   /** Is this in Port Lantern, or within m metres of it? */
-  inCity(x, z, m = 0) { return x > -152 - m && x < 905 + m && z > 1428 - m && z < 1850 + m; }
+  inCity(x, z, m = 0) { return inCity(x, z, m); }
   /** 0 outside the city; otherwise 1 at street level rising to 2 on the raised pavement, with a sloped kerb. */
   cityFloor(x, z) {
-    const c = this.city; if (x < -152 || x > 905 || z < 1428 || z > 1850) return 0; if (x < 118 && z > 1822) return 0; const hs = c.hs, hb = c.hb; let e = Math.abs(z - 1560) - hb; const X = c.xs, Z = c.zs;
-    if (x > X[0] - hs && x < X[6] + hs) for (const a of Z) e = Math.min(e, Math.abs(z - a) - (a === 1560 ? hb : hs)); if (z > Z[0] - hs && z < Z[3] + hs) for (const a of X) e = Math.min(e, Math.abs(x - a) - hs); if (z < 1452) { const f = this.byName['Fenn Road'], k = clamp((1450 - z) / 4, 0, 12), i = k | 0; e = Math.min(e, Math.abs(x - lerp(f.x[i], f.x[i + 1], k - i)) - f.hw - .6); } /* the kerb opens where the road really runs */ return e <= 0 ? 1 : 1 + Math.min(1, e / .5);
+    const c = this.city; if (!inCity(x, z)) return 0; if (x < 118 && z > 1822) return 0; const hs = c.hs, hb = c.hb; let e = Math.abs(z - 1560) - hb; const X = c.xs, Z = c.zs;
+    if (x > X[0] - hs && x < X.at(-1) + hs) for (const a of Z) e = Math.min(e, Math.abs(z - a) - (a === 1560 ? hb : hs)); if (z > Z[0] - hs && z < Z.at(-1) + hs) for (const a of X) e = Math.min(e, Math.abs(x - a) - hs); if (z < Z[0] + 2) { const f = this.byName['Fenn Road'], k = clamp((Z[0] - z) / 4, 0, 12), i = k | 0; e = Math.min(e, Math.abs(x - lerp(f.x[i], f.x[i + 1], k - i)) - f.hw - .6); } /* the kerb opens where the road really runs */ return e <= 0 ? 1 : 1 + Math.min(1, e / .5);
   }
   _graph() {
     // Junction nodes: road ends that touch another road, plus the street grid crossings.
@@ -142,8 +143,8 @@ export class World {
       let hit = false; for (const o of R) if (o !== r && o.type !== 'runway' && o.type !== 'circuit') { const [k, d] = near(o, r.x[i], r.z[i]); if (d < 3.5) { const n = node(o.x[k], o.z[k], o.y[k]); join(n, r, i); join(n, o, k); n.main = n.main || o; hit = true; } }
       if (!hit) { const n = node(r.x[i], r.z[i], r.y[i]); n.dead = true; join(n, r, i); }
     }
-    const c = this.city, coast = this.byName.coast, ave = R.filter(r => r.name.endsWith('Ave')), st = R.filter(r => ['Chandler St', 'Quay St', 'Harbour Walk'].includes(r.name)).concat(coast);
-    for (const a of ave) for (const s of st) { const z = s === coast ? 1560 : s.z[0], [i] = near(a, a.x[0], z), [k] = near(s, a.x[0], z), n = node(a.x[0], z, c.y); n.city = true; n.dead = false; join(n, a, i); join(n, s, k); }
+    const c = this.city, coast = this.byName.coast, ave = R.filter(r => r.type === 'street' && Math.abs(r.tz[0]) > .5), st = R.filter(r => r.type === 'street' && Math.abs(r.tx[0]) > .5).concat(coast);
+    for (const a of ave) for (const s of st) { const z = s === coast ? 1560 : s.z[0], [i] = near(a, a.x[0], z), [k] = near(s, a.x[0], z), n = node(a.x[0], z, cityY(z)); n.city = true; n.dead = false; join(n, a, i); join(n, s, k); }
     this.edges = [];
     for (const r of R) {
       const J = r.joins.sort((a, b) => a.i - b.i); if (r.type === 'runway') continue;
@@ -166,7 +167,7 @@ export class World {
     legs.unshift({ e: A.e, fwd: p.fwd, s0: A.s, s1: p.fwd ? A.e.len : 0 }); return { legs, len: Math.min(da, db) };
   }
   closestEdge(x, z) {
-    let best = null, bd = 1e12; for (const e of this.edges) { const r = e.r, n = Math.round(e.len / 4); for (let k = 0; k <= n; k += 2) { const i = (e.i0 + k) % r.n, d = (r.x[i] - x) ** 2 + (r.z[i] - z) ** 2; if (d < bd) { bd = d; best = { e, s: clamp(k * 4, 0, e.len) }; } } } if (best) best.d = Math.sqrt(bd); return best;
+    let best = null, bd = 1e12; for (const e of this.edges) { const r = e.r, n = (e.i1 - e.i0 + r.n) % r.n || r.n - 1; for (let k = 0; k <= n; k = k < n && k + 2 > n ? n : k + 2) { const i = (e.i0 + k) % r.n, d = (r.x[i] - x) ** 2 + (r.z[i] - z) ** 2; if (d < bd) { bd = d; let s = r.s[i] - r.s[e.i0]; if (s < 0) s += r.length; best = { e, s: clamp(s, 0, e.len) }; } } } if (best) best.d = Math.sqrt(bd); return best;
   }
   /** Turn a route into an evenly spaced centre line [{x,y,z,w,dirt}] with rounded junctions. */
   line(legs, step = 4) {

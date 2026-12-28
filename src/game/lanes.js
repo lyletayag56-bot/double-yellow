@@ -54,7 +54,8 @@ export class Network {
     for (const a of J.arms) { const p = this.on(a, 12); a.axis = Math.abs(p.x - n.x) > Math.abs(p.z - n.z) ? 'x' : 'z'; }
     // the road that runs straight on through has priority; whoever comes from the side stops first
     const through = J.arms.filter(a => J.arms.some(b => b !== a && b.r === a.r)).map(a => a.r); J.main = through.sort((a, b) => RANK[b.type] - RANK[a.type] || b.hw - a.hw)[0] || null;
-    if (n.city && J.arms.length > 2) { const blvd = J.arms.some(a => a.r.type === 'highway'); J.sig = { gx: blvd ? 20 : 19, off: (((-n.x / 14 + (n.z === 1560 ? 0 : 17 + n.z / 9)) % CYCLE) + CYCLE) % CYCLE }; } return J;
+    // the quiet streets at the top of the hill have all-way stops, everything else in town has lights
+    if (n.city && J.arms.length > 2 && n.z < 1285 && Math.abs(n.x - 270) > 61) J.all = true; else if (n.city && J.arms.length > 2) { const blvd = J.arms.some(a => a.r.type === 'highway'); J.sig = { gx: blvd ? 20 : 19, off: (((-n.x / 14 + (n.z === 1560 ? 0 : 17 + n.z / 9)) % CYCLE) + CYCLE) % CYCLE }; } return J;
   }
   /** Point on an arm, d metres out from the middle of the junction. */
   on(a, d, u = 0) { return a.r.point(a.s0 + a.away * d, u, {}); }
@@ -84,7 +85,7 @@ export class Network {
         if (kind === 'S') for (let i = 0; i < n; i++) add(a.inn[i], b.out[Math.min(i, m - 1)], 'S'); else if (kind === 'L') add(a.inn[0], b.out[0], 'L'); else { add(a.inn[n - 1], b.out[m - 1], 'R'); if (n > 1) add(a.inn[n - 2], b.out[Math.max(0, m - 2)], 'R', { R: 13.5, long: true }); } /* long vehicles swing wide from the next lane in */ } }
     // nobody may be left on a lane that goes nowhere
     for (const a of J.arms) for (const L of a.inn) if (!L.next.some(t => !t.long)) { const near = a.inn.filter(o => o.next.some(t => !t.long)).sort((p, q) => Math.abs(p.i - L.i) - Math.abs(q.i - L.i))[0]; if (near) for (const t of near.next.filter(t => !t.long)) { const o = t.exit.out, i = clamp(t.to.i + Math.sign(L.i - near.i), 0, o.length - 1); add(L, o[i], t.kind); } }
-    for (const T of W) { const pr = !J.main || T.arm.r === J.main; T.rank = J.sig ? 0 : (pr ? 0 : 2) + (T.kind === 'L' ? pr ? 1 : 2 : T.kind === 'S' && !pr ? 1 : 0); T.stop = !J.sig && !!J.main && !pr && J.arms.length > 2; T.zebra = J.city && J.arms.length > 2; }
+    for (const T of W) { const pr = !J.main || T.arm.r === J.main; T.rank = J.sig || J.all ? 0 : (pr ? 0 : 2) + (T.kind === 'L' ? pr ? 1 : 2 : T.kind === 'S' && !pr ? 1 : 0); T.stop = !J.sig && !J.all && !!J.main && !pr && J.arms.length > 2; T.zebra = J.city && J.arms.length > 2; }
     for (let i = 0; i < W.length; i++) for (let j = i + 1; j < W.length; j++) this._meet(W[i], W[j]);
     // where a car waits for a gap: just short of the first path it must give way to
     for (const T of W) { let h = 1e9; for (const c of T.conf) if (this.yields(T, c.k) && c.s0 < h) h = c.s0; T.hold = h < 1e9 ? Math.max(0, h - .5) : null; }

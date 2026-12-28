@@ -5,14 +5,15 @@ import numpy as np
 from scipy import sparse
 from scipy.sparse.linalg import splu
 from scipy.spatial import cKDTree
+from terrain import city_y, in_city
 KMAX = {'highway': .00062, 'main': .00095, 'pass': .0013, 'dirt': .0022, 'circuit': .0007}  # 1/m; a car leaves the ground when speed^2 * curvature passes 9.81
 SHOULDER = 2.2
 
-def solve(roads, city, rivd, W, PX, iters=60, log=print):
+def solve(roads, rivd, W, PX, iters=60, log=print):
     free = [r for r in roads if r['type'] in KMAX]; off = {}; n = 0
     for r in free: off[r['name']] = n; n += len(r['p'])
     N = 2 * n; y0 = np.concatenate([r['p'][:, 2] for r in free]); b0 = np.concatenate([r['bankv'] for r in free]); P = np.concatenate([r['p'][:, :2] for r in free])
-    x0, x1, z0, z1, cy = city; inside = (P[:, 0] > x0) & (P[:, 0] < x1) & (P[:, 1] > z0) & (P[:, 1] < z1); y0 = np.where(inside, cy, y0); b0 = np.where(inside, 0, b0)
+    inside = in_city(P[:, 0], P[:, 1], 4.0); y0 = np.where(inside, city_y(P[:, 1]), y0); b0 = np.where(inside, 0, b0)
     R, C, V, T, Q = [], [], [], [], []; m = 0
     def row(cs, vs, t, w): nonlocal m; R.extend([m] * len(cs)); C.extend(cs); V.extend(vs); T.append(t); Q.append(w); m += 1
     for i in range(n): row([i], [1], y0[i], 3e6 if inside[i] else 1.0)
