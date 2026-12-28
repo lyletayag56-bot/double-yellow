@@ -11,7 +11,7 @@ export const PACE = { walker: 1.38, office: 1.55, tourist: 1.08, jogger: 3.05, w
 /** How busy the pavement is beside each kind of block. */
 const BUSY = { town: 1, plaza: 1.05, park: .85, garage: .55, around: .75, terraces: .42, villas: .30, chapel: .45, belvedere: .7, gardens: .65, courts: .7, lot: .6, market: 1.15 };
 /** Things on the pavement as circles: [along its own x, along its own z, radius]... */
-const ROUND = { bench: [[-.62, 0, .3], [0, 0, .3], [.62, 0, .3]], parasol: [[0, 0, 1.22]], stall: [[-1.15, -.1, .72], [0, -.1, .72], [1.15, -.1, .72]], cart: [[-.5, 0, .5], [.5, 0, .5]], kiosk: [[0, 0, 1.45]], hedge: [[0, -.7, .38], [0, 0, .38], [0, .7, .38]], picket: [[0, -.7, .14], [0, 0, .14], [0, .7, .14]], fence: [[0, -1, .15], [0, 0, .15], [0, 1, .15]], mailbox: [[0, 0, .28]], hydrant: [[0, 0, .2]], bin: [[0, 0, .3]], planter: [[0, 0, .62]], lamp: [[0, 0, .1]], light: [[0, 0, .14]], ped: [[0, 0, .1]], plate: [[0, 0, .08]], sign: [[0, 0, .1]], cone: [[0, 0, .25]], barrel: [[0, 0, .38]], crate: [[0, 0, .5]], bale: [[0, 0, .7]], scope: [[0, 0, .2]] };
+export const ROUND = { bench: [[-.62, 0, .3], [0, 0, .3], [.62, 0, .3]], parasol: [[0, 0, 1.22]], stall: [[-1.15, -.1, .72], [0, -.1, .72], [1.15, -.1, .72]], cart: [[-.5, 0, .5], [.5, 0, .5]], kiosk: [[0, 0, 1.45]], hedge: [[0, -.7, .38], [0, 0, .38], [0, .7, .38]], picket: [[0, -.7, .14], [0, 0, .14], [0, .7, .14]], fence: [[0, -1, .15], [0, 0, .15], [0, 1, .15]], mailbox: [[0, 0, .28]], hydrant: [[0, 0, .2]], bin: [[0, 0, .3]], planter: [[0, 0, .62]], lamp: [[0, 0, .1]], light: [[0, 0, .14]], ped: [[0, 0, .1]], plate: [[0, 0, .08]], sign: [[0, 0, .1]], cone: [[0, 0, .25]], barrel: [[0, 0, .38]], crate: [[0, 0, .5]], bale: [[0, 0, .7]], scope: [[0, 0, .2]] };
 ROUND.stallB = ROUND.stallC = ROUND.stall;
 let TU = 0; const C0 = {}, C1 = {}, LT = {}, GR = {}, DO = Object.fromEntries(['walk', 'mate', 'wait', 'cross', 'pause', 'go', 'queue', 'sit', 'talk', 'play', 'sell', 'host', 'fan', 'leap', 'calm', 'stop', 'board'].map(m => [m, '_' + m]));
 
@@ -41,7 +41,7 @@ class Edge {
 
 export class Folk {
   /** lot: the parked cars, so that nobody jumps into one. */
-  constructor(world, traffic, rnd = Math.random, lot = null) { this.lot = lot; this.w = world; this.T = traffic; this.rnd = rnd; this.list = []; this.edges = []; this.sites = []; this.cells = new Map(); this.discs = new Map(); this.ecells = new Map(); this.n = 0; this.id = 0; this.next = 0; this.thin = 1; this.max = 128; this.fans = []; this.todo = []; this.quiet = false; this.day = 1; this.wet = 0; if (world.city && world.props?.life) { this._things(); this._net(); this._places(); } }
+  constructor(world, traffic, rnd = Math.random, lot = null) { this.guests = []; /* players on foot */ this.lot = lot; this.w = world; this.T = traffic; this.rnd = rnd; this.list = []; this.edges = []; this.sites = []; this.cells = new Map(); this.discs = new Map(); this.ecells = new Map(); this.n = 0; this.id = 0; this.next = 0; this.thin = 1; this.max = 128; this.fans = []; this.todo = []; this.quiet = false; this.day = 1; this.wet = 0; if (world.city && world.props?.life) { this._things(); this._net(); this._places(); } }
 
   // ---- the ground plan
   _things() {
@@ -109,7 +109,7 @@ export class Folk {
   update(dt, at, o = {}) { this._zone(at, o); this.n++; if ((this.next -= dt) <= 0) { this.next = .25; this._scan(false); } else { const E = this.todo.shift(); if (E && !E.f) E.plan(e => this._near(e)); } this._step(dt); }
   _step(dt, blind) {
     this.walkers = 0; for (const p of this.list) if (p.mode === 'walk' || p.mode === 'cross' || p.mode === 'wait') this.walkers++; if (!blind) { this._danger(dt); this._stops(dt); } for (let i = 0; i < this.list.length; i++) { const p = this.list[i]; p.t += dt; const x = p.x, z = p.z; this[DO[p.mode]](p, dt); if (p.v > .02 || p.x !== x || p.z !== z) this._foot(p, dt); } if (!blind) this._bodies(dt);
-    const L = this.T.people; let n = 0; for (const p of this.list) if (p.mode === 'cross' ? p.s > .5 && p.s < p.E.len - .5 : p.mode === 'mate' ? p.lead.mode === 'cross' : (p.mode === 'leap' || p.mode === 'calm' || p.mode === 'go' || p.scare > this.T.t - 12) && this.road(p.x, p.z) || (p.mode !== 'sit' && this.w.summit?.lane(p.x, p.z))) L[n++] = p; L.length = n;
+    const L = this.T.people; let n = 0; for (const p of this.list) if (p.mode === 'cross' ? p.s > .5 && p.s < p.E.len - .5 : p.mode === 'mate' ? p.lead.mode === 'cross' : (p.mode === 'leap' || p.mode === 'calm' || p.mode === 'go' || p.scare > this.T.t - 12) && this.road(p.x, p.z) || (p.mode !== 'sit' && this.w.summit?.lane(p.x, p.z))) L[n++] = p; for (const p of this.guests) if (p.road || this.w.summit?.lane(p.x, p.z)) L[n++] = p; L.length = n;
   }
   /** On a carriageway? */
   road(x, z) { const c = this.w.city; if (!c || !this.w.inCity(x, z)) return false; for (const a of c.xs) if (Math.abs(x - a) < c.hs && z > c.zs[0] - c.hs && z < c.zs.at(-1) + c.hs) return true; for (const a of c.zs) if (Math.abs(z - a) < (a === 1560 ? c.hb : c.hs) && x > c.xs[0] - c.hs && x < c.xs.at(-1) + c.hs) return true; return false; }
@@ -155,7 +155,7 @@ export class Folk {
   _turn(p, yaw, dt) { p.yaw += clamp(wrapPi(yaw - p.yaw), -5 * dt, 5 * dt); }
   /** Make room for whoever is coming the other way, and do not walk into the back of the person in front. */
   _room(p) {
-    if ((p.id + this.n) % 5) return; const fx = Math.sin(p.yaw), fz = Math.cos(p.yaw); let push = 0; p.slow = null; for (const q of this.list) { if (q === p || q === p.mate || q.lead === p) continue; const dx = q.x - p.x, dz = q.z - p.z; if (dx > 2.4 || dx < -2.4 || dz > 2.4 || dz < -2.4) continue; const a = dx * fx + dz * fz, b = dx * fz - dz * fx; /* b: to my left */ if (a < -.1 || a > 2.3 || Math.abs(b) > .62) continue; const same = Math.sin(q.yaw) * fx + Math.cos(q.yaw) * fz > .5 && q.v > .3; if (same && q.v >= p.v - .05) { if (a < .7) p.slow = q; continue; } push += (Math.abs(b) < .06 ? -1 : -Math.sign(b)) * (.75 - Math.abs(b)); if (same && a < .8) p.slow = q; }
+    if ((p.id + this.n) % 5) return; const fx = Math.sin(p.yaw), fz = Math.cos(p.yaw); let push = 0; p.slow = null; for (const M of [this.list, this.guests]) for (const q of M) { if (q === p || q === p.mate || q.lead === p) continue; const dx = q.x - p.x, dz = q.z - p.z; if (dx > 2.4 || dx < -2.4 || dz > 2.4 || dz < -2.4) continue; const a = dx * fx + dz * fz, b = dx * fz - dz * fx; /* b: to my left */ if (a < -.1 || a > 2.3 || Math.abs(b) > .62) continue; const same = Math.sin(q.yaw) * fx + Math.cos(q.yaw) * fz > .5 && q.v > .3; if (same && q.v >= p.v - .05) { if (a < .7) p.slow = q; continue; } push += (Math.abs(b) < .06 ? -1 : -Math.sign(b)) * (.75 - Math.abs(b)); if (same && a < .8) p.slow = q; }
     p.p = push ? clamp(p.p + clamp(push, -.5, .5) * .32 * p.dir, -1.6, 1.6) : p.p + (p.p0 - p.p) * .06;
   }
   _walk(p, dt) {

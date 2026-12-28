@@ -36,6 +36,28 @@ The driver's hands act out what you do: the left presses the horn or flicks the 
 
 Interiors are built by `node tools/cars/cabin.mjs [car ...]` from each car's own body shape, and drawn by `src/render/cockpit.js`. Trim colours are the `TRIMS` table there. Rerun the builder after changing a car's body.
 
+## On foot
+
+Stop anywhere, get out, walk or run where you like, and come back: the car, truck or motorbike stays exactly where you left it. A blue parking sign points to it from anywhere on the island and says how far away it is, the map shows it, and the pause menu takes you back to it or brings it to the nearest road.
+
+| | Player 1 | Player 2 | Gamepad | Touch |
+|---|---|---|---|---|
+| Get out, get in | G | `\` or + on the number pad | Hold X | Out, In |
+| Walk | W A S D | Arrow keys | Left stick | Round stick |
+| Run | Shift | Right Shift | RT | Push the stick all the way |
+| Jump | Space | Comma | A | Jump |
+| Look around | Mouse after a click, or Q and E | `[` and `]` | Right stick | Drag |
+| Beep and flash the car | H | `/` | Press the left stick | Beep |
+
+A quick tap on Run keeps you running. Keep walking into a guard rail or a low fence to climb over it. The camera key switches to your own eyes.
+
+| File | What it does |
+|---|---|
+| `src/game/walk.js` | The rules without any drawing: walking, slopes, water, walls, climbing, getting in and out of every vehicle, the camera, and what an empty vehicle does |
+| `src/ui/afoot.js` | Keys, prompts, the blue sign, the key beep, saving, fingers and mouse |
+
+Nobody on foot gets hurt: they jump clear of cars like everybody else on the island. Other drivers stop for them, and find a way round a car that was left in the road (`round()` in `src/game/traffic.js`). In races and challenges everybody stays in the car.
+
 ## Two players
 
 
@@ -112,6 +134,7 @@ Brown signs on the quickest way up are placed by `src/world/props.js` from the r
     node tools/test/blocked.test.mjs      # nothing solid standing in any road
     node tools/test/traffic.test.mjs 1 3 30 city   # seed, minutes, cars: do the drivers keep to the rules?
     node tools/test/rude.test.mjs 1 2     # and do they cope with a reckless player?
+    node tools/test/left.test.mjs 1 24    # seed, places: does everybody get past a car that was left in the road?
     node tools/test/people.test.mjs 1 3 life       # or "menace": pavements, crossings, getting clear of cars
     node tools/test/bus.test.mjs 1 3      # lines, stops, pulling out
     node tools/test/weather.test.mjs      # the clock, and how one kind of weather turns into another
@@ -122,6 +145,8 @@ Brown signs on the quickest way up are placed by `src/world/props.js` from the r
     node tools/audio/test.mjs             # everything that makes a sound, and every song
     node tools/test/input.mjs             # real key presses through the menus and two-player driving
     node tools/test/lookout.mjs           # real key presses at the lookout, alone and with two players
+    node tools/test/foot.test.mjs         # the player on foot everywhere on the island, and out of every vehicle
+    node tools/test/foot.mjs              # the same in the real game: keys, gamepad, fingers, two players, saving
 
 Append `?q=low`, `medium`, `high` or `ultra` to the address to force a graphics level.
 

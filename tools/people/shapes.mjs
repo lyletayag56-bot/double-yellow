@@ -3,7 +3,7 @@ import { cap, ell, box, uni, cut } from '../cars/lib/soft.mjs'; import { smin, s
 import { EY, skull, headShape } from './head.mjs'; import { J, AU, AF, LU, LF, HA, HT, HM, add, armAt } from './rig.mjs';
 const H = Math.hypot, PI = Math.PI, sym = f => (x, y, z) => f(Math.abs(x), y, z), C = pts => curve(pts, .012, .004), h = (x, y, z) => [x, y + EY, z];
 /** Which paint a surface takes. The shader knows the same numbers. */
-export const M = { skin: 0, hair: 1, top: 2, trim: 3, bottom: 4, shoe: 5, sole: 6, cloth: 7, dark: 8, metal: 9, item: 10, item2: 11, vest: 12, lens: 13, face: 14, white: 15 };
+export const M = { skin: 0, hair: 1, top: 2, trim: 3, bottom: 4, shoe: 5, sole: 6, cloth: 7, dark: 8, metal: 9, item: 10, item2: 11, vest: 12, lens: 13, face: 14, white: 15, shell: 16, stripe: 17, visor: 18 };
 /** Trunk with a rounded-box section: half width, front and back by height. */
 const trunk = (W, F, Bk, n = 2.35) => { const y0 = W[0][0], y1 = W.at(-1)[0]; W = C(W); F = C(F); Bk = C(Bk); return (x, Y, z) => { const y = clamp(Y, y0, y1), w = W(y), f = F(y), b = Bk(y), c = (f + b) / 2, d = (f - b) / 2, q = (Math.abs(x / w) ** n + Math.abs((z - c) / d) ** n) ** (1 / n), v = (q - 1) * Math.min(w, d); return Y === y ? v : smax(v, Math.abs(Y - y), .01); }; };
 const along = s => s <= LU ? add(J.arm, AU, s) : add(J.fore, AF, s - LU), elbow = J.fore, wrist = J.hand;

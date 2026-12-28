@@ -1,5 +1,5 @@
 // The list of parts. Each has one bit in a person's mask; pieces of a part may take different paint.
-import * as X from './shapes.mjs'; import { headShape, EY } from './head.mjs'; import { Geo, tube, lathe, rbox, loft, outward, V } from '../cars/lib/geo.mjs'; import { lerp, smooth as S } from '../cars/lib/math.mjs';
+import * as X from './shapes.mjs'; import { headShape, EY } from './head.mjs'; import { Geo, tube, lathe, rbox, loft, outward, V } from '../cars/lib/geo.mjs'; import { helmet } from '../cars/lib/helmet.mjs'; import { lerp, smooth as S } from '../cars/lib/math.mjs';
 const { M } = X, PI = Math.PI, BODY = [0, .82, -.24, .34, 1.58, .22], ARM = [0, .82, -.24, .62, 1.58, .22], LEGS = [0, 0, -.22, .30, 1.10, .22];
 /** soft piece: field, box, paint, weights, triangles for near / middle / far, cell size */
 const s = (f, box, mat, skin, n, o = {}) => ({ f, box, mat, skin, n, h: .0085, half: true, crease: 70, ...o });
@@ -19,6 +19,11 @@ const sack = (g, q, w, hh, d, x, z, yaw, mat) => { const c = Math.cos(yaw), k = 
 const shopping = q => { const g = new Geo(); sack(g, q, .33, .36, .13, .055, .02, 1.45, M.item); sack(g, q, .25, .29, .11, -.055, -.03, 1.70, M.item2); return g; };
 const bag = q => { const g = new Geo(); g.prim(rbox(.100, .255, .355, .030, q ? 1 : 2), M.cloth, { crease: 60, xf: at(0, -.235, 0) }); g.prim(tube([[0, -.115, -.085], [0, -.030, -.070], [0, 0, -.040], [0, 0, .040], [0, -.030, .070], [0, -.115, .085]], .0085, q ? 4 : 6), M.cloth, { crease: 80 }); if (!q) g.prim(rbox(.106, .030, .050, .006, 1), M.metal, { xf: at(0, -.175, 0) }); return g; };
 const broom = q => { const g = new Geo(); g.prim(tube([[0, -.98, 0], [0, .42, 0]], .0125, q ? 4 : 6), M.metal, { crease: 80 }); g.prim(rbox(.40, .055, .060, .012, 1), M.dark, { xf: at(0, -1.0, 0) }); g.prim(outward(loft([[[-.20, -1.02, -.026], [.20, -1.02, -.026], [.20, -1.02, .026], [-.20, -1.02, .026]], [[-.225, -1.10, -.045], [.225, -1.10, -.045], [.225, -1.10, .045], [-.225, -1.10, .045]]])), M.item, { crease: 30 }); return g; };
+/** The same helmet the drivers wear in the cars. Far away: a small ball with a dark band. */
+const crash = q => {
+  const c = [0, EY - .007, -.004]; if (q < 2) return helmet(new Geo(), 2 - q, c, { shell: M.shell, stripe: M.stripe, visor: M.visor, rim: M.dark }); const n = 8, R = [[.062, -.118], [.104, -.050], [.121, .000], [.121, .052], [.085, .112], [.001, .141]], g = new Geo(), at = (i, j) => { const a = j / n * 2 * PI; return [Math.sin(a) * R[i][0], c[1] + R[i][1], c[2] + Math.cos(a) * R[i][0] * 1.03 + (i < 2 ? .02 : 0)]; };
+  for (const [mat, on] of [[M.shell, 0], [M.visor, 1]]) { const pos = [], tri = []; for (let i = 0; i < 5; i++) for (let j = 0; j < n; j++) { const face = i === 2 && (j < 2 || j >= n - 2) ? 1 : 0; if (face !== on) continue; const b = pos.length / 3; pos.push(...at(i, j), ...at(i, j + 1), ...at(i + 1, j + 1), ...at(i + 1, j)); tri.push(b, b + 1, b + 2, b, b + 2, b + 3); } g.prim({ pos, tri }, mat, { crease: 60 }); } return g;
+};
 export const PARTS = {
   head: [s(headShape, [0, 1.40, -.15, .20, 1.80, .15], M.skin, 'head', [1150, 300, 62], { h: .0045, crease: 180, wn: .55, face: 1, with: ['tee'] })],
   hands: [s(X.hand, [.50, .79, -.09, .78, 1.09, .13], M.skin, 'hand', [420, 76, 16], { h: .0050, crease: 180, wn: .4, grip: 1, with: ['shirt'] })],
@@ -63,4 +68,5 @@ export const PARTS = {
   wrap: [s(X.wrap, [-.14, 1.18, -.16, .14, 1.60, .20], M.cloth, 'collar', [420, 110, 24], { half: false, h: .0065, with: ['head', 'coat'] })],
   specs: [mesh(specs, 'skull', [1, 1, 0])],
   phone: [mesh(phone, 'prop', [1, 1, 0])], cup: [mesh(cup, 'prop', [1, 1, 0])], umbrella: [mesh(umbrella, 'prop', [1, 1, 1])], icecream: [mesh(icecream, 'prop', [1, 1, 0])], flowers: [mesh(flowers, 'prop', [1, 1, 1])], shopping: [mesh(shopping, 'prop', [1, 1, 1])], bag: [mesh(bag, 'prop', [1, 1, 1])], broom: [mesh(broom, 'prop', [1, 1, 1])],
+  helmet: [mesh(crash, 'skull', [1, 1, 1])],
 };

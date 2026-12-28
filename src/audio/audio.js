@@ -12,7 +12,7 @@ const AMBIENCE = { wind: 0.5, birds: 0.6, sea: 0.7, city: 0.55, crickets: 0.45, 
 const UI = new Set(['ui_move', 'ui_select', 'ui_back', 'ui_error', 'buy', 'spray', 'wrench', 'page', 'count', 'go', 'checkpoint', 'lap', 'finish_win', 'finish_ok', 'event_fail', 'stripe', 'cone', 'flow_bank', 'flow_lost', 'camera', 'rewind']);
 const HIDDEN = /^(pop\d|static|bov|flutter|clunk)$/;
 // Shortest gap between two starts of the same sound, so a pile-up of contacts cannot stack into noise.
-const GAP = { impact_light: 0.06, impact_heavy: 0.12, scrape: 0.34, smash_wood: 0.05, smash_metal: 0.07, glass: 0.09, splash: 0.2, near_miss: 0.12, ui_move: 0.03, flow_bank: 0.1 };
+const GAP = { impact_light: 0.06, impact_heavy: 0.12, scrape: 0.34, smash_wood: 0.05, smash_metal: 0.07, glass: 0.09, splash: 0.2, near_miss: 0.12, ui_move: 0.03, flow_bank: 0.1, step_hard: 0.06, step_dirt: 0.06, step_grass: 0.06, step_snow: 0.06, step_water: 0.09 };
 // Slider positions the game starts with, and what each bus is worth at full slider.
 const LEVELS = { master: 1, engine: 0.8, sfx: 0.8, music: 0.7, ambience: 0.7, ui: 0.8 };
 const TRIM = { master: 1, engine: 1.15, sfx: 1.0, music: 1.5, ambience: 1.35, ui: 0.95 };
