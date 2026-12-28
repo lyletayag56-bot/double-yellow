@@ -1,4 +1,5 @@
 """Leaf, needle, grass and bark atlas: 4x4 cells of 512 px, drawn at 3x and reduced. Colours are linear-ish albedo in sRGB."""
+import os as _root_; _root_.chdir(_root_.path.join(_root_.path.dirname(_root_.path.abspath(__file__)), '..', '..'))  # paths below are from the project folder
 import numpy as np, math, random
 from PIL import Image, ImageDraw, ImageFilter
 C = 512; S = 3; B = C * S; DEST = 'assets/tex/foliage.webp'

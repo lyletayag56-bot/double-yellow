@@ -31,8 +31,9 @@ def raster(p, hw, bank, bridge, closed, inner, R, scut, sfill, NEAR, YIN, LO, HI
                     if d <= hw + inner: YIN[zi, xi] = yb if not br else 1e6 + yb
                 e = d - hw - inner
                 if e > 0:
-                    if not br: LO[zi, xi] = max(LO[zi, xi], yb - 0.25 - e * sfill)
-                    HI[zi, xi] = min(HI[zi, xi], (yb - 1.7 if br else yb - 0.15 + e * scut[zi, xi]))
+                    if br:
+                        if e < 7: HI[zi, xi] = min(HI[zi, xi], yb - 1.7)
+                    else: LO[zi, xi] = max(LO[zi, xi], yb - 0.25 - e * sfill); HI[zi, xi] = min(HI[zi, xi], yb - 0.15 + e * scut[zi, xi])
 
 @njit(parallel=True, fastmath=True)
 def horizon_ao(h, step_m, PX, dirs, nst):
@@ -63,7 +64,7 @@ def main():
     # crags on the high massif: ridged detail that follows steepness
     hi = sm(95, 260, h) * (1 - mesa) * sm(0.25, 0.75, rough); cr = fbm(X, Z, 118, 5, 211, 0.55, True); h += hi * ((cr - 0.45) * 34 + fbm(X, Z, 30, 3, 213, 0.5, True) * 4 - 2)
     # river channel
-    R = np.load(f'{OUT}/river.npy'); near = np.full((M, M), 1e9); yin = np.full((M, M), np.nan); lo = np.full((M, M), -1e9); hi = np.full((M, M), 1e9); rd = np.full((M, M), 1e9); idx = np.zeros((M, M), np.int16)
+    R = np.load(f'{OUT}/river.npy'); yin = np.full((M, M), np.nan); lo = np.full((M, M), -1e9); hi = np.full((M, M), 1e9); rd = np.full((M, M), 1e9); idx = np.zeros((M, M), np.int16)
     from scipy.spatial import cKDTree
     zi, xi = np.nonzero((X > 300) & (X < 1500) & (Z > -520) & (Z < 1900)); d, i = cKDTree(R[:, :2]).query(np.column_stack([X[zi, xi], Z[zi, xi]]), distance_upper_bound=90, workers=4)
     ok = d < 90; zi, xi, d, i = zi[ok], xi[ok], d[ok], i[ok]; rw, wl = R[i, 3], R[i, 2]
@@ -92,20 +93,35 @@ def main():
     # one smooth surface for the whole network: level junctions, no crest that lifts a car
     from grade import solve
     solve(roads, (-156, 909, 1424, 1854, CITY_Y), rivd, W, PX)
-    scut = 0.62 + 1.1 * mesa + 0.35 * sm(90, 260, h); near = np.full((M, M), 1e9); yin[:] = np.nan; YF = np.full((M, M), 1e9)
-    for k, r in enumerate(roads):
-        p = r['p']; g = ndi.map_coordinates(h, [(p[:, 1] + W / 2) / PX - 0.5, (p[:, 0] + W / 2) / PX - 0.5], order=1); nr = ndi.map_coordinates(rivd, [(p[:, 1] + W / 2) / PX - 0.5, (p[:, 0] + W / 2) / PX - 0.5], order=1, mode='nearest')
-        gap = p[:, 2] - g; br = (gap > 5.5) | ((nr < 7) & (gap > 1.0)) | (g < -0.4); br = ndi.binary_closing(np.pad(br, 12), iterations=5)[12:-12]; br = ndi.binary_dilation(ndi.binary_opening(br, iterations=1), iterations=1)
-        r['bridge'] = br; near[:] = 1e9; yin[:] = np.nan
-        raster(p, r['hw'], r['bankv'], br, r['closed'], 5.0 if r['type'] in ('highway', 'main') else 3.0, 95.0 if r['type'] in ('highway', 'main', 'pass') else 60.0, scut, 0.5, near, yin, lo, hi, rd, idx, k, W, PX)
-        s = ~np.isnan(yin); isb = s & (yin > 5e5); YF = np.where(s & ~isb, np.minimum(YF, yin - 0.2), YF); hi = np.where(isb, np.minimum(hi, yin - 1e6 - 1.8), hi)
-        if br.any():
-            from itertools import groupby
-            runs = [(a, len(list(b))) for a, b in groupby(br)]; print(r['name'], 'bridge spans (m):', [n * 4 for a, n in runs if a])
-    # Quay and city floor
-    base = h.copy(); h = np.minimum(np.maximum(h, np.where(lo > hi, hi, lo)), hi)
-    ins = YF < 1e8; h = np.where(ins, np.minimum(YF, np.where(hi < YF - 0.5, hi, YF)), h)
-    blend = ndi.gaussian_filter(h, 0.7); edge = (rd > 3.4) & (rd < 40) & (np.abs(h - base) > 0.05); h = np.where(edge, blend, h)
+    # Carve. A road always keeps the ground it stands on: only another road passing right underneath may take it away, and then
+    # that stretch becomes a bridge. (Cuttings of a lower road used to dig the hill out from under a higher one.)
+    from itertools import groupby
+    scut = 0.62 + 1.1 * mesa + 0.35 * sm(90, 260, h); near = np.full((M, M), 1e9); base = h.copy()
+    at = lambda f, x, z, **k: ndi.map_coordinates(f, [(z + W / 2) / PX - 0.5, (x + W / 2) / PX - 0.5], order=1, **k)
+    for turn in range(10):
+        lo[:] = -1e9; hi[:] = 1e9; rd[:] = 1e9; idx[:] = 0; YF = np.full((M, M), 1e9); deck = np.full((M, M), 1e9)
+        for k, r in enumerate(roads):
+            p = r['p']; g = at(base, p[:, 0], p[:, 1]); nr = at(rivd, p[:, 0], p[:, 1], mode='nearest')
+            gap = p[:, 2] - g; br = (gap > 5.5) | ((nr < 7) & (gap > 1.0)) | (g < -0.4); br = ndi.binary_closing(np.pad(br, 12), iterations=5)[12:-12]; br = ndi.binary_dilation(ndi.binary_opening(br, iterations=1), iterations=1) | r.get('over', False)
+            r['bridge'] = br; near[:] = 1e9; yin[:] = np.nan
+            raster(p, r['hw'], r['bankv'], br, r['closed'], 5.0 if r['type'] in ('highway', 'main') else 3.8, 95.0 if r['type'] in ('highway', 'main', 'pass') else 60.0, scut, 0.5, near, yin, lo, hi, rd, idx, k, W, PX)
+            s = ~np.isnan(yin); isb = s & (yin > 5e5); YF = np.where(s & ~isb, np.minimum(YF, yin - 0.2), YF); deck = np.where(isb, np.minimum(deck, yin - 1e6 - 1.8), deck)
+        h = np.minimum(np.maximum(base, np.where(lo > hi, hi, lo)), np.minimum(hi, deck)); h = np.where(YF < 1e8, np.minimum(YF, deck), h)
+        more = 0
+        for r in roads:
+            p, c = r['p'], r['closed']; d = (np.roll(p, -1, 0) - np.roll(p, 1, 0)) if c else np.gradient(p, axis=0); d = d[:, :2] / np.linalg.norm(d[:, :2], axis=1)[:, None]; bad = np.zeros(len(p), bool)
+            for u in (-.8, -.4, 0, .4, .8): u = u * r['hw']; bad |= p[:, 2] - u * r['bankv'] - at(h, p[:, 0] + d[:, 1] * u, p[:, 1] - d[:, 0] * u) > 1.3
+            bad &= ~r['bridge']
+            if r['type'] in ('street', 'runway'): continue
+            if bad.any(): more += int(bad.sum()); q = ndi.binary_closing(np.pad(bad, 12), iterations=4)[12:-12]; r['over'] = r.get('over', np.zeros(len(p), bool)) | ndi.binary_dilation(q, iterations=2)
+        print('carve pass', turn + 1, 'stations without ground:', more)
+        if not more: break
+        if turn == 9: # a metre or two short at the end of a span: carry the deck across
+            for r in roads:
+                if 'over' in r: r['bridge'] = r['bridge'] | r['over']
+    for r in roads:
+        if r['bridge'].any(): print(r['name'], 'bridge spans (m):', [len(list(b)) * 4 for a, b in groupby(r['bridge']) if a])
+    blend = ndi.gaussian_filter(h, 0.7); edge = (rd > 4.0) & (rd < 40) & (np.abs(h - base) > 0.05); h = np.where(edge, blend, h)
     core = (X > -150) & (X < 902) & (Z > 1428) & (Z <= 1850); h = np.where(core & (X > 118) | (core & (Z < 1822)), CITY_Y - 0.12, h)
     ao = horizon_ao(ndi.gaussian_filter(h, 1), 5.0, PX, 12, 9)
     np.save(f'{OUT}/h2048.npy', h.astype(np.float32)); np.save(f'{OUT}/rd.npy', rd.astype(np.float32)); np.save(f'{OUT}/ridx.npy', idx); np.save(f'{OUT}/ao.npy', ao); np.save(f'{OUT}/rivd.npy', rivd.astype(np.float32))

@@ -1,4 +1,5 @@
 """Stage 4: biome weights, large-scale ground colour, fields, buildings, vegetation, and export."""
+import os as _root_; _root_.chdir(_root_.path.join(_root_.path.dirname(_root_.path.abspath(__file__)), '..', '..'))  # paths below are from the project folder
 import numpy as np, pickle, json, sys, time
 from numba import njit
 from scipy import ndimage as ndi

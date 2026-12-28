@@ -1,3 +1,4 @@
+import os as _root_; _root_.chdir(_root_.path.join(_root_.path.dirname(_root_.path.abspath(__file__)), '..', '..'))  # paths below are from the project folder
 """Tileable ground textures built from simulated height fields: strokes, stones, facets, cracks.
 Writes <name>_c.webp (colour variation, mean 0.5) and <name>_n.webp (normal xy, height)."""
 import numpy as np, sys, time
