@@ -14,6 +14,8 @@ export class Road {
     const n = def.n, o = def.off, f = () => new Float32Array(n);
     this.x = f(); this.y = f(); this.z = f(); this.bank = f(); this.br = new Uint8Array(n); this.tx = f(); this.tz = f(); this.s = f(); this.k = f(); this.wl = f().fill(def.hw); this.wr = f().fill(def.hw);
     for (let i = 0; i < n; i++) { this.x[i] = xyz[(o + i) * 3] / 100; this.y[i] = xyz[(o + i) * 3 + 1] / 1000; this.z[i] = xyz[(o + i) * 3 + 2] / 100; this.bank[i] = bank[o + i] / 10000; this.br[i] = bridge[o + i]; }
+    // the stored points alternate a few centimetres left and right; this filter removes exactly that and leaves every bend as it is
+    if (n > 8) for (const a of [this.x, this.z]) { const q = a.slice(), g = j => this.closed ? q[(j + n) % n] : q[j]; for (let i = this.closed ? 0 : 2; i < (this.closed ? n : n - 2); i++) a[i] = (10 * q[i] + 4 * (g(i - 1) + g(i + 1)) - g(i - 2) - g(i + 2)) / 16; }
     for (let i = 0; i < n; i++) {
       const a = this.closed ? (i + n - 1) % n : Math.max(0, i - 1), b = this.closed ? (i + 1) % n : Math.min(n - 1, i + 1), dx = this.x[b] - this.x[a], dz = this.z[b] - this.z[a], l = hypot2(dx, dz) || 1;
       this.tx[i] = dx / l; this.tz[i] = dz / l; if (i) this.s[i] = this.s[i - 1] + hypot2(this.x[i] - this.x[i - 1], this.z[i] - this.z[i - 1]);
@@ -124,6 +126,8 @@ export class World {
     const i = clamp((x + HALF) / 5 | 0, 0, 1023), j = clamp((z + HALF) / 5 | 0, 0, 1023), o = j * 1024 + i, s = this.splat;
     if (s.snow[o] > 110) return SURF.snow; if (s.salt[o] > 120) return SURF.salt; if (s.sand[o] > 120) return SURF.sand; if (s.desert[o] > 120) return SURF.dirt; if (s.dirt[o] > 140) return SURF.dirt; return SURF.grass;
   }
+  /** Is this in Port Lantern, or within m metres of it? */
+  inCity(x, z, m = 0) { return x > -152 - m && x < 905 + m && z > 1428 - m && z < 1850 + m; }
   /** 0 outside the city; otherwise 1 at street level rising to 2 on the raised pavement, with a sloped kerb. */
   cityFloor(x, z) {
     const c = this.city; if (x < -152 || x > 905 || z < 1428 || z > 1850) return 0; if (x < 118 && z > 1822) return 0; const hs = c.hs, hb = c.hb; let e = Math.abs(z - 1560) - hb; const X = c.xs, Z = c.zs;

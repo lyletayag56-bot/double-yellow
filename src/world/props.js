@@ -1,8 +1,11 @@
 // Everything placed on top of the terrain: rails, signs, lamps, fences, city blocks, harbour.
 // Pure data. Registers colliders on the world and returns lists the renderer turns into meshes.
 import { rng, clamp, lerp, hypot2, hash2 } from '../core/math.js';
+import { Network, CYCLE, LIMIT } from '../game/lanes.js';
+/** Cells of the sign sheet. */
+export const SIGN = { stop: 4, 50: 5, 60: 12, 80: 13, 100: 14, zebra: 15, town: 17, bus: 18, park: 19, stand: 20, walk: 21 };
 
-export const SMASH = { cone: [.3, 4], post: [.12, 8], sign: [.10, 26], fence: [.9, 45], bale: [.7, 160], bin: [.35, 30], crate: [.5, 40], lamp: [.12, 160], pole: [.16, 1e9], board: [.2, 1e9], barrel: [.4, 60], planter: [.6, 300], parasol: [.2, 14], light: [.14, 200], chev: [.12, 20] };
+export const SMASH = { cone: [.3, 4], post: [.12, 8], sign: [.10, 26], fence: [.9, 45], bale: [.7, 160], bin: [.35, 30], crate: [.5, 40], lamp: [.12, 160], pole: [.16, 1e9], board: [.2, 1e9], barrel: [.4, 60], planter: [.6, 300], parasol: [.2, 14], light: [.14, 200], ped: [.1, 60], chev: [.12, 20], plate: [.10, 26] };
 
 export function buildProps(world) {
   const R = rng(4242), out = { rails: [], inst: {}, wires: [], lamps: [], buildings: [], smash: [], smashCells: new Map(), piers: [], blocks: [] }, city = world.city;
@@ -43,6 +46,11 @@ export function buildProps(world) {
       if (hwy && i % 260 === 130) for (const s of [1, -1]) { const [x, z] = at((r.hw + 8.5) * s); const lvl = [[3.6, 0], [-3.6, 0], [0, 3.6], [0, -3.6]].map(([a, b]) => world.terrain(x + a, z + b)); if (clear(x, z, 4) && world.terrain(x, z) > 2 && Math.max(...lvl) - Math.min(...lvl) < 2.2) { const y = g(x, z), v = (i / 130 + (s > 0 ? 0 : 3) | 0) % 6; put('board', x, y, z, yaw + (s > 0 ? Math.PI - .35 : .35), 1, v); world.addBox({ x, z, yaw, hx: 3.4, hz: .3, y, h: 7, kind: 'metal' }); break; } }
     }
   }
+  // side roads stop for the road they join; limits are posted after every junction
+  { const net = world.net ||= new Network(world); for (const J of net.J.values()) { if (J.city) continue; net.ways(J); for (const a of J.arms) {
+    if (a.r.dirt || a.r.type === 'circuit' || a.r.type === 'runway') continue; const at = (d, u) => net.on(a, d, u * a.away), put_ = (d, u, cell, flip) => { const p = at(d, u), yaw = Math.atan2(p.tx, p.tz) + ((a.away > 0) !== flip ? 0 : Math.PI); if (a.r.br[a.r.at(a.s0 + a.away * d)[0]]) return; if (clear(p.x, p.z, .9)) smash('plate', p.x, g(p.x, p.z), p.z, yaw, 1, cell); };
+    const W = J.ways.filter(w => w.arm === a && w.stop && w.hold !== null); if (W.length) { const d = a.trim - Math.min(...W.map(w => w.hold)) - .25; (out.lines ||= []).push({ a, d }); put_(d + .4, a.r.hw + 1.7 + 4 * Math.max(0, 1 - d / 26), SIGN.stop, false); }
+    if (a.e.len > 170 && J.arms.length > 2) put_(a.trim + 26, -(a.r.hw + 2.1), SIGN[LIMIT[a.r.type]], true); } } }
   // farm fences beside the lanes, in breakable panels
   for (const [name, a, b, s] of [['Fenn Road', 60, 240, 1], ['Fenn Road', 60, 240, -1], ['Hedge Lane', 14, 215, 1], ['Hedge Lane', 14, 215, -1], ['Miller Lane', 12, 240, 1], ['Pan Road', 40, 210, 1], ['Mesa Road', 40, 150, -1], ['Wood Road', 30, 150, 1]]) { const r = world.byName[name]; for (let i = a; i < Math.min(b, r.n - 6); i++) { if (nearJ(r, i, 5) || r.br[i] || i % 48 > 40) continue; const o = (r.hw + (name === 'Fenn Road' ? 5.4 : 3.2)) * s, x = r.x[i] + r.tz[i] * o, z = r.z[i] - r.tx[i] * o, x2 = r.x[i + 1] + r.tz[i + 1] * o, z2 = r.z[i + 1] - r.tx[i + 1] * o; if (!clear(x, z, 1.5)) continue; const y = g(x, z); smash('fence', (x + x2) / 2, (y + g(x2, z2)) / 2, (z + z2) / 2, Math.atan2(x2 - x, z2 - z), hypot2(x2 - x, z2 - z) / 4, (g(x2, z2) - y) / 4); } }
   for (let i = 0; i < 1500 && (out.inst.bale?.length || 0) < 90; i++) { const x = lerp(-900, 620, R()), z = lerp(-60, 1150, R()), c = world.control.gh[clamp((z + 2560) / 2.5 | 0, 0, 2047) * 2048 + clamp((x + 2560) / 2.5 | 0, 0, 2047)]; if (c > 225 && clear(x, z, 9)) smash('bale', x, g(x, z), z, R() * 6.28, 1); }
@@ -65,7 +73,8 @@ export function buildProps(world) {
   // street lamps, lights at crossings, avenue trees, parked cars
   const lamp = (x, z, yaw, y = Y, c = 0, r = 17) => { smash('lamp', x, y, z, yaw, 1, c).glow = out.lamps.length; out.lamps.push({ x: x + Math.sin(yaw) * 2.1, y: y + 7, z: z + Math.cos(yaw) * 2.1, r, c }); };
   for (const z of Z) for (let x = X[0] + 24, k = 0; x < X[6] - 14; x += 29, k++) { if (X.some(a => Math.abs(a - x) < hs + 5)) continue; const h = (z === 1560 ? hb : hs) + 1.0, s = k % 2 ? 1 : -1; lamp(x, z + h * s, s > 0 ? Math.PI : 0); } for (const x of X) for (let z = Z[0] + 34, k = 0; z < Z[3] - 14; z += 33, k++) { if (Z.some(a => Math.abs(a - z) < (a === 1560 ? hb : hs) + 5)) continue; const s = k % 2 ? 1 : -1; lamp(x + (hs + 1) * s, z, s > 0 ? -Math.PI / 2 : Math.PI / 2); (out.inst.cityTree ||= []).push([x - (hs + 1.6) * s, Y, z + 9, R() * 6, .42 + R() * .16, 3]); }
-  for (const x of X) for (const z of Z) { const h = z === 1560 ? hb : hs; for (const [a, b, yw] of [[1, 1, Math.PI], [-1, -1, 0], [1, -1, -Math.PI / 2], [-1, 1, Math.PI / 2]]) smash('light', x + (hs + .9) * a, Y, z + (h + .9) * b, yw, 1, a * b > 0 ? 0 : 1); }
+  // every approach has its signals on the far right corner, on an arm over the lanes; people have theirs on the pole
+  const net = world.net ||= new Network(world); for (const J of net.J.values()) if (J.sig) { const h = J.z === 1560 ? hb : hs; for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const from = J.arms.some(a => { const p = net.on(a, 12); return (p.x - J.x) * dx + (p.z - J.z) * dz < -6; }), t = from ? 'light' : 'ped'; smash(t, J.x + (dx - dz) * (hs + 1.15), Y, J.z + (dz + dx) * (h + 1.15), Math.atan2(-dx, -dz)); out.inst[t].at(-1)[6] = J.sig.off + 64 * J.sig.gx + (dx ? 0 : 4096); } }
   out.parked = []; for (const z of [1450, 1670, 1790]) for (let x = X[0] + 18; x < X[6] - 12; x += 6.6) if (R() < .40 && X.every(a => Math.abs(a - x) > hs + 8)) { const s = R() < .5 ? 1 : -1; out.parked.push([x, city.y, z + (hs - 1.3) * s, s > 0 ? Math.PI / 2 : -Math.PI / 2, R() * 1e6 | 0]); }
   const co = world.byName.coast; for (let i = 0; i < co.n; i += 9) { const e = Math.min(i, co.n - i); if (inCity(co.x[i], co.z[i]) || e > 150 || co.br[i]) continue; const s = (i / 9 | 0) % 2 ? 1 : -1, o = (co.hw + 2.3) * s, x = co.x[i] + co.tz[i] * o, z = co.z[i] - co.tx[i] * o, yaw = Math.atan2(-co.tz[i] * s, co.tx[i] * s); lamp(x, z, yaw, g(x, z), 0, 19); }
   const lb = world.byName['Longspan Bridge']; for (let i = 6; i < lb.n - 6; i += 9) for (const s of [1, -1]) { const o = (lb.hw + .3) * s; put('lamp', lb.x[i] + lb.tz[i] * o, lb.y[i], lb.z[i] - lb.tx[i] * o, Math.atan2(-lb.tz[i] * s, lb.tx[i] * s), 1, 1); out.lamps.push({ x: lb.x[i], y: lb.y[i] + 7, z: lb.z[i], r: 20, c: 1 }); }

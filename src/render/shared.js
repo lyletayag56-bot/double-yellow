@@ -7,14 +7,14 @@ export const U = {
   uTime: v(0), uCam: v(new THREE.Vector3()), uSunDir: v(new THREE.Vector3(.4, .7, .3)), uSunCol: v(new THREE.Color(16, 15, 13)), uSH: v(Array.from({ length: 9 }, () => new THREE.Vector3())),
   uSky: v(null), uSkyLod: v(9), uFog: v(new THREE.Vector4(0.00022, 0.0035, 0, 1)), uShadowMap: v(null), uShadowM: v([0, 1, 2].map(() => new THREE.Matrix4())), uShadowTexel: v(new THREE.Vector4(1 / 4096, 0, 0, 0)), uShadowOn: v(1),
   uTerrSh: v(null), uCloudTex: v(null), uCloud: v(new THREE.Vector4(0, 0, .4, 1)), uNightTex: v(null), uNight: v(0), uWet: v(0), uLamps: v(Array.from({ length: 8 }, () => new THREE.Vector4())), uLampDir: v(Array.from({ length: 8 }, () => new THREE.Vector4())), uLampN: v(0),
-  uWind: v(new THREE.Vector3(1, 0.4, 1)), uCarBox: v(Array.from({ length: 12 }, () => new THREE.Vector4())), uCarBoxB: v(Array.from({ length: 12 }, () => new THREE.Vector4())), uCarN: v(0), uNeonP: v(Array.from({ length: 6 }, () => new THREE.Vector4())), uNeonL: v(Array.from({ length: 6 }, () => new THREE.Vector4())), uNeonF: v(Array.from({ length: 6 }, () => new THREE.Vector4())), uNeonC: v(Array.from({ length: 6 }, () => new THREE.Vector4())), uNeonN: v(0), uSnowCover: v(0), uEmi: v(1), uSSR: v(null), uSSRm: v(new THREE.Matrix4()), uSSRp: v(new THREE.Vector4()), uCityY: v(0),
+  uWind: v(new THREE.Vector3(1, 0.4, 1)), uCarBox: v(Array.from({ length: 12 }, () => new THREE.Vector4())), uCarBoxB: v(Array.from({ length: 12 }, () => new THREE.Vector4())), uCarN: v(0), uNeonP: v(Array.from({ length: 6 }, () => new THREE.Vector4())), uNeonL: v(Array.from({ length: 6 }, () => new THREE.Vector4())), uNeonF: v(Array.from({ length: 6 }, () => new THREE.Vector4())), uNeonC: v(Array.from({ length: 6 }, () => new THREE.Vector4())), uNeonN: v(0), uSnowCover: v(0), uEmi: v(1), uSSR: v(null), uSSRm: v(new THREE.Matrix4()), uSSRp: v(new THREE.Vector4()), uCityY: v(0), uSig: v(0),
 };
 
 export const GLSL_COMMON = /* glsl */`
 precision highp float; precision highp int; precision highp sampler2D; precision highp sampler2DShadow; precision highp sampler2DArray; precision highp sampler3D; precision highp samplerCube;
 #define PI 3.14159265
 #define saturate(x) clamp(x, 0.0, 1.0)
-uniform float uTime; uniform vec3 uCam;
+uniform float uTime, uSig; uniform vec3 uCam;
 float hash12(vec2 p){ vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 vec2 hash22(vec2 p){ vec3 q = fract(vec3(p.xyx) * vec3(.1031, .1030, .0973)); q += dot(q, q.yzx + 33.33); return fract((q.xx + q.yz) * q.zy); }
 float hash13(vec3 p){ p = fract(p * .1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
