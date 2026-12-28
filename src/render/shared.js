@@ -8,6 +8,8 @@ export const U = {
   uSky: v(null), uSkyLod: v(9), uFog: v(new THREE.Vector4(0.00022, 0.0035, 0, 1)), uShadowMap: v(null), uShadowM: v([0, 1, 2].map(() => new THREE.Matrix4())), uShadowTexel: v(new THREE.Vector4(1 / 4096, 0, 0, 0)), uShadowOn: v(1),
   uTerrSh: v(null), uCloudTex: v(null), uCloud: v(new THREE.Vector4(0, 0, .4, 1)), uNightTex: v(null), uNight: v(0), uWet: v(0), uLamps: v(Array.from({ length: 8 }, () => new THREE.Vector4())), uLampDir: v(Array.from({ length: 8 }, () => new THREE.Vector4())), uLampN: v(0),
   uWind: v(new THREE.Vector3(1, 0.4, 1)), uCarBox: v(Array.from({ length: 12 }, () => new THREE.Vector4())), uCarBoxB: v(Array.from({ length: 12 }, () => new THREE.Vector4())), uCarN: v(0), uNeonP: v(Array.from({ length: 6 }, () => new THREE.Vector4())), uNeonL: v(Array.from({ length: 6 }, () => new THREE.Vector4())), uNeonF: v(Array.from({ length: 6 }, () => new THREE.Vector4())), uNeonC: v(Array.from({ length: 6 }, () => new THREE.Vector4())), uNeonN: v(0), uSnowCover: v(0), uEmi: v(1), uSSR: v(null), uSSRm: v(new THREE.Matrix4()), uSSRp: v(new THREE.Vector4()), uCityY: v(0), uSig: v(0),
+  // weather. uFall: rain, snow in the air, water left by rain, how much of a storm   uMist: fog density at sea level, how it thins out upwards, how brightly the sun lights it, lamps in it   uFlash: where lightning is, how bright right now
+  uFall: v(new THREE.Vector4()), uMist: v(new THREE.Vector4(0, .0118, .1, .05)), uMistCol: v(new THREE.Color(0, 0, 0)), uFlash: v(new THREE.Vector4(0, 1, 0, 0)), uSkyB: v(null), uSkyT: v(1), uGust: v(0), // uGust: time as the wind counts it, so that flags and rotors speed up without a jump
 };
 
 export const GLSL_COMMON = /* glsl */`
@@ -25,21 +27,34 @@ float fbm2(vec2 p){ float s = 0.0, a = .5; for (int i = 0; i < 4; i++) { s += vn
 export const GLSL_LIGHT = /* glsl */`
 uniform vec3 uSunDir, uSunCol, uSH[9]; uniform sampler2D uSky; uniform float uSkyLod; uniform vec4 uFog;
 uniform sampler2DShadow uShadowMap; uniform mat4 uShadowM[3]; uniform vec4 uShadowTexel; uniform float uShadowOn;
-uniform sampler2D uTerrSh, uCloudTex, uNightTex; uniform vec4 uCloud; uniform float uNight, uWet, uEmi;
+uniform sampler2D uTerrSh, uCloudTex, uNightTex, uSkyB; uniform vec4 uCloud, uFall, uMist, uFlash; uniform vec3 uMistCol; uniform float uNight, uWet, uEmi, uSnowCover, uSkyT;
 uniform vec4 uLamps[8], uLampDir[8]; uniform int uLampN; uniform vec4 uCarBox[12], uCarBoxB[12]; uniform int uCarN; uniform vec4 uNeonP[6], uNeonL[6], uNeonF[6], uNeonC[6]; uniform int uNeonN; uniform sampler2D uSSR; uniform mat4 uSSRm; uniform vec4 uSSRp; uniform float uCityY;
-vec4 gRefl = vec4(0); float gHt = 0.0; // screen reflection for this pixel; height above the street for lamp light
+vec4 gRefl = vec4(0); float gHt = 0.0, gSnow = 0.0, gGlit = 0.0; // screen reflection for this pixel; height above the street for lamp light; how much of it lies under snow; a snow crystal catching the sun
 struct Surf { vec3 alb; vec3 N; vec3 Ng; float rough; float metal; float ao; vec3 emi; float trans; float spec; };
 Surf surf(vec3 alb, vec3 N, float rough){ Surf s; s.alb = alb; s.N = N; s.Ng = N; s.rough = rough; s.metal = 0.0; s.ao = 1.0; s.emi = vec3(0); s.trans = 0.0; s.spec = 1.0; return s; }
 
 // Sky panorama: x = heading, y = elevation with extra resolution near the horizon.
 vec2 skyUV(vec3 d){ float e = asin(clamp(d.y, -1.0, 1.0)) / (PI * .5); return vec2(atan(d.x, d.z) / (2.0 * PI) + .5, e >= 0.0 ? .1 + .9 * pow(e, .66) : .1 - .1 * pow(-e, .66)); }
-vec3 skyAt(vec3 d, float lod){ return textureLod(uSky, skyUV(d), lod).rgb; }
+const vec3 BOLT = vec3(.70, .82, 1.18);
+vec3 flashSky(vec3 d, float cloud){ return uFlash.w > 0.0 ? BOLT * uFlash.w * (.15 + 1.3 * pow(saturate(dot(d, uFlash.xyz) * .5 + .5), 9.0)) * (.25 + .75 * cloud) : vec3(0); }
+vec3 skyPano(vec3 d, float lod){ vec2 u = skyUV(d); vec3 c = textureLod(uSky, u, lod).rgb; if (uSkyT < 1.0) c = mix(textureLod(uSkyB, u, lod).rgb, c, uSkyT); return c + flashSky(d, 1.0); }
+// Fog lies on the sea and thins out upwards, so the tops stand clear of it. E: how deep in it the light we see was scattered (1 at sea level, 0 above it all).
+vec3 mistLight(vec3 d, float E){ float s = exp(-uMist.x / (uMist.y * max(uSunDir.y, .10)) * E), c = saturate(dot(d, uSunDir)); return uMistCol + uSunCol * s * uMist.z * (1.0 + 4.0 * pow(c, 8.0)) + (uFlash.w > 0.0 ? BOLT * uFlash.w * .4 : vec3(0)); }
+// Seen from above the fog is a sea with waves in it. x: its height there, y: how much of the sun this side of the wave gets.
+float swell(vec2 q){ return vnoise(q * .0017 + uTime * .0040) * .56 + vnoise(q * .0052 - uTime * .0060) * .29 + vnoise(q * .0150 + uTime * .0110) * .15; }
+vec2 billow(vec3 v){ if (uCam.y < 190.0 || v.y > -.006) return vec2(.5, 0); float l = (uCam.y - 130.0) / -v.y, k = smoothstep(190.0, 330.0, uCam.y) * (1.0 - smoothstep(4500.0, 15000.0, l)); if (k <= 0.0) return vec2(.5, 0); vec2 q = uCam.xz + v.xz * l; float n = swell(q); return vec2(mix(.5, n, k), (n - swell(q + uSunDir.xz * 95.0)) * k); }
+vec3 mistSky(vec3 col, vec3 d){ if (uMist.x < 1e-5) return col; float k = uMist.y, e = exp(-k * max(uCam.y, 0.0)); return mix(col, mistLight(d, d.y > 0.0 ? e * .8 : min(1.0, e - k * d.y / uMist.x)) * (1.0 + 1.5 * billow(d).y), d.y > 0.0 ? 1.0 - exp(-uMist.x * e / (k * max(d.y, .0015))) : 1.0); }
+vec3 mist(vec3 col, vec3 p){
+  if (uMist.x < 1e-5) return col; vec3 v = p - uCam; float L = max(length(v), 1e-3), k = uMist.y, a = k * v.y, e = exp(-k * max(uCam.y, 0.0)), q = exp(-k * max(p.y, 0.0)); vec2 b = billow(v / L); float f = 1.0 - exp(-uMist.x * (.45 + 1.1 * b.x) * e * L * (abs(a) > 1e-3 ? (1.0 - exp(-a)) / a : 1.0)), E = e - k * v.y / L / uMist.x; E = v.y < 0.0 ? min(q, E) : max(q, E);
+  vec3 m = mistLight(v / L, E) * (1.0 + 1.5 * b.y); if (uNight > .02) m += texture(uNightTex, (uCam.xz + v.xz * min(1.0, 60.0 / L)) / 5120.0 + .5).rgb * uNight * uMist.w * e; return mix(col, m, f);
+}
+vec3 skyAt(vec3 d, float lod){ return mistSky(skyPano(d, lod), d); }
 vec3 ambient(vec3 n){
-  return max(vec3(0), uSH[0] + uSH[1] * n.y + uSH[2] * n.z + uSH[3] * n.x + uSH[4] * (n.x * n.y) + uSH[5] * (n.y * n.z) + uSH[6] * (3.0 * n.z * n.z - 1.0) + uSH[7] * (n.x * n.z) + uSH[8] * (n.x * n.x - n.y * n.y));
+  return (uFlash.w > 0.0 ? BOLT * uFlash.w * (.5 + 2.2 * saturate(dot(n, uFlash.xyz) * .6 + n.y * .4)) : vec3(0)) + max(vec3(0), uSH[0] + uSH[1] * n.y + uSH[2] * n.z + uSH[3] * n.x + uSH[4] * (n.x * n.y) + uSH[5] * (n.y * n.z) + uSH[6] * (3.0 * n.z * n.z - 1.0) + uSH[7] * (n.x * n.z) + uSH[8] * (n.x * n.x - n.y * n.y));
 }
 float cloudShade(vec3 p){
   vec2 q = (p.xz + uSunDir.xz / max(uSunDir.y, .12) * (1200.0 - p.y)) * .000085 + uCloud.xy; float c = texture(uCloudTex, q).r * .74 + texture(uCloudTex, q * 2.3 + .37).r * .26;
-  return mix(1.0, .22, smoothstep(.93 - uCloud.z, 1.16 - uCloud.z, c) * uCloud.w);
+  return mix(1.0, .22, smoothstep(.93 - uCloud.z, 1.16 - uCloud.z, c) * uCloud.w) * (uMist.x > 1e-5 ? exp(-uMist.x / (uMist.y * max(uSunDir.y, .10)) * exp(-uMist.y * max(p.y, 0.0))) : 1.0);
 }
 float terrainShade(vec3 p){ vec2 t = texture(uTerrSh, p.xz / 5120.0 + .5).rg; return mix(1.0, smoothstep(-.6, 1.4, p.y - (t.r * 720.0 - 60.0) + t.g * 6.0), uShadowOn); }
 float pcf(vec3 c, float r){
@@ -103,26 +118,44 @@ vec3 shade(Surf s, vec3 p, vec3 V, float vis){
   float nv = clamp(dot(s.N, V), 1e-3, 1.0); vec3 f0 = mix(vec3(.04 * s.spec), s.alb, s.metal), R = reflect(-V, s.N); R = normalize(mix(R, s.N, s.rough * s.rough * .7)); R.y = abs(R.y) * .96 + .04;
   vec3 amb = ambient(s.N) * s.ao, col = s.alb * (1.0 - s.metal) * amb / PI;
   float so = saturate(pow(nv + s.ao, exp2(-16.0 * s.rough - 1.0)) - 1.0 + s.ao); col += mix(skyAt(R, sqrt(s.rough) * uSkyLod), gRefl.rgb, gRefl.a) * envBRDF(f0, s.rough, nv) * mix(min(s.spec * 1.15, 1.0), 1.0, s.metal) * so * mix(1.0, .45, saturate(s.rough * 1.2));
-  col += direct(s, V, uSunDir, uSunCol * vis); if (s.trans > 0.0) col += s.alb * ambient(-s.N) * s.ao * s.trans * .5 / PI;
+  col += direct(s, V, uSunDir, uSunCol * vis) + uSunCol * vis * gGlit * .15; if (s.trans > 0.0) col += s.alb * ambient(-s.N) * s.ao * s.trans * .5 / PI;
   return col + lamps(s, p, V) + (uNeonN > 0 ? neon(s, p) : vec3(0)) + s.emi * uEmi;
 }
 // Aerial perspective: distance and height fog tinted by the actual sky in that direction.
 vec3 fogged(vec3 col, vec3 p){
   vec3 d = p - uCam; float l = length(d); vec3 v = d / max(l, 1e-3); float k = uFog.y, h0 = exp(-max(uCam.y, 0.0) * k), t = v.y * l * k, w = abs(t) > 1e-3 ? (1.0 - exp(-t)) / t : 1.0, od = uFog.x * l * h0 * w;
-  float f = 1.0 - exp(-od); vec3 sky = skyAt(normalize(vec3(v.x, max(v.y, 0.0) + .035, v.z)), uSkyLod - 4.0);
+  float f = 1.0 - exp(-od); vec3 sky = skyPano(normalize(vec3(v.x, max(v.y, 0.0) + .035, v.z)), uSkyLod - 4.0);
   if (uFog.z > 0.0 && v.y < 0.0) { // dawn: mist in the low places, seen from the heights
     float lay = max(exp(-max(p.y, 0.0) * .019) - exp(-uCam.y * .019), 0.0) * 53.0 / max(-v.y, .055), pat = smoothstep(.34, .74, vnoise(p.xz * .0013 + uTime * .0021) * .62 + vnoise(p.xz * .0049 - uTime * .004) * .38); f = 1.0 - (1.0 - f) * exp(-min(uFog.z * lay * (.10 + .90 * pat), 2.6)); }
-  return mix(col, sky, vec3(pow(f, 1.12), pow(f, 1.03), f) * uFog.w);
+  return mist(mix(col, sky, vec3(pow(f, 1.12), pow(f, 1.03), f) * uFog.w), p);
 }
 // Rain: darker, glossier ground with puddles in the low spots.
 void wetten(inout Surf s, vec3 p, float porous, float flatness){
   if (uWet < .01) return; float pud = smoothstep(.52, .70, vnoise(p.xz * .23) * .6 + vnoise(p.xz * .9 + 7.0) * .25 + flatness * .25) * smoothstep(.93, .995, s.Ng.y) * uWet * flatness;
-  s.alb *= mix(1.0, .52, uWet * porous); s.rough = mix(s.rough, s.rough * .42, uWet * (.25 + .75 * flatness)); s.rough = mix(s.rough, .045, pud); vec2 rp = p.xz * 3.0; float rn = hash12(floor(rp)); float rt = fract(uTime * 1.3 + rn), rd = length(fract(rp) - .5); float ring = sin((rd - rt * .5) * 60.0) * smoothstep(.08, 0.0, abs(rd - rt * .5)) * (1.0 - rt); ring *= smoothstep(38.0, 9.0, distance(p, uCam)); s.N = normalize(mix(s.N, vec3(ring * .10, 1.0, ring * .07), pud)); s.spec = mix(s.spec, 1.0, uWet * flatness);
+  s.alb *= mix(1.0, .52, uWet * porous); s.rough = mix(s.rough, s.rough * .42, uWet * (.25 + .75 * flatness)); s.rough = mix(s.rough, .045, pud); vec2 rp = p.xz * 3.0; float rn = hash12(floor(rp)); float rt = fract(uTime * 1.3 + rn), rd = length(fract(rp) - .5); float ring = sin((rd - rt * .5) * 60.0) * smoothstep(.08, 0.0, abs(rd - rt * .5)) * (1.0 - rt); ring *= smoothstep(38.0, 9.0, distance(p, uCam)) * smoothstep(.02, .4, uFall.x); s.N = normalize(mix(s.N, vec3(ring * .10, 1.0, ring * .07), pud)); s.spec = mix(s.spec, 1.0, uWet * flatness);
+}
+// Snow: settles on what faces up, in patches first, then everywhere. hold: how well it stays on this (1 on the ground, less on leaves). Call it after wetten().
+float snowNoise(vec3 p, float d){ float n = d < 900.0 ? vnoise(p.xz * .42) * .45 + vnoise(p.xz * 1.9 + 5.0) * .33 + (d < 90.0 ? vnoise(p.xz * 9.0) : .5) * .22 : .5; return d > 200.0 ? mix(n, vnoise(p.xz * .020) * .6 + vnoise(p.xz * .071) * .4, smoothstep(200.0, 900.0, d)) : n; }
+float snowLies(float n){ return smoothstep(1.02 - uSnowCover * 1.25, 1.30 - uSnowCover * 1.25, n + .02); }
+void snowSkin(inout Surf s, vec3 p, float a, float n, float d){
+  gSnow = a; if (a < .01) return; s.alb = mix(s.alb, vec3(.505, .535, .585) * (.86 + .22 * n), a); s.rough = mix(s.rough, .58, a); s.metal *= 1.0 - a; s.trans *= 1.0 - a; s.spec = mix(s.spec, .75, a); s.ao = mix(s.ao, min(1.0, s.ao * 1.15 + .06), a); s.N = normalize(mix(s.N, s.Ng, a * .72)); s.emi *= 1.0 - a * .8;
+  if (d < 60.0) { vec2 q = p.xz * 2.2; float e = .05, h = vnoise(q); s.N = normalize(s.N + vec3(h - vnoise(q + vec2(e * 6.0, 0)), 0, h - vnoise(q + vec2(0, e * 6.0))) * .22 * a * smoothstep(60.0, 25.0, d)); if (d < 20.0) { float w = fract(hash12(floor(p.xz * 60.0)) + dot((uCam - p) / d, vec3(1.9, 3.1, 2.3))); gGlit = step(.9962, w) * a * smoothstep(20.0, 5.0, d); } }
+}
+// Snow that has been driven or walked on. bare: 0 untouched .. 1 down to the ground.
+void snowWorn(inout Surf s, vec3 p, float bare){
+  if (uSnowCover < .01) return; float d = distance(p, uCam), n = snowNoise(p, d), a = snowLies(n) * smoothstep(0.0, .22, 1.0 - bare + (n - .5) * .55); snowSkin(s, p, a, n, d); gGlit = 0.0; s.alb *= 1.0 - (.08 + .22 * min(bare, 1.0)) * a;
+}
+// Leaves and needles: the white comes further down the crown, and what shows through is frosted.
+void snowLeaf(inout Surf s, vec3 p){
+  if (uSnowCover < .01) return; float d = distance(p, uCam), n = vnoise(p.xz * 1.3 + p.y * .9) * .6 + vnoise(p.xy * 3.1 + p.z * 1.7) * .4; s.alb = mix(s.alb, vec3(dot(s.alb, vec3(.3, .6, .1))) * 1.25 + .045, uSnowCover * .5); snowSkin(s, p, smoothstep(.10, .62, s.N.y * .75 + n * .55) * snowLies(n) * .95, n, d);
+}
+void snowOn(inout Surf s, vec3 p, float hold){
+  if (uSnowCover < .01 || hold <= 0.0) return; float d = distance(p, uCam), n = snowNoise(p, d); snowSkin(s, p, smoothstep(.40, .72, s.Ng.y * .6 + s.N.y * .4 + (n - .5) * .5) * snowLies(n) * hold, n, d);
 }
 `;
 
 /** Call after wetten() on flat wet ground: cars, lamps and shopfronts show up in the water film. */
-export const GLSL_WETMIRROR = /* glsl */`void wetMirror(Surf s, vec3 p, vec3 V, float dist){ if (uWet < .05 || uSSRp.x < .5 || dist > 170.0) return; vec3 n = normalize(mix(s.Ng, s.N, .30)), R = reflect(-V, n); R.xz += (hash22(floor(p.xz * 170.0)) - .5) * s.rough * mix(.42, .06, smoothstep(6.0, 60.0, dist)); R.y = abs(R.y) + .01; gRefl = mirrorRay(p, normalize(R), s.rough, .30 + dist * .012); gRefl.a *= smoothstep(170.0, 110.0, dist) * smoothstep(.02, .35, uWet); }
+export const GLSL_WETMIRROR = /* glsl */`void wetMirror(Surf s, vec3 p, vec3 V, float dist){ if (uWet < .05 || uSSRp.x < .5 || dist > 170.0 || gSnow > .7) return; vec3 n = normalize(mix(s.Ng, s.N, .30)), R = reflect(-V, n); R.xz += (hash22(floor(p.xz * 170.0)) - .5) * s.rough * mix(.42, .06, smoothstep(6.0, 60.0, dist)); R.y = abs(R.y) + .01; gRefl = mirrorRay(p, normalize(R), s.rough, .30 + dist * .012); gRefl.a *= smoothstep(170.0, 110.0, dist) * smoothstep(.02, .35, uWet) * (1.0 - gSnow); }
 `;
 const VS_HEAD = GLSL_COMMON;
 export function mat({ vs, fs, uniforms = {}, light = true, ...o }) {

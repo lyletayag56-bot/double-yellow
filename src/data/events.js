@@ -25,7 +25,7 @@ export const EVENTS = [
   R('owl', 'Owl Trail', 'dirt', { cls: 'CB', tier: 5, cr: 6500, dirt: 1, via: [['Owl Trail', 50], ['Owl Trail', 500], ['Owl Trail', -110]], hour: 7.4, cover: .6, blurb: 'Early mist and a lot of tree roots.' }),
   R('shepherd', 'Shepherd’s Stage', 'dirt', { cls: 'BA', tier: 9, cr: 8000, dirt: 1, via: [['Shepherd Trail', 60], ['Shepherd Trail', 800], ['Shepherd Trail', -120]], hour: 10, blurb: 'Under the mountain, over the crests.' }),
   R('ochre', 'Ochre Rally', 'dirt', { cls: 'BA', tier: 13, cr: 9500, dirt: 1, via: [['Ochre Trail', 200], ['Ochre Trail', 700], ['Ochre Trail', -130]], hour: 18, blurb: 'Trestle bridges and blind bends.' }),
-  R('fern', 'Fern Hollow Storm', 'dirt', { cls: 'CBA', tier: 11, cr: 8500, dirt: 1, via: [['Fern Trail', 40], ['Fern Trail', 600], ['Fern Trail', -100]], hour: 15, wet: 1, cover: .95, blurb: 'Rain, mud, and a very short sight line.' }),
+  R('fern', 'Fern Hollow Storm', 'dirt', { cls: 'CBA', tier: 11, cr: 8500, dirt: 1, via: [['Fern Trail', 40], ['Fern Trail', 600], ['Fern Trail', -100]], hour: 15, sky: 'storm', blurb: 'Rain, mud, and a very short sight line.' }),
   // Cross country
   R('pan-x', 'Pan Scramble', 'scramble', { cls: 'CB', tier: 2, cr: 5500, free: 1, laps: 2, via: [[-1500, 950], [-1250, 922], [-1020, 955], [-990, 1110], [-1085, 1243], [-1300, 1262], [-1515, 1258], [-1604, 1185], [-1598, 1045]], hour: 12, blurb: 'No road, no markings, very flat, very fast.' }),
   R('meadow', 'Meadow Mayhem', 'scramble', { cls: 'CBA', tier: 6, cr: 7000, free: 1, via: [[-560, 800], [-380, 940], [-120, 960], [20, 1040], [-180, 1090], [-210, 1230], [-330, 1290], [-545, 1200], [-627, 1064], [-690, 990]], hour: 17.5, blurb: 'Through the wheat. The farmers have been paid.' }),
@@ -34,7 +34,7 @@ export const EVENTS = [
   R('summit', 'Thin Air', 'climb', { cls: 'CBAS', tier: 4, cr: 9000, via: [['Summit Road', 2850], ['Summit Road', 4600], ['Summit Road', 6306]], field: 6, hour: 17.6, blurb: 'Four hairpins, four hundred metres up, and a railing at the end.' }),
   R('descent', 'First Light', 'road', { cls: 'CBA', tier: 9, cr: 9500, via: [['Summit Road', -3], ['Summit Road', 4600], ['Summit Road', 2850]], at: ['Summit Road', -64], field: 6, hour: 6.7, cover: .46, blurb: 'Sunrise at the top, then a mountain’s worth of braking.' }),
   R('drag', 'Pan Quarter Mile', 'drag', { cls: 'CBASX', tier: 1, cr: 3500, runway: 1, field: 2, hour: 13, blurb: 'Two cars, one runway, four hundred metres.' }),
-  R('finale', 'The Double Yellow', 'finale', { cls: 'ASX', tier: 30, cr: 60000, xp: 4, via: [['coast', 300], ['coast', 4000], ['coast', 8000], ['coast', 12000], ['coast', -500]], hour: 15.5, dusk: 1, field: 10, blurb: 'One lap of the island. The one everybody came for.' }),
+  R('finale', 'The Double Yellow', 'finale', { cls: 'ASX', tier: 30, cr: 60000, xp: 4, via: [['coast', 300], ['coast', 4000], ['coast', 8000], ['coast', 12000], ['coast', -500]], hour: 16.3, dusk: 1, field: 10, blurb: 'One lap of the island. The one everybody came for.' }),
 ];
 // Always-on challenges in the open world. t = [one, two, three stripes].
 export const SPOTS = [

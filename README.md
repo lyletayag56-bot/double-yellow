@@ -56,6 +56,18 @@ Player 1 pauses with Esc, player 2 with Backspace (or minus on the number pad), 
 
 The people come from `node tools/people/build.mjs all`. Settings > Graphics > People sets how many there are.
 
+## Time and weather
+
+Press T while driving (D-pad up on a gamepad). Drag the sun along the day, pick one of eight kinds of weather or let it change by itself, and set how fast the clock runs. Races follow what you chose, unless the event's page asks for something else. What you change during a race lasts until that race is over.
+
+| File | What it does |
+|---|---|
+| `src/game/weather.js` | The clock and the weather as plain numbers. `KINDS` says what each kind of weather is made of, `CLOCK` how fast time can run. Nothing is drawn here. |
+| `src/render/weather.js`, `src/render/sky.js` | Show it: sky, light, rain, snow on the ground, fog and lightning. The sky is painted a strip at a time, so it can change while you drive. |
+| `src/ui/sky.js` | The panel |
+
+Rain and snow take grip by type of tyre (`weatherGrip()` in `src/vehicles/physics.js`). Rivals brake earlier, everyday drivers slow down and switch their lights on, and people put up umbrellas. An event's `hour`, `cover` and `wet`, or `sky: 'storm'`, are its planned conditions.
+
 ## The lookout on Mount Orrin
 
 Summit Road climbs to a terrace 603 m up. `tools/world/summit.py` shapes the road and the ground (it runs as part of `carve.py`), and the rest is built from one plan:
@@ -86,6 +98,10 @@ Brown signs on the quickest way up are placed by `src/world/props.js` from the r
     node tools/test/rude.test.mjs 1 2     # and do they cope with a reckless player?
     node tools/test/people.test.mjs 1 3 life       # or "menace": pavements, crossings, getting clear of cars
     node tools/test/bus.test.mjs 1 3      # lines, stops, pulling out
+    node tools/test/weather.test.mjs      # the clock, and how one kind of weather turns into another
+    node tools/test/grip.test.mjs         # braking and cornering on dry, wet and snowy roads
+    node tools/test/events.test.mjs 0/1 snow       # or "rain": every course again on slippery roads
+    node tools/test/sky.mjs               # real keys, mouse and gamepad on the time and weather panel
     node tools/test/input.mjs             # real key presses through the menus and two-player driving
     node tools/test/lookout.mjs           # real key presses at the lookout, alone and with two players
 

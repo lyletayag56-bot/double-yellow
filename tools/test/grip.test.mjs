@@ -1,0 +1,19 @@
+// How the cars feel on a dry, wet and snowy road, with a person at the wheel and the helpers on: longer to stop, still easy to hold.
+import assert from 'node:assert/strict'; import { Car, STEP, weatherGrip } from '../../src/vehicles/physics.js'; import { CARS } from '../../src/data/cars.js';
+const flat = { ground: (x, z, h, o = {}) => (o.y = 0, o.surface = 0, o.road = null, o), waterLevel: () => -99, G: 24, GW: 214, treeIdx: new Uint32Array(214 * 214 + 2), treeList: [], plants: {}, solid: [], boxCells: new Map(), wallCells: new Map(), boxes: [], walls: [] };
+const ENV = { dry: { wet: 0, snow: 0 }, rain: { wet: .8, snow: 0 }, storm: { wet: 1, snow: 0 }, snow: { wet: .35, snow: 1 } };
+const run = (c, t, ctl, env, cb) => { for (let i = 0; i < t / STEP; i++) { const k = { human: true, ...(typeof ctl === 'function' ? ctl(c, i * STEP) : ctl) }; c.step(STEP, k, flat, env); c.events.length = 0; if (cb && cb(c, i * STEP)) return i * STEP; } return t; }, slip = c => Math.abs(Math.atan2(c.vl, Math.max(1, Math.abs(c.vf)))) * 57.3;
+const ids = process.argv.slice(2); for (const s of CARS.filter(c => (ids.length ? ids.includes(c.id) : ['kaido', 'parcel', 'lm1', 'tora', 'rampart', 'k5'].includes(c.id)))) {
+  const R = {}; for (const e in ENV) { const env = ENV[e], fresh = () => { const c = new Car(s); c.place(0, 0, 0, 0); run(c, 1, {}, env); return c; };
+    let c = fresh(); const go = run(c, 40, { throttle: 1 }, env, c => c.kmh >= 90), z = c.p[2]; run(c, 20, { brake: 1 }, env, c => c.kmh < 1); const stop = c.p[2] - z;
+    c = fresh(); run(c, 40, { throttle: 1 }, env, c => c.kmh >= 80); let lat = 0; run(c, 9, c => ({ throttle: c.kmh < 80 ? .5 : .1, steer: 1 }), env, (c, t) => { if (t > 3) lat = Math.max(lat, Math.abs(c.w[1] * c.speed) / 9.81); });
+    // a lane change at speed with the foot down, the way a keyboard does it
+    c = fresh(); run(c, 40, { throttle: 1 }, env, c => c.kmh >= 110); let mx = 0; const seen = c => { mx = Math.max(mx, slip(c)); }; run(c, .5, { throttle: 1, steer: 1 }, env, seen); run(c, .5, { throttle: 1, steer: -1 }, env, seen); run(c, 2.5, { throttle: 1 }, env, seen); const settle = slip(c);
+    // lifting off and braking in a bend must not swap ends
+    c = fresh(); run(c, 40, { throttle: 1 }, env, c => c.kmh >= 90); let mb = 0; run(c, 1.2, { throttle: .4, steer: .7 }, env); run(c, 1.5, { brake: 1, steer: .7 }, env, c => { if (c.kmh > 15) mb = Math.max(mb, slip(c)); });
+    R[e] = { go, stop, lat, mx, settle, mb }; }
+  console.log(s.id.padEnd(8), (s.kind || s.tyre).padEnd(8), Object.entries(R).map(([k, r]) => `${k}: 0-90 ${r.go.toFixed(1)}s, stop ${r.stop.toFixed(0)}m, ${r.lat.toFixed(2)}g, swerve ${r.mx.toFixed(0)}/${r.settle.toFixed(0)}°, brake in bend ${r.mb.toFixed(0)}°`).join(' | '));
+  const d = R.dry, n = R.snow, w = R.rain; assert(w.stop > d.stop && w.stop < d.stop * 1.7, `${s.id} rain stop ${w.stop} ${d.stop}`); if (!s.kind) assert(n.lat < d.lat * .92 && w.lat < d.lat * .95, `${s.id} corners as well as in the dry: ${n.lat} ${w.lat} ${d.lat}`); assert(n.stop > d.stop && n.stop < d.stop * 2.5, `${s.id} snow stop ${n.stop} ${d.stop}`); assert(n.go < d.go * 2.6 + 1, `${s.id} snow start ${n.go} ${d.go}`); for (const k in R) if (!s.kind) { assert(R[k].settle < 9, `${s.id} ${k} does not settle: ${R[k].settle}`); assert(R[k].mx < 32 && R[k].mb < Math.max(45, d.mb + 10), `${s.id} ${k} spins: ${R[k].mx} ${R[k].mb}`); }
+}
+// the order of the tyres in snow: the ones that dig in are best
+const g = t => weatherGrip(t, .35, 1), T = { street: [1, .92, .86], sport: [1.03, .86, .80], slick: [1.10, .72, .62], rally: [.95, 1.22, .92], offroad: [.90, 1.30, .94] }; assert(g(T.offroad) > g(T.rally) && g(T.rally) > g(T.street) && g(T.street) > g(T.sport) && g(T.sport) > g(T.slick)); assert.equal(weatherGrip(T.sport, 0, 0), 1); console.log('grip ok');
