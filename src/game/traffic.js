@@ -3,6 +3,7 @@
 // While all is well a car simply rolls along its lane (cheap enough for dozens); touch it, and the full physics takes over until it is back in its lane.
 import { clamp, lerp, sat, smooth, hypot2, wrapPi } from '../core/math.js';
 import { Network, AMBER } from './lanes.js';
+import { Lines } from './buses.js';
 import { SURF } from '../world/world.js';
 const TICK = 4, G = 9.81, RING = 40, GAP = .5; // drivers think 30 times a second; heights are remembered every half metre
 /** pull away, comfortable braking, headway in seconds, gap at a standstill, cornering comfort */
@@ -12,13 +13,15 @@ const travel = (d, v, top, a) => { if (d <= 0) return 0; top = Math.max(top, .5)
 const P0 = {}, P1 = {}, LT = {};
 
 export class Traffic {
-  constructor(sim, rnd = Math.random) { this.sim = sim; this.w = sim.world; this.net = sim.world.net ||= new Network(sim.world); this.rnd = rnd; this.t = rnd() * 48; this.n = 0; this.drivers = new Set(); this.free = []; this.pool = []; this.people = []; this.ban = null; this.calm = 1; this.onHorn = null; this.before = dt => this.step(dt); sim.before.push(this.before); }
+  constructor(sim, rnd = Math.random) { this.sim = sim; this.w = sim.world; this.net = sim.world.net ||= new Network(sim.world); this.rnd = rnd; this._lines = null; this.t = rnd() * 48; this.n = 0; this.drivers = new Set(); this.free = []; this.pool = []; this.people = []; this.ban = null; this.calm = 1; this.onHorn = null; this.before = dt => this.step(dt); sim.before.push(this.before); }
+  /** Bus lines, worked out when the first bus needs them. */
+  get lines() { return this._lines ||= new Lines(this.w, this.net); }
   dispose() { const i = this.sim.before.indexOf(this.before); if (i >= 0) this.sim.before.splice(i, 1); }
   /** Whoever is not on rails is watched as a body: players, racers, cars that have been hit, trailers. */
   step(dt) {
     this.t += dt; if (this.n++ % TICK) return; const F = this.free, slow = this.n % (TICK * 4) === 1; let n = 0;
     const put = (c, e, lane) => { const b = this.pool[n] ||= {}, k = c.k, l = hypot2(c.f[0], c.f[2]) || 1; if (b.e !== e || b.c !== c) { b.e = e; b.c = c; b.at = undefined; } b.x = c.p[0]; b.y = c.p[1] - k.h; b.z = c.p[2]; b.fx = c.f[0] / l; b.fz = c.f[2] / l; b.vx = c.v[0]; b.vz = c.v[2]; b.v = hypot2(b.vx, b.vz); b.hx = k.hx; b.hz = k.hz; b.human = e.kind === 'player' || e.kind === 'ai'; b.id = e.id; if (lane && (slow || b.at === undefined)) { const q = this.near(b.x, b.z, b.fx, b.fz); b.at = q && q.d < 9 ? q : null; } F[n++] = b; };
-    for (const e of this.sim.cars) { if (e.ghost || e.driver?.rail) continue; put(e.car, e, true); if (e.trailer) put(e.trailer, e, false); } F.length = n;
+    for (const e of this.sim.cars) { if (e.ghost || e.driver?.rail || (e.slot && !e.moved)) continue; put(e.car, e, true); if (e.trailer) put(e.trailer, e, false); } F.length = n;
   }
   /** Nearest lane going roughly the way (fx, fz): { L, s, u, d } or null. */
   near(x, z, fx, fz) {
@@ -33,7 +36,7 @@ export class Traffic {
   /** Somewhere to appear: out of sight, in an empty bit of lane. at: [{x, z, fx, fz}] the players and which way they look. */
   spot(at, rmin, rmax, o = {}) {
     this.grid(); const a = o.from || at[this.rnd() * at.length | 0], len = o.len || 5; for (let t = 0; t < (o.tries || 24); t++) {
-      const r = Math.sqrt(lerp(rmin * rmin, rmax * rmax, this.rnd())), th = this.rnd() * 6.283, c = this.spots.get((Math.floor((a.x + Math.sin(th) * r) / 64) + 64) * 256 + Math.floor((a.z + Math.cos(th) * r) / 64) + 64); if (!c) continue; const p = c[this.rnd() * c.length | 0], L = this.net.lane(p.L); if (L.len < 24 || !this.open(L, o) || (o.lane !== undefined && L.i !== Math.min(o.lane, L.side.length - 1))) continue; const s = clamp(p.f * L.len + (this.rnd() - .5) * 8, len, L.len - 6); if (o.city !== undefined && o.city !== inTown(L)) continue;
+      const r = Math.sqrt(lerp(rmin * rmin, rmax * rmax, this.rnd())), th = this.rnd() * 6.283, c = this.spots.get((Math.floor((a.x + Math.sin(th) * r) / 64) + 64) * 256 + Math.floor((a.z + Math.cos(th) * r) / 64) + 64); if (!c) continue; const p = c[this.rnd() * c.length | 0], L = this.net.lane(p.L); if (L.len < 24 || !this.open(L, o) || (o.lane !== undefined && L.i !== Math.min(o.lane, L.side.length - 1))) continue; const s = clamp(p.f * L.len + (this.rnd() - .5) * 8, len, L.len - 6); if (o.city !== undefined && o.city !== inTown(L)) continue; if (o.ok && !o.ok(L, s)) continue;
       const q = L.at(s, P0); if (at.some(b => { const dx = q.x - b.x, dz = q.z - b.z, d = hypot2(dx, dz); return d < rmin || (o.hide !== false && d < (o.see || 150) && (dx * b.fx + dz * b.fz) / (d || 1) > .45); })) continue;
       const room = len + 8 + (o.v ?? 6) * .9; if ([...L.cars, ...L.moving, ...L.tails].some(D => { const w = D.T === L ? D.s : D.on(L) ?? D.s / D.T.len * L.len; return w - D.back < s + room && w > s - room - 4; }) || this.free.some(b => hypot2(b.x - q.x, b.z - q.z) < 12 + len + b.hz)) continue; return { L, s, x: q.x, z: q.z, tx: q.tx, tz: q.tz };
     } return null;
@@ -49,23 +52,24 @@ export class Driver {
   /** L: lane to start on, s: how far along it. */
   constructor(sys, e, L, s, o = {}) {
     const k = e.car.k, spec = e.spec, rnd = sys.rnd, T = e.trailer, type = o.type || (T ? 'semi' : spec.id === 'citybus' ? 'bus' : spec.kind === 'truck' ? 'truck' : k.bike ? 'bike' : 'car'), h = HANDS[type]; Object.assign(this, { sys, net: sys.net, e, c: e.car, type, A: h[0] * lerp(.85, 1.2, rnd()), B: h[1], H: h[2] * lerp(.85, 1.25, rnd()), S0: h[3] * lerp(.85, 1.25, rnd()), pace: lerp(.90, 1.04, rnd()), turnF: h[4], rnd, id: sys.id = (sys.id || 0) + 1, big: type === 'bus' || type === 'truck', semi: type === 'semi' });
-    this.wb = k.wb; this.nose = k.hz - k.wheel[0].z; this.back = k.hz + k.wheel[0].z; if (T) this.back = spec.dims.wheelbase / 2 - (spec.hitch[2] - T.spec.pin[0] - T.spec.dims.length / 2); this.len = this.nose + this.back; this.hx = k.hx; this.tick = this.id % TICK; this.rail = false; this.ry = new Float32Array(RING); this.rb = new Float32Array(RING); this.trail = []; this.plan = []; this.dyn = [0, 0, 0, 0]; this.O = {}; this.mode = 'rail'; this.ind = 0; this.route = o.route || null; sys.drivers.add(this); this.board(L, s, o.v ?? 0); this.pose(1 / 120, true);
+    this.wb = k.wb; this.nose = k.hz - k.wheel[0].z; this.back = k.hz + k.wheel[0].z; if (T) this.back = spec.dims.wheelbase / 2 - (spec.hitch[2] - T.spec.pin[0] - T.spec.dims.length / 2); this.len = this.nose + this.back; this.hx = k.hx; this.tick = this.id % TICK; this.rail = false; this.ry = new Float32Array(RING); this.rb = new Float32Array(RING); this.trail = []; this.plan = []; this.dyn = [0, 0, 0, 0]; this.O = {}; this.mode = 'rail'; this.ind = 0; this.line = o.line || null; this.route = this.line ? W => this.line.get(W.from.side) === W.to.side : o.route || null; this.pull = this.halt = this.last = null; sys.drivers.add(this); this.board(L, s, o.v ?? 0); this.pose(1 / 120, true);
   }
   /** Get onto a lane. keep: the car is already there and only needs to be picked up smoothly. */
   board(L, s, v, keep) {
-    const net = this.net, c = this.c; net.use(net.lane(L)); this.T = L; this.s = s; this.v = v; this.a = 0; this.want = 0; this.dist = 1000; this.urgent = false; this.off = 0; this.lc = null; this.goal = null; this.ok = null; this.turnOk = null; this.wait = 0; this.still = 0; this.block = null; L.cars.push(this); this.trail.length = 0; this.plan.length = 0; this.choose(); const p = L.at(s, this.O);
+    const net = this.net, c = this.c; net.use(net.lane(L)); this.T = L; this.s = s; this.v = v; this.a = 0; this.want = 0; this.dist = 1000; this.urgent = false; this.off = 0; this.lc = null; this.goal = null; this.ok = null; this.turnOk = null; this.wait = 0; this.still = 0; this.block = null; this._shut(); L.cars.push(this); this.trail.length = 0; this.plan.length = 0; this.choose(); const p = L.at(s, this.O);
     if (keep) { const f = c.f, w = c.k.wheel, fx = c.p[0] + f[0] * w[0].z, fz = c.p[2] + f[2] * w[0].z, l = hypot2(f[0], f[2]) || 1; this.off = (fx - p.x) * p.tz - (fz - p.z) * p.tx; this.ease = { u: this.off, d: 0, D: Math.max(9, Math.abs(this.off) * 9) }; this.rx = fx - f[0] / l * this.wb; this.rz = fz - f[2] / l * this.wb; } else { this.ease = null; const q = L.at(Math.max(0, s - this.wb), P1); this.rx = q.x - q.tx * Math.max(0, this.wb - s); this.rz = q.z - q.tz * Math.max(0, this.wb - s); }
     for (let i = 0; i < RING; i++) { const q = L.at(Math.max(0, s - i * GAP), P1), j = (((this.dist / GAP | 0) - i) % RING + RING) % RING; this.ry[j] = q.y; this.rb[j] = q.b; } this.rail = true; this.mode = 'rail'; this.e.frozen = true;
   }
   /** Leave the rails: hand the car over to the physics. */
-  leave() { if (!this.rail) return; this.rail = false; this.e.frozen = false; this._out(this.T); if (this.lc) this.lc.from.moving.delete(this); for (const t of this.trail) t.T.tails.delete(this); this.trail.length = 0; this.lc = null; this.ok = this.turnOk = null; this.goal = null; }
+  leave() { if (!this.rail) return; this._shut(); this.rail = false; this.e.frozen = false; this._out(this.T); if (this.lc) this.lc.from.moving.delete(this); for (const t of this.trail) t.T.tails.delete(this); this.trail.length = 0; this.lc = null; this.ok = this.turnOk = null; this.goal = null; }
   gone() { this.leave(); this.sys.drivers.delete(this); }
   _out(T) { const i = T.cars.indexOf(this); if (i >= 0) T.cars.splice(i, 1); }
 
   // ---- where to
   /** Pick a way out of the junction ahead, and be in the right lane for it. */
   choose() {
-    const { net, sys } = this, L = this.T; if (!L.lane) return; const J = L.to.J; net.ways(J); const opt = [], easy = this.semi || this.big; for (const M of L.side) { net.lane(M); for (const W of M.next || []) { if (!sys.open(W.to, this)) continue; if (W.long ? !easy : easy && W.kind === 'R' && M.next.some(q => q.long)) continue; if (this.semi && W.minR < 11 && W.kind !== 'S') continue; const d = Math.abs(M.i - L.i); let w = W.kind === 'S' ? 3 : W.kind === 'R' ? 1.25 : 1; if (d) w *= L.len - this.s > 60 + 45 * d ? .8 / d : .02; if (this.route) w *= this.route(W) ? 50 : 1; if (this.home && J.city && W.to.e.a.city !== W.to.e.b.city) w *= .25; if (this.semi && W.to.r.type === 'highway') w *= 4; opt.push([W, w]); } }
+    const { net, sys } = this, L = this.T; if (!L.lane) return; const J = L.to.J; net.ways(J); const opt = [], easy = this.semi || this.big; if (this.line) { if (!this.line.has(L.side)) { const o = sys.lines.through(L.side); if (o.length) this.line = o[this.rnd() * o.length | 0]; } if (!this.pull) this.halt = sys.lines.ahead(L.side, this.s + this.nose, this.last); } for (const M of L.side) { if (this.line && M !== L.side.at(-1)) continue; net.lane(M); for (const W of M.next || []) { if (!sys.open(W.to, this)) continue; if (W.long ? !easy : easy && W.kind === 'R' && M.next.some(q => q.long)) continue; if (this.semi && W.minR < 11 && W.kind !== 'S') continue; const d = Math.abs(M.i - L.i); let w = W.kind === 'S' ? 3 : W.kind === 'R' ? 1.25 : 1; if (d) w *= L.len - this.s > 60 + 45 * d ? .8 / d : .02; if (this.route) w *= this.route(W) ? 50 : 1; if (this.home && J.city && W.to.e.a.city !== W.to.e.b.city) w *= .25; if (this.semi && W.to.r.type === 'highway') w *= 4; opt.push([W, w]); } }
+    if (this.line && opt.some(o => this.route(o[0]))) for (let i = opt.length; i--;) if (!this.route(opt[i][0])) opt.splice(i, 1); // a bus never takes a wrong turning
     if (!opt.length) { this.goal = L.next?.find(W => !W.long) || L.next?.[0] || null; } else { let r = this.rnd() * opt.reduce((a, o) => a + o[1], 0); this.goal = opt[opt.length - 1][0]; for (const [W, w] of opt) if ((r -= w) < 0) { this.goal = W; break; } } this._plan();
   }
   _plan() { const L = this.T; if (!L.lane) return; const W = this.goal?.from === L ? this.goal : L.next?.filter(q => this.sys.open(q.to, this) && (!q.long || this.semi || this.big)).sort((a, b) => (a.kind !== 'S') - (b.kind !== 'S'))[0] || L.next?.[0]; this.plan.length = 0; if (W) { this.net.lane(W.to); this.plan.push(W, W.to); } this.ok = null; this.turnOk = null; this.stopped = 0; this.ticket = 0; this.wait = 0; this.jam = false; }
@@ -92,7 +96,7 @@ export class Driver {
     }
     // players, racers, wrecks and people in or about to be in the way
     const b = this.watch(reach); if (b) { if (b.v > .5) { const dv = v - b.v, s = this.S0 + Math.max(0, v * this.H * .8 + v * dv / (2 * Math.sqrt(this.A * this.B))); a = Math.min(a, this.A * (1 - (s / Math.max(b.gap, .08)) ** 2)); } else stop = Math.min(stop, b.gap - (b.person ? 1.4 : this.S0 * .9)); if (b.gap < v * v / 7 + 1) urgent = true; } this.block = b;
-    if (this.pull) stop = Math.min(stop, this.pulling(dt));
+    if (this.halt || this.pull) stop = Math.min(stop, this.pulling(dt));
     if (stop < 1e8) { const vs = Math.sqrt(2 * 1.45 * Math.max(stop, 0)); if (stop < .12) a = Math.min(a, v > .02 ? -Math.max(3, v * v / .2) : 0); else if (v > vs * .97) a = Math.min(a, -v * v / (2 * stop)); else a = Math.min(a, (vs - v) * 1.4); if (v * v / (2 * Math.max(stop, .05)) > 4.5) urgent = true; }
     // hands, feet and patience
     if (v < .05 && a > .1) { this.wake ??= lerp(.25, .85, this.rnd()) * (this.big || this.semi ? 1.5 : 1); if ((this.wake -= dt) > 0) a = 0; } else this.wake = undefined; this.want = clamp(a, -8.2, this.A); this.urgent = urgent; this.still = v < .3 ? this.still + dt : 0; if (v > 3) this.fed = 0;
@@ -101,10 +105,11 @@ export class Driver {
   }
   /** The nearest car in my path: { gap, v, D } */
   ahead(reach) {
-    let best = null, gap = reach, off = -this.s - this.nose; const T0 = this.T, take = (g, D) => { if (g < gap) { gap = g; best = D; } }, tail = (T, o, lim) => { for (const D of T.tails) if (D !== this) { const p = D.on(T); if (p !== null && p - D.back < (lim ?? 1e9)) take(o + p - D.back, D); } };
+    let best = null, gap = reach, off = -this.s - this.nose; const T0 = this.T, take = (g, D) => { if (g < gap && (!D.aside || this.pull)) { gap = g; best = D; } }, tail = (T, o, lim) => { for (const D of T.tails) if (D !== this) { const p = D.on(T); if (p !== null && p - D.back < (lim ?? 1e9)) take(o + p - D.back, D); } };
     const scan = (T, o, first) => { for (const D of T.cars) if (D !== this && (!first || D.s > this.s || (D.s === this.s && D.id < this.id))) take(o + D.s - D.back, D); for (const D of T.moving) if (D !== this) { const s = D.s / D.T.len * T.len; if (!first || s > this.s) take(o + s - D.back, D); } tail(T, o); };
     scan(T0, off, true); if (!T0.lane) this._beside(T0, off, take); let o = off + T0.len; for (const N of this.plan) { if (o > gap) break; scan(N, o, false); if (!N.lane) this._beside(N, o, take); o += N.len; }
-    if (this.lc) { const M = this.lc.from, s = this.s / T0.len * M.len; if (Math.abs(this.off) > 1.1) for (const D of M.cars) if (D !== this && D.s > s) take(D.s - s - D.back - this.nose, D); } if (!best) return null; const F = this.F ||= {}; F.gap = gap; F.v = best.v; F.D = best; return F;
+    if (this.lc) { const M = this.lc.from, s = this.s / T0.len * M.len; if (Math.abs(this.off) > .5) { T0.at(this.s, P0); M.at(s, P1); const w = hypot2(P0.x - P1.x, P0.z - P1.z), k = this.lc.dir; for (const D of M.cars) if (D !== this && D.s > s && w + k * (this.off - D.off) < this.hx + D.hx + .45) take(D.s - s - D.back - this.nose, D); } } // whoever I am pulling out from behind, until I am clear of them
+    if (!best) return null; const F = this.F ||= {}; F.gap = gap; F.v = best.v; F.D = best; return F;
   }
   /** On a way through a junction: cars peeling off beside me, and cars joining the lane I am heading for. */
   _beside(W, o, take) {
@@ -123,7 +128,7 @@ export class Driver {
   _meets(a, b) { return a.conf.some(c => c.k === b); }
   /** Is there space for me on the far side? Nobody waits in the middle of a crossing. */
   room(W, d) {
-    const M = W.to; let rear = 1e9, vr = 0; const see = (s, D) => { if (s < rear) { rear = s; vr = D.v; } }; for (const D of M.cars) if (D !== this) see(D.s - D.back, D); for (const D of M.moving) see(D.s / D.T.len * M.len - D.back, D); if (rear > 60) return true; let need = this.len + this.S0 * .8; for (const D of W.cars) if (D !== this) need += D.len + 2; for (const m of W.merge) for (const D of m.k.cars) if (D !== this) need += D.len + 2; const soon = Math.min(4, travel(d + W.len, this.v, 8, this.A)); this.jam = rear + vr * soon * .8 < need; return !this.jam;
+    const M = W.to; let rear = 1e9, vr = 0; const see = (s, D) => { if (s < rear) { rear = s; vr = D.v; } }; for (const D of M.cars) if (D !== this && !D.aside) see(D.s - D.back, D); for (const D of M.moving) see(D.s / D.T.len * M.len - D.back, D); if (rear > 60) return true; let need = this.len + this.S0 * .8; for (const D of W.cars) if (D !== this) need += D.len + 2; for (const m of W.merge) for (const D of m.k.cars) if (D !== this) need += D.len + 2; const soon = Math.min(4, travel(d + W.len, this.v, 8, this.A)); this.jam = rear + vr * soon * .8 < need; return !this.jam;
   }
   /** Time until D reaches point p of way k; Infinity when it is going to wait. */
   eta(D, k, p) {
@@ -172,11 +177,28 @@ export class Driver {
   // ---- changing lanes
   lanes(dt, F, b) {
     if (this.lc) { this.ind = this.lc.dir > 0 ? 1 : 2; return; } const T = this.T; if (!T.lane || T.side.length < 2 || this.pull || this.v < 1.2 && !(b && !b.person)) return; const left = T.len - this.s; let to = null, need = false; const g = this.goal; if (g && g.from !== T && g.from.e === T.e && g.from.fwd === T.fwd) { if (left < 26 + this.nose) { this.goal = null; this._plan(); this.goal = this.plan[0]; return; } to = T.side[T.i + Math.sign(g.from.i - T.i)]; need = true; if (left < 120 + this.v * 4 || this.rnd() < dt * .3) this.ind = to.i < T.i ? 1 : 2; else return; }
-    else if (left > 60 && (this.think2 = (this.think2 || 0) - dt) <= 0 && Math.abs(T.k[T.find(this.s)]) * this.v * this.v < .9) { this.think2 = .8 + this.rnd(); const slow = b && !b.person && b.v < 2 && b.gap < 26 ? 0 : F && F.gap < 12 + this.v * 2.2 && F.v < T.limit * this.pace - 2.5 && F.D.still < 1 ? F.v : null; if (slow !== null) { for (const k of [T.i - 1, T.i + 1]) { const M = T.side[k]; if (!M || (this.semi && k === 0)) continue; const s = this.s / T.len * (M.len || T.len); if (!M.cars.some(D => D.s > s - 2 && D.s < s + 34 + this.v * 1.5 && D.v < this.v + 1.5) && (left > 130 || M.next?.some(W => this.sys.open(W.to, this) && (this.goal?.kind === W.kind || W.kind === 'S')))) { to = M; break; } } } }
+    else if (left > 60 && !this.halt && (this.think2 = (this.think2 || 0) - dt) <= 0 && Math.abs(T.k[T.find(this.s)]) * this.v * this.v < .9) { this.think2 = .8 + this.rnd(); const slow = b && !b.person && b.v < 2 && b.gap < 26 ? 0 : F && F.gap < 12 + this.v * 2.2 && F.v < T.limit * this.pace - 2.5 && (F.D.still < 1 || F.D.pull) ? F.v : null; if (slow !== null) { for (const k of [T.i - 1, T.i + 1]) { const M = T.side[k]; if (!M || (this.semi && k === 0)) continue; const s = this.s / T.len * (M.len || T.len); if (!M.cars.some(D => D.s > s - 2 && D.s < s + 34 + this.v * 1.5 && D.v < this.v + 1.5) && (left > 130 || M.next?.some(W => this.sys.open(W.to, this) && (this.goal?.kind === W.kind || W.kind === 'S')))) { to = M; break; } } } }
     if (!to || !this.free(to)) { if (need && left < 60) this.slow = Math.max(2.5, Math.min(this.v - .3, left * .2)); return; } this.shift(to);
   }
-  free(M) { const T = this.T, net = this.net; net.use(net.lane(M)); const s = this.s / T.len * M.len; for (const D of [...M.cars, ...M.moving, ...M.tails]) { if (D === this) continue; const p = D.T === M ? D.s : D.on(M) ?? D.s / D.T.len * M.len, g = p - D.back - s - this.nose, r = s - this.back - p - D.nose; if (g > -this.len - D.len && p > s - 1 && g < 2.2 + Math.max(0, this.v - D.v) * 1.6) return false; if (p <= s - 1 && r < 2.6 + Math.max(0, D.v - this.v) * 2.4 + D.v * .35) return false; } for (const b of this.sys.free) if (b.at && b.at.L.e === M.e && b.at.L.fwd === M.fwd) { const c = this.c, x = b.x - c.p[0], z = b.z - c.p[2], f = x * c.f[0] + z * c.f[2], l = x * c.l[0] + z * c.l[2]; if (Math.sign(l) === (M.i < T.i ? 1 : -1) && Math.abs(l) < 5.5 && f < this.nose + b.hz + 4 + Math.max(0, this.v - b.v) * 2 && f > -this.back - b.hz - 3 - Math.max(0, b.v - this.v) * 3) return false; } return true; }
+  free(M) { const T = this.T, net = this.net; net.use(net.lane(M)); const s = this.s / T.len * M.len; for (const D of [...M.cars, ...M.moving, ...M.tails]) { if (D === this || D.aside) continue; const p = D.T === M ? D.s : D.on(M) ?? D.s / D.T.len * M.len, g = p - D.back - s - this.nose, r = s - this.back - p - D.nose; if (g > -this.len - D.len && p > s - 1 && g < 2.2 + Math.max(0, this.v - D.v) * 1.6) return false; if (p <= s - 1 && r < 2.6 + Math.max(0, D.v - this.v) * 2.4 + D.v * .35) return false; } for (const b of this.sys.free) if (b.at && b.at.L.e === M.e && b.at.L.fwd === M.fwd) { const c = this.c, x = b.x - c.p[0], z = b.z - c.p[2], f = x * c.f[0] + z * c.f[2], l = x * c.l[0] + z * c.l[2]; if (Math.sign(l) === (M.i < T.i ? 1 : -1) && Math.abs(l) < 5.5 && f < this.nose + b.hz + 4 + Math.max(0, this.v - b.v) * 2 && f > -this.back - b.hz - 3 - Math.max(0, b.v - this.v) * 3) return false; } return true; }
   shift(M) { const T = this.T, i = T.find(this.s), t = clamp((this.s - T.S[i]) / (T.S[i + 1] - T.S[i]), 0, 1); this._out(T); T.moving.add(this); const p = T.at(this.s, P0), x = p.x + p.tz * this.off, z = p.z - p.tx * this.off, j = Math.min(i, M.n - 2); let s = M.S[j] + t * (M.S[j + 1] - M.S[j]); const q = M.at(s, P1); s = clamp(s + (x - q.x) * q.tx + (z - q.z) * q.tz, 0, M.len); M.at(s, P1); const u = (x - P1.x) * P1.tz - (z - P1.z) * P1.tx; this.lc = { from: T, dir: M.i < T.i ? 1 : -1 }; this.T = M; this.s = s; M.cars.push(this); this.off = u; this.ease = { u, d: 0, wide: Math.max(.6, Math.abs(u) / 3.6) }; this._plan(); }
+
+  // ---- buses
+  /** Standing at the kerb, out of everybody's way. */
+  get aside() { const p = this.pull; return !!p && p.k > 0 && p.k < 3 && this.off < -2.2; }
+  _shut() { if (this.pull?.S.o.bus === this) this.pull.S.o.bus = null; this.pull = this.halt = null; }
+  /** The next stop: pull in, open the doors, wait until everybody is on, and leave when there is a gap. Returns how far the bus may roll. */
+  pulling(dt) {
+    let p = this.pull; const S = p?.S || this.halt, T = this.T, left = S.s - this.s - this.nose; if (!p) { if (T.side !== S.side || left < 14) { this.last = S; this.halt = null; return 1e9; } if (left > 46 || this.lc || T !== T.side.at(-1) || Math.abs(this.off) > .3) return 1e9; p = this.pull = { S, k: 0, t: 0 }; }
+    if (p.k === 0) { this.ind = 2; if (!p.in && left < 30) { p.in = true; this.ease = { u: this.off, d: 0, D: Math.max(8, left - 4), to: S.u }; } if (this.v < .3) p.t += dt; if (left < .8 && this.v < .25) { p.k = 1; p.t = 0; S.o.bus = this; S.o.busy = 0; return 0; } if (p.t > 9) { p.k = 2; p.t = 0; } else return Math.max(0, left); }
+    if (p.k === 1) { p.t += dt; if (p.t > 5 + this.id % 4 && (!S.o.busy || p.t > 18)) { p.k = 2; p.t = 0; S.o.bus = null; } return 0; }
+    this.ind = 1; if (p.k === 2) { p.t += dt; if (p.t < 1.3 || !this._gapped(p.t)) return 0; p.k = 3; this.ease = { u: this.off, d: 0, D: Math.abs(this.off) < 1.5 ? 11 : 17 }; } if (!this.ease) { this.last = S; this.pull = this.halt = null; } return 1e9;
+  }
+  /** Room to pull out? t: how long the indicator has been on; after a while somebody has to let the bus go. */
+  _gapped(t) {
+    const T = this.T, rear = this.s - this.back, ok = (p, v, nose, back) => p - back > this.s + this.nose + 1 || rear - p - nose > (v < .4 && t > 3 ? 1.2 : 2.5 + v * (t > 6 ? 1.5 : 2.6)); for (const D of this.sys.drivers) { if (D === this || !D.rail || D.aside) continue; let p = null; if (D.T === T) p = D.s; else if (D.lc?.from === T) p = D.s / D.T.len * T.len; else { let d = D.s - D.T.len; for (const N of D.plan) { if (N === T) { p = d; break; } d -= N.len; } } if (p !== null && !ok(p, D.v, D.nose, D.back)) return false; }
+    for (const b of this.sys.free) if (b.e !== this.e && b.at?.L === T && !ok(b.at.s, b.v, b.hz, b.hz)) return false; return true;
+  }
 
   // ---- moving
   move(ds) {

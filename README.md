@@ -44,6 +44,18 @@ Interiors are built by `node tools/cars/cabin.mjs [car ...]` from each car's own
 
 Player 1 pauses with Esc, player 2 with Backspace (or minus on the number pad), and a gamepad with its Menu button. The pause menu has a car button for each player: both share one garage, and `game.bench` is the car being worked on. If both pick the same car, player 2 gets a copy in another colour (`carFor()` in `src/main.js`).
 
+## Life in the city
+
+| File | What it does |
+|---|---|
+| `src/game/lanes.js`, `traffic.js` | Lanes, lights, signs and right of way; drivers who follow them |
+| `src/game/streets.js` | How many vehicles are about, and which |
+| `src/game/buses.js` | Bus lines, worked out from the stops in `src/world/city.js` |
+| `src/game/people.js`, `src/render/people.js` | Everybody on foot: pavements, crossings, queues, benches, stallholders, spectators. Nobody can be run over: they jump clear. |
+| `src/game/parked.js`, `src/render/parked.js` | Parked cars. They are cheap until something touches them, then they turn into real ones and go home later. |
+
+The people come from `node tools/people/build.mjs all`. Settings > Graphics > People sets how many there are.
+
 ## Common changes
 
 - Add a race: one entry in `src/data/events.js`, then run `node tools/test/events.test.mjs 0/1`.
@@ -58,6 +70,10 @@ Player 1 pauses with Esc, player 2 with Backspace (or minus on the number pad), 
     node tools/test/bumps.test.mjs        # the speed at which each road's crests would lift a car
     node tools/test/air.test.mjs 0/1      # drives every road and counts time in the air
     node tools/test/blocked.test.mjs      # nothing solid standing in any road
+    node tools/test/traffic.test.mjs 1 3 30 city   # seed, minutes, cars: do the drivers keep to the rules?
+    node tools/test/rude.test.mjs 1 2     # and do they cope with a reckless player?
+    node tools/test/people.test.mjs 1 3 life       # or "menace": pavements, crossings, getting clear of cars
+    node tools/test/bus.test.mjs 1 3      # lines, stops, pulling out
     node tools/test/input.mjs             # real key presses through the menus and two-player driving
 
 Append `?q=low`, `medium`, `high` or `ultra` to the address to force a graphics level.
