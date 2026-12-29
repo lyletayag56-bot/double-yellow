@@ -8,8 +8,8 @@ export const metricUV = (p, n) => { const a = n.map(Math.abs), u = a[0] > a[1] &
 export class Geo {
   constructor() { this.pos = []; this.nor = []; this.uv = []; this.mat = []; this.ao = []; this.tri = []; }
   get nv() { return this.pos.length / 3; } get nt() { return this.tri.length / 3; }
-  /** Add a primitive. crease: smoothing angle in degrees. uv: (p, n) => [u, v]. ao: fixed 0..1 or undefined to bake. */
-  prim(m, mat, { crease = 40, uv, ao, xf } = {}) {
+  /** Add a primitive. crease: smoothing angle in degrees. uv: (p, n) => [u, v]. ao: fixed 0..1 or undefined to bake. sharp: materials that change from triangle to triangle do not share corners. */
+  prim(m, mat, { crease = 40, uv, ao, xf, sharp } = {}) {
     const P = []; for (let i = 0; i < m.pos.length; i += 3) { const p = [m.pos[i], m.pos[i + 1], m.pos[i + 2]]; P.push(xf ? xf(p) : p); }
     const nt = m.tri.length / 3, fn = [], ar = [], inc = P.map(() => []);
     // weld by position so that seams shade smoothly
@@ -20,7 +20,7 @@ export class Geo {
       if (ar[t] < 1e-13) continue; const ids = [];
       for (let k = 0; k < 3; k++) {
         const v = m.tri[t * 3 + k]; let n = [0, 0, 0]; for (const o of inc[w[v]]) if (V.dot(fn[o], fn[t]) > cs) n = V.add(n, V.mul(fn[o], ar[o])); n = V.norm(n);
-        const key = v + '|' + n.map(x => Math.round(x * 60)).join(); let j = seen.get(key);
+        const key = v + '|' + n.map(x => Math.round(x * 60)).join() + (sharp ? '|' + M(P[v], n, t) : ''); let j = seen.get(key);
         if (j === undefined) { j = this.nv; seen.set(key, j); this.pos.push(...P[v]); this.nor.push(...n); this.mat.push(M(P[v], n, t)); this.uv.push(...(uv ? uv(P[v], n, v) : metricUV(P[v], n))); this.ao.push(ao ?? -1); }
         ids.push(j);
       }

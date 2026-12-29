@@ -46,14 +46,23 @@ Stop anywhere, get out, walk or run where you like, and come back: the car, truc
 | Walk | W A S D | Arrow keys | Left stick | Round stick |
 | Run | Shift | Right Shift | RT | Push the stick all the way |
 | Jump | Space | Comma | A | Jump |
+| Sit down, stand up | X | `;` or 9 on the number pad | B | Sit, Stand |
 | Look around | Mouse after a click, or Q and E | `[` and `]` | Right stick | Drag |
 | Beep and flash the car | H | `/` | Press the left stick | Beep |
 
 A quick tap on Run keeps you running. Keep walking into a guard rail or a low fence to climb over it. The camera key switches to your own eyes.
 
+Every vehicle with doors has real ones: the driver takes the handle, opens the door, ducks under the edge of the roof into the seat, and pulls the door shut. Lorries are climbed by their steps, vans slide open, the bus folds its doors, and a motorbike takes a leg over the back. Walk off without shutting the door and it falls shut by itself.
+
+The sit key works on benches, café chairs and bus shelters, next to other people if there is room, and anywhere on the ground that is not too steep. Seated people change their posture now and then, look around, and get up with the same key, with the walking keys, or with the get-in key, which also walks them to their car.
+
 | File | What it does |
 |---|---|
 | `src/game/walk.js` | The rules without any drawing: walking, slopes, water, walls, climbing, getting in and out of every vehicle, the camera, and what an empty vehicle does |
+| `src/game/board.js` | Plans how somebody gets into a vehicle, from the measurements of its door, seat, roof and steering wheel: where the hands and feet go, and how the body bends so that legs reach the ground and the head stays below the roof. Getting out is the same film backwards |
+| `src/game/sit.js` | The same for sitting down on a seat or on the ground, the postures, and getting up again |
+| `src/game/door.js`, `src/render/doors.js` | How each kind of door moves, and drawing the opening, the cabin behind it and the door |
+| `tools/cars/doors.mjs` | Cuts the front doors out of the finished car models (`assets/cars/<id>_door.png`) and measures them (`src/data/doors.js`). Run it for a car after changing that car, then once with `--table` |
 | `src/ui/afoot.js` | Keys, prompts, the blue sign, the key beep, saving, fingers and mouse |
 
 Nobody on foot gets hurt: they jump clear of cars like everybody else on the island. Other drivers stop for them, and find a way round a car that was left in the road (`round()` in `src/game/traffic.js`). In races and challenges everybody stays in the car.
@@ -145,7 +154,7 @@ Brown signs on the quickest way up are placed by `src/world/props.js` from the r
     node tools/audio/test.mjs             # everything that makes a sound, and every song
     node tools/test/input.mjs             # real key presses through the menus and two-player driving
     node tools/test/lookout.mjs           # real key presses at the lookout, alone and with two players
-    node tools/test/foot.test.mjs         # the player on foot everywhere on the island, and out of every vehicle
+    node tools/test/foot.test.mjs         # the player on foot everywhere on the island, in and out of every vehicle, on every seat
     node tools/test/foot.mjs              # the same in the real game: keys, gamepad, fingers, two players, saving
 
 Append `?q=low`, `medium`, `high` or `ultra` to the address to force a graphics level.

@@ -25,7 +25,7 @@ export function helpers(b) {
 /** Positive outside every window opening; used to trim the inner skin cleanly. */
 function glassSD(b, s) { const R = glassRegions(b, s).filter(r => ['sideglass', 'windshield', 'backlight', 'dlo', 'wsb', 'blb'].includes(r.name)); const d = R.filter(r => ['dlo', 'wsb', 'blb'].includes(r.name)); return d.length ? (x, y, z) => Math.min(...d.map(r => r.sd(x, y, z))) : null; }
 /** Glass set derived from the cabin volume. */
-function glassRegions(b, s) {
+export function glassRegions(b, s) {
   const c = b.cab, g = s.glass || {}; if (!c || g.none) return [];
   const out = [], bw = g.border ?? 0.016, r = g.r ?? 0.05, isCab = i => i.tag === 'cab' || i.lab === 'dlo' || i.lab === 'wsb' || i.lab === 'blb' || i.tag === 'top';
   const mR = g.mRoof ?? 0.05, mF = g.mFront ?? 0.045, mB = g.mBack ?? 0.06, lift = g.lift ?? 0.018;

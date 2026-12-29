@@ -63,6 +63,8 @@ void main(){
   vec3 dl = uPart > .5 ? vec3(0) : O - uDashP; c += (s.alb + .02) * uGlowC * uEmi * uNight * .055 * exp(-dot(dl, dl) * 5.0) * s.ao * step(uPart, .5);
   oCol = vec4(c + emi * uEmi, 0.0);
 }`;
+/** The same cabin as somebody beside the car sees it: an ordinary thing in the world, behind the haze like everything else. */
+export const CABIN = { vs: VS.replace(SQUEEZE, ''), fs: FS.replace('void main(){', 'uniform float uHide;\nvoid main(){ if (uHide > .001 && hash12(gl_FragCoord.xy) < uHide) discard;').replace('oCol = vec4(c + emi * uEmi, 0.0);', 'oCol = vec4(fogged(c + emi * uEmi, vW), 0.0);') };
 // Windscreen and side glass seen from inside: dust in low sun, a trace of reflection, raindrops and the wipers that clear them.
 const GLASS = /* glsl */`in vec3 vW, vP, vN, vO, vNo; in vec2 vU; in float vA; flat in float vM; ${GLSL} uniform vec4 uWs, uWipe; uniform float uFlow, uTint;
 vec4 drops(vec2 p, float sc, float dry, float flow){ vec2 g = p * sc; g.y -= flow; vec2 i = floor(g), f = fract(g) - .5; vec2 h = hash22(i), o = (h - .5) * .56; float r = mix(.10, .34, hash12(i + 7.7)), life = fract(hash12(i + 3.1) + uTime * .07); vec2 d = f - o; d.y *= .82; float l = length(d), on = step(hash12(i + floor(hash12(i + 3.1) + uTime * .07) * 13.0), dry) * smoothstep(0.0, .06, life) * smoothstep(1.0, .9, life); float e = smoothstep(r, r * .80, l) * on; return vec4(d / r, e, r); }
