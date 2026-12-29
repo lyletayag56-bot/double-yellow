@@ -104,9 +104,11 @@ Rain and snow take grip by type of tyre (`weatherGrip()` in `src/vehicles/physic
 
 Press J while driving (D-pad left on a gamepad, the FM button on a phone) to open the radio, N for the next station and K for the next song. Four stations belong to the island. Live FM finds real stations by country, kind or name and plays them as they are on air; the ones you keep join the island's. While a live station is on, N goes along the list it was picked from and passes over stations that do not answer.
 
+The radio belongs to the car. It goes off when the last player gets out, and the same station comes on again with whoever gets in next, at the place in the song where it stopped.
+
 | File | What it does |
 |---|---|
-| `src/audio/music.js` | The radio: songs that run into each other, stations that play on while nobody listens, live streams, music for the menus |
+| `src/audio/music.js` | The radio: songs that run into each other, stations that play on while another one is tuned in, the silence while nobody sits in a car, live streams, music for the menus |
 | `src/audio/stations.js`, `songs.js` | The island's stations. The second one is written by `tools/audio/songs.py`. |
 | `src/audio/live.js` | Asks the open [Radio Browser](https://www.radio-browser.info/) directory for real stations and tidies up what comes back. Nothing is asked before somebody picks Live FM. |
 | `src/ui/radio.js` | The panel with the tuner dial, the list of countries, the song credits |

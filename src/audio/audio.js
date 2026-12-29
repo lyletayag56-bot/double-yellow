@@ -100,7 +100,7 @@ export class AudioEngine {
   // ---- mixer ---------------------------------------------------------------------------------------------
   setVolumes(v = {}) { for (const k in LEVELS) if (Number.isFinite(+v[k]) && v[k] !== null) this.levels[k] = clamp(+v[k], 0, 1); this._applyVolumes(0.05); }
   _gainOf(k) { return Math.pow(this.levels[k], k === 'master' ? 1.3 : 1.7) * TRIM[k]; }
-  _musicLevel() { return this._gainOf('master') * this._gainOf('music') * (1 - this.music.ducked); }
+  _musicLevel() { return this._gainOf('master') * this._gainOf('music'); }
   _applyVolumes(tau) { if (!this.bus) return; const t = this.ctx.currentTime, put = (p, g) => (tau ? p.setTargetAtTime(g, t, tau) : (p.value = g)); put(this.master.gain, this._gainOf('master')); for (const k in this.bus) put(this.bus[k].gain, this._gainOf(k)); this.music._level(); }
   /** One listener per viewport. layout 'v' is side by side, 'h' is top and bottom. shut: how much wall there is between this one and the sky, 0..1. */
   setListeners(list, opt = {}) {

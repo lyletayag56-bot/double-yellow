@@ -14,7 +14,7 @@ const REST_ = .15; // how far a motorcycle leans on its stand
 export const what = e => e.car.k.bike ? 'bike' : e.spec.id === 'citybus' ? 'bus' : e.spec.kind === 'truck' ? 'truck' : 'car';
 
 export class Afoot {
-  constructor(game) { this.g = game; this.all = []; this.view = [0, 0]; this.told = [0, 0]; this.lock = false; this.drag = false; this.lost = -1e9; this.duck = 0; this._mouse(); }
+  constructor(game) { this.g = game; this.all = []; this.view = [0, 0]; this.told = [0, 0]; this.lock = false; this.drag = false; this.lost = -1e9; this._mouse(); }
   /** Is getting out possible at all? Not in races and challenges. */
   free(p) { const g = this.g; return g.mode === 'roam' && !g.race && !g.versus && !p.e.ctlOff && !p.e.hold; }
   dist(p) { const c = p.e.car.p, w = p.foot.w; return hypot2(c[0] - w.x, c[2] - w.z); }
@@ -136,7 +136,7 @@ export class Afoot {
 
   // ---- every frame, whatever is on the screen
   frame(live) {
-    const g = this.g, P = g.players, all = live && P.length && P.every(p => p.foot), want = all ? smooth(5, 50, Math.min(...P.map(p => this.dist(p)))) * .6 : 0; if (Math.abs(want - this.duck) > .015 || (!want && this.duck)) g.audio.music.duck(this.duck = want); // the radio plays in the car; further away it is on the earphones
+    const g = this.g, P = g.players; if (live && P.length) g.audio.music.setAway(P.every(p => p.foot)); // the radio is in the car, and goes with the engine
     if (this.lock && (!live || g.ui.open || !P[g.input.mouse.who]?.foot)) this._release(); const T = g.touchUI, on = !!P[0]?.foot; if (T && T.classList.contains('foot') !== on) { T.classList.toggle('foot', on); const I = g.input.touch; I.steer = I.gas = I.brake = I.hand = I.mx = I.my = I.run = 0; I.turn = null; I.resetHeld = false; for (const e of T.querySelectorAll('.hit')) e.classList.remove('hit'); } T?.classList.toggle('lens', !!P[0]?.scope?.lens); T?.classList.toggle('trip', !!P[0]?.trip); T?.classList.toggle('sky', !!P[0]?.trip?.q.flying); const w = P[0]?.foot?.w, st = P[0]?.trip ? 'Side' : w?.sat ? 'Stand' : 'Sit'; if (T && this.seatKey && this.seatKey.textContent !== st) this.seatKey.textContent = st; const E = g.engine.people; if (E) E.guests = live ? g.folk.guests || [] : [];
   }
 

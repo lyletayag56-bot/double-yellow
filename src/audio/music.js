@@ -41,7 +41,7 @@ class Stream {
 
 export class Radio {
   constructor(au) {
-    this.au = au; this.stations = STATIONS; this.known = new Map(STATIONS.map(s => [s.id, s])); this.kept = []; this.id = ''; this.home = 'lantern'; this.phase = 'off'; this.menu = false; this.near = 1; this.ducked = 0; this.turn = 0; this.band = null; this.way = 1; this.hops = 0; this.silent = new Set(); this.skips = 0; this.fails = 0; this.listeners = new Set();
+    this.au = au; this.stations = STATIONS; this.known = new Map(STATIONS.map(s => [s.id, s])); this.kept = []; this.id = ''; this.home = 'lantern'; this.phase = 'off'; this.menu = false; this.away = false; this.near = 1; this.turn = 0; this.band = null; this.way = 1; this.hops = 0; this.silent = new Set(); this.skips = 0; this.fails = 0; this.listeners = new Set();
     // where each station is in its songs, and since when: they play on while nobody listens, like real ones
     this.place = Object.fromEntries([...STATIONS, MENU].map(s => { const i = s === MENU ? 0 : Math.floor(Math.random() * s.tracks.length); return [s.id, { i, at: s === MENU ? 0 : s.tracks[i].seconds * .4 * Math.random(), t: performance.now() }]; }));
   }
@@ -57,12 +57,12 @@ export class Radio {
   /** The next one along a list, past those that gave no signal (`silent`). */
   along(L, i, d) { const n = L.length; for (let k = 0; k < n; k++) { i = (i + d + n) % n; if (!L[i] || !this.silent.has(L[i].id)) break; } return L[i]; }
   _place(id) { const p = this.place[id], L = this.find(id).tracks, now = performance.now(); let t = p.at + (now - p.t) / 1000; while (t > L[p.i].seconds - 6) { t -= L[p.i].seconds; p.i = (p.i + 1) % L.length; } p.at = Math.max(0, t); p.t = now; return p; }
-  _leave() { const s = this.station; if (s && !s.live && this.now && !this.menu) Object.assign(this.place[s.id], { at: this.now.el.currentTime, t: performance.now() }); }
+  _leave() { const s = this.station, d = this.next || this.now; if (s && !s.live && d && !this.menu) Object.assign(this.place[s.id], { at: d.el.currentTime, t: performance.now() }); }
 
   // ---- start-up
   /** Build the graph. Runs inside the unlock gesture. */
   _start() {
-    const au = this.au, c = au.ctx; if (this.duckG) return; this.duckG = c.createGain(); this.duckG.gain.value = 1 - this.ducked; this.duckG.connect(au.bus.music);
+    const au = this.au, c = au.ctx; if (this.duckG) return; this.duckG = c.createGain(); this.duckG.connect(au.bus.music);
     if (typeof Audio === 'undefined' || au.offline) return; this.decks = [new Deck(this), new Deck(this)]; this.bed = new Deck(this); this.stream = new Stream(this); this.now = this.next = null;
     const ms = globalThis.navigator?.mediaSession; if (ms) for (const k of ['play', 'pause', 'nexttrack', 'previoustrack']) try { ms.setActionHandler(k, () => this.remote?.(k)); } catch { /* not on this browser */ }
     if (this.menu) this._menu(true); else if (this.id) this._go(false);
@@ -77,19 +77,19 @@ export class Radio {
   }
   /** Fade out, a burst of tuning static, then the station. */
   _go(hiss) {
-    const turn = ++this.turn, s = this.station; clearTimeout(this.back); if (!this.decks || this.menu) return; this._hush(.035); if (hiss && s) this.au._fire('static', { gain: .5, to: this.duckG, rate: .9 + .2 * Math.random() });
+    const turn = ++this.turn, s = this.station; clearTimeout(this.back); if (!this.decks || this.menu || this.away) return; this._hush(.035); if (hiss && s) this.au._fire('static', { gain: .5, to: this.duckG, rate: .9 + .2 * Math.random() });
     clearTimeout(this.timer); this.timer = setTimeout(() => { if (turn !== this.turn || this.held || this.menu) return; if (!s) return; if (s.live) { this.rustle(.16); this.stream.start(s); } else this._song(); }, s?.live ? 420 : hiss ? 240 : 60);
   }
   _hush(tau) { for (const d of this.decks) if (d.v) d.fade(0, tau); else d.el.pause(); this.now = this.next = null; this.cued = -1; this.stream.stop(); this.rustle(0); }
   _song() { const p = this._place(this.id), d = this.next || this.decks.find(d => d !== this.now), s = this.station; clearTimeout(d.rest); this.next = d; d.cue(s.tracks[p.i], p.at); d.play(); }
   /** Another song. Live radio plays what it plays: then this answers false. */
   skip(d = 1) {
-    const s = this.station; if (!s || s.live) return false; const p = this.place[s.id], n = s.tracks.length; p.i = (p.i + d + n) % n; p.at = 0; p.t = performance.now(); this.skips++; this.cued = -1; this._tell(); if (this.decks && !this.menu) { this.now?.fade(0, .1); this._song(); } return true;
+    const s = this.station; if (!s || s.live) return false; const p = this.place[s.id], n = s.tracks.length; p.i = (p.i + d + n) % n; p.at = 0; p.t = performance.now(); this.skips++; this.cued = -1; this._tell(); if (this.decks && !this.menu && !this.away) { this.now?.fade(0, .1); this._song(); } return true;
   }
 
   // ---- what the decks report
   _onair(d) {
-    if (d === this.bed) { if (this.menu) d.fade(BED, .4); return; } const s = this.station; if (!s || s.live || this.menu) { d.el.pause(); return; }
+    if (d === this.bed) { if (this.menu) d.fade(BED, .4); return; } const s = this.station; if (!s || s.live || this.menu || this.away) { d.el.pause(); return; }
     if (d === this.next) { this.now = d; this.next = null; this.cued = -1; this.fails = 0; this.phase = 'on'; d.fade(Math.max(this.near, .001), .04); this._tell(); } else if (d === this.now) d.fade(Math.max(this.near, .001), .05); else if (!d.v) d.el.pause();
   }
   _clock(d) {
@@ -115,9 +115,12 @@ export class Radio {
   /** A finger on the dial: 1 is right on the station, 0 between two of them. */
   drift(near) { if (Math.abs(near - this.near) < .01) return; this.near = near; if (this.now) this.now.fade(Math.max(near, .001), .03); this.stream?.level(); this.rustle((1 - near) * .42); }
 
-  // ---- menus, volume, life cycle
-  /** 0 leaves the music alone, 1 pushes it right down. */
-  duck(amount = 0) { this.ducked = clamp(+amount || 0, 0, 1) * 0.92; if (this.duckG) this.duckG.gain.setTargetAtTime(1 - this.ducked, this.au.ctx.currentTime, 0.12); this._level(); return this; }
+  // ---- the car, menus, volume, life cycle
+  /** Nobody sits in a car any more: the radio goes off with the engine. With the next driver the same station comes on, at the very place in the song where it stopped. */
+  setAway(on) {
+    on = !!on; if (on === this.away) return this; if (on) this._leave(); this.away = on; const s = this.station; if (!on) { if (s && !s.live) this.place[s.id].t = performance.now(); if (!this.menu) this.phase = s ? 'tuning' : 'off'; }
+    if (this.decks && !this.menu) { if (on) { this.turn++; clearTimeout(this.timer); clearTimeout(this.back); this._hush(.09); } else this._go(false); } this._tell(); return this;
+  }
   _level() { if (!this.decks) return; for (const d of [...this.decks, this.bed]) if (d.song) d.level(); this.stream.level(); }
   /** Menus and garage have songs of their own. */
   setMenu(on) { on = !!on; if (on === this.menu) return this; if (on) this._leave(); this.menu = on; if (this.decks) this._menu(on); this._tell(); return this; }
@@ -127,14 +130,14 @@ export class Radio {
   }
   get nowPlaying() {
     if (this.menu) { const t = MENU.tracks[this.place.menu.i]; return { menu: true, id: 'menu', name: 'Garage', stationName: '', freq: null, phase: 'on', title: t.title, artist: t.artist, line: `${t.title}, ${t.artist}` }; }
-    const s = this.station; if (!s) return null; const base = { menu: false, id: s.id, live: !!s.live, name: s.name, freq: s.freq, stationName: label(s), dj: s.dj, phase: this.phase };
+    const s = this.station; if (!s) return null; const base = { menu: false, away: this.away, id: s.id, live: !!s.live, name: s.name, freq: s.freq, stationName: label(s), dj: s.dj, phase: this.phase };
     if (s.live) return { ...base, title: 'Live', artist: country(s.cc), line: { tuning: 'Tuning in', lost: 'Signal lost, trying again', dead: 'No signal' }[this.phase] || (s.cc ? `Live, ${country(s.cc)}` : 'Live') };
     const t = s.tracks[this.place[s.id].i]; return { ...base, title: t.title, artist: t.artist, line: `${t.title}, ${t.artist}`, seconds: t.seconds, position: this.now ? this.now.el.currentTime : 0 };
   }
   onChange(cb) { this.listeners.add(cb); return () => this.listeners.delete(cb); }
   _tell() {
     const n = this.nowPlaying; for (const f of this.listeners) try { f(n); } catch (e) { console.warn(e); }
-    if (this.decks && globalThis.navigator?.mediaSession && globalThis.MediaMetadata) try { navigator.mediaSession.metadata = n ? new MediaMetadata({ title: n.live ? n.name : n.title, artist: n.live ? n.line : n.artist, album: n.stationName || 'Double Yellow' }) : null; } catch { /* only a courtesy to the keyboard's media keys */ }
+    if (this.decks && globalThis.navigator?.mediaSession && globalThis.MediaMetadata) try { navigator.mediaSession.metadata = n && !n.away ? new MediaMetadata({ title: n.live ? n.name : n.title, artist: n.live ? n.line : n.artist, album: n.stationName || 'Double Yellow' }) : null; } catch { /* only a courtesy to the keyboard's media keys */ }
   }
   /** Out of sight, out of hearing. A stream is cut off, because a paused one would come back late. */
   _suspend() { if (!this.decks || this.held) return; this.held = true; for (const d of [...this.decks, this.bed]) { d.was = !d.el.paused && d.v > 0; d.el.pause(); } this.stream.stop(); }
