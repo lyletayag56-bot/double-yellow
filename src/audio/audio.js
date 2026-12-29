@@ -11,6 +11,8 @@ import { clamp, smooth, SR } from './dsp.js';
 const AMBIENCE = { wind: 0.5, birds: 0.6, sea: 0.7, city: 0.55, crickets: 0.45, rain: 0.8, crowd: 0.75 };
 const UI = new Set(['ui_move', 'ui_select', 'ui_back', 'ui_error', 'buy', 'spray', 'wrench', 'page', 'count', 'go', 'checkpoint', 'lap', 'finish_win', 'finish_ok', 'event_fail', 'stripe', 'cone', 'flow_bank', 'flow_lost', 'camera', 'rewind']);
 const HIDDEN = /^(pop\d|static|bov|flutter|clunk)$/;
+// Places with an echo: how long it lasts in seconds, how bright it is, how loud, and when the first few walls answer.
+const ROOMS = { tube: [2.3, 0.50, 0.62, [0.029, 0.047, 0.071, 0.098, 0.133]], mine: [1.0, 0.22, 0.50, [0.021, 0.037, 0.052]], cave: [3.8, 0.24, 0.85, [0.085, 0.131, 0.190, 0.262]], glass: [1.7, 0.62, 0.46, [0.024, 0.041, 0.060, 0.083]] };
 // Shortest gap between two starts of the same sound, so a pile-up of contacts cannot stack into noise.
 const GAP = { impact_light: 0.06, impact_heavy: 0.12, scrape: 0.34, smash_wood: 0.05, smash_metal: 0.07, glass: 0.09, splash: 0.2, near_miss: 0.12, ui_move: 0.03, flow_bank: 0.1, step_hard: 0.06, step_dirt: 0.06, step_grass: 0.06, step_snow: 0.06, step_water: 0.09 };
 // Slider positions the game starts with, and what each bus is worth at full slider.
@@ -134,6 +136,18 @@ export class AudioEngine {
     if (pan && c.createStereoPanner) { const p = c.createStereoPanner(); p.pan.value = clamp(pan, -1, 1); last.connect(p); last = p; }
     last.connect(to || this.bus.sfx); this.playing++; s.onended = () => { this.playing--; s.disconnect(); last.disconnect(); }; s.start(when);
     return { stop: () => { try { g.gain.setTargetAtTime(0, c.currentTime, 0.015); s.stop(c.currentTime + 0.09); } catch { /* finished */ } } };
+  }
+  // ---- echo ----------------------------------------------------------------------------------------------
+  /** What the walls around the listeners give back. kind: one of ROOMS, v: 0..1, how far inside. Call as often as you like. */
+  setRoom(kind, v = 0) {
+    if (!this.bus || !this.ctx.createConvolver) return; const c = this.ctx, t = c.currentTime, drop = R => { this.bus.engine.disconnect(R.pre); this.bus.sfx.disconnect(R.pre); R.conv.disconnect(); R.g.disconnect(); }; let R = this.room; if (!ROOMS[kind] || !(v > 0.01)) v = 0;
+    if (v && R?.kind !== kind) { if (R) { R.g.gain.setTargetAtTime(0, t, 0.25); setTimeout(() => { try { drop(R); } catch { /* gone already */ } }, 1800); } R = this.room = { kind, pre: gainNode(c, 1), conv: c.createConvolver(), g: gainNode(c, 0), v: 0, quiet: t }; R.conv.buffer = this._echo(kind); this.bus.engine.connect(R.pre); this.bus.sfx.connect(R.pre); R.pre.connect(R.conv); R.conv.connect(R.g); R.g.connect(this.master); }
+    if (!R) return; if (Math.abs(v - R.v) > 0.015 || (!v && R.v)) { R.v = v; R.quiet = t; R.g.gain.setTargetAtTime(v * ROOMS[R.kind][2], t, 0.22); } if (!v && t - R.quiet > 5) { drop(R); this.room = null; }
+  }
+  _echo(kind) {
+    const held = (this.echoes ||= new Map()).get(kind); if (held) return held; const [len, tone, , first] = ROOMS[kind], sr = this.ctx.sampleRate, n = Math.round(len * sr), b = this.ctx.createBuffer(2, n, sr);
+    for (let ch = 0; ch < 2; ch++) { const d = b.getChannelData(ch); let y = 0, z = 0; for (let i = 0; i < n; i++) { const q = i / n, a = tone * (1 - 0.75 * q); y += (Math.random() * 2 - 1 - y) * a; z += (y - z) * 0.02; d[i] = (y - z) * Math.exp(-q * 6.2) * Math.min(1, i / (0.012 * sr)) / Math.sqrt(tone); } first.forEach((t, k) => { const at = Math.round((t + (ch ? 0.0021 : 0) * (k + 1)) * sr); for (let i = 0; i < 90 && at + i < n; i++) d[at + i] += (Math.random() * 2 - 1) * 2.4 * Math.exp(-i / 22) / (1 + k * 0.55); }); }
+    this.echoes.set(kind, b); return b;
   }
   // ---- places --------------------------------------------------------------------------------------------
   /** Any subset of wind birds sea city crickets rain crowd, each 0..1. Call as often as you like. */

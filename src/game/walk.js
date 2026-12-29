@@ -35,11 +35,11 @@ export class Walker {
   // ---- the ground
   /** What somebody at height y would step on at x, z: { y, surface, road, u, i }. Bridges overhead do not count. */
   floor(x, z, o, y = this.y) {
-    const w = this.w; w._ground(x, z, y + .3, o); if (o.y > y + .9 && o.road && (o.road.br[o.i] || o.road.br[o.road.next(o.i)])) w._ground(x, z, y - 1.6, o);
+    const w = this.w; w._ground(x, z, y + .3, o); if (o.y > y + (this.air ? .45 : .9) /* nobody jumps up through a bridge */ && o.road && (o.road.br[o.i] || o.road.br[o.road.next(o.i)])) w._ground(x, z, y - (this.air ? 2.1 : 1.6), o);
     const r = w.ramps?.length ? w.ramp(x, z) : null; if (r && r.y > o.y) { o.y = r.y; o.surface = r.dirt ? 1 : 9; } return o;
   }
   /** Metres of water over ground of height y. */
-  deep(x, z, y) { return this.w.waterLevel(x, z) - y; }
+  deep(x, z, y) { return this.w.waterLevel(x, z, y + .5) - y; }
 
   // ---- everything solid
   /** Move somebody out of whatever they are in. p: { x, y, z }, changed in place. skip: 'cars' leaves out everything on wheels, a vehicle just that one. Returns 0 for nothing, 1 for something, 2 for a barrier that can be climbed. */
@@ -61,7 +61,7 @@ export class Walker {
     return hit;
   }
   /** Could somebody stand here, coming from about height y? Gives the height of the ground there, or NaN. */
-  fits(x, z, y, skip = null, tight = .06) { const g = this.floor(x, z, O2, y).y; if (Math.abs(g - y) > 1.3 || this.deep(x, z, g) > .6 || this.w.summit?.off(x, z, BODY)) return NaN; const p = { x, y: g, z }; this.out(p, skip); return hypot2(p.x - x, p.z - z) < tight ? g : NaN; }
+  fits(x, z, y, skip = null, tight = .06) { const g = this.floor(x, z, O2, y).y; if (Math.abs(g - y) > 1.3 || this.deep(x, z, g) > .6 || this.w.summit?.off(x, z, BODY, g)) return NaN; const p = { x, y: g, z }; this.out(p, skip); return hypot2(p.x - x, p.z - z) < tight ? g : NaN; }
   /** Is there a barrier or a building between two places? */
   apart(x0, z0, x1, z1, y) {
     const w = this.w, turn = (ax, az, bx, bz, px, pz) => (bx - ax) * (pz - az) - (bz - az) * (px - ax); for (const id of cells(w.wallCells, (x0 + x1) / 2, (z0 + z1) / 2, 32, 5)) { const B = w.walls[id]; if (y > B.y + B.h || y + 1.2 < B.y - .8) continue; if (turn(x0, z0, x1, z1, B.x0, B.z0) * turn(x0, z0, x1, z1, B.x1, B.z1) < 0 && turn(B.x0, B.z0, B.x1, B.z1, x0, z0) * turn(B.x0, B.z0, B.x1, B.z1, x1, z1) < 0) return true; }
@@ -205,7 +205,7 @@ export class Walker {
   }
   _hop(v = HOP + clamp(this.slope, 0, 1) * this.v) { this.vy = v; this.air = true; this.act = 'jump'; this.t = 0; this.onJump?.(); }
   /** Is there somewhere to come down on the far side of a barrier? */
-  _over(nx, nz) { for (const d of [.95, 1.3]) { const x = this.x + nx * d, z = this.z + nz * d, g = this.floor(x, z, O2).y; if (g < this.y - DROP || g > this.y + .7 || this.deep(x, z, g) > WADE || this.w.summit?.off(x, z, BODY)) return false; } return true; }
+  _over(nx, nz) { for (const d of [.95, 1.3]) { const x = this.x + nx * d, z = this.z + nz * d, g = this.floor(x, z, O2).y; if (g < this.y - DROP || g > this.y + .7 || this.deep(x, z, g) > WADE || this.w.summit?.off(x, z, BODY, g)) return false; } return true; }
   /** Go l metres along a direction in small steps. Returns what was touched. */
   _go(dx, dz, l, dt) {
     const n = Math.max(1, Math.ceil(l / .12)), s = l / n, X0 = this.x, Z0 = this.z; let touch = 0; this.rise = 0; if (l > 1e-4) for (const p of this.folk()) { if (p === this || p.lift || Math.abs(p.x - this.x) > .6 || Math.abs(p.z - this.z) > .6 || Math.abs(p.y - this.y) > 1) continue; const ex = this.x - p.x, ez = this.z - p.z, d = hypot2(ex, ez); if (d < .46 && d > .01) { const k = Math.min(.46 - d, l) / d; this.x += ex * k; this.z += ez * k; } }
@@ -220,7 +220,7 @@ export class Walker {
   }
   /** May somebody who came from x0, z0 be where they are now, on the way along ux, uz? */
   _ok(ux, uz, x0, z0, y0) {
-    if (this.w.summit?.off(this.x, this.z, BODY) && !this.w.summit.off(x0, z0, BODY)) return false; const g = this.floor(this.x, this.z, O2), gy = g.y, rd = !!g.road; if (gy - y0 > STEP || y0 - gy > DROP) return false; const was = this.floor(x0, z0, O2).y; if (gy <= was && this.deep(this.x, this.z, gy) > WADE) return false;
+    if (this.w.summit?.off(this.x, this.z, BODY, y0) && !this.w.summit.off(x0, z0, BODY, y0)) return false; const g = this.floor(this.x, this.z, O2), gy = g.y, rd = !!g.road; if (gy - y0 > STEP || y0 - gy > DROP) return false; const was = this.floor(x0, z0, O2).y; if (gy <= was && this.deep(this.x, this.z, gy) > WADE) return false;
     const up = this.floor(this.x + ux * .45, this.z + uz * .45, O2).y - gy; this.rise = clamp(up / .45, -1.2, 1.2); if (up > .62 && !rd && (gy - was) / (hypot2(this.x - x0, this.z - z0) || 1) > 1.3) return false; return !(up < -.6 && gy - this.floor(this.x + ux * 2.4, this.z + uz * 2.4, O2, gy).y > DROP); // feel for the bottom before stepping off
   }
 
@@ -282,9 +282,9 @@ export class FootCam {
     else {
       const far = VIEWS[this.mode] === 'far', D_ = this.door, X0 = lerp(p.x, this.at[0], D_), Z0 = lerp(p.z, this.at[1], D_), L = (far ? 6.2 : 3.35) + (tall ? .5 : 0) + (wide ? .5 : 0) + D_ * this.wide * (far ? .3 : 1), hy = this.y + (far ? 1.62 : 1.52) - .20 * D_ - this.sink, beam = (side, sn = sy, cs = cy) => { const px = X0 - cs * side, pz = Z0 + sn * side; for (let d = .5; d < L; d += .22) if (this._shut(world, px - sn * cp * d, hy - sp * d, pz - cs * cp * d, p, cars)) return Math.max(lerp(.55, .14, this.over), d - .32); return L; };
       const w = (far ? 0 : tall ? .2 : .34) * (1 - D_ * .6); let free = beam(w * this.side); if (w && free < L * .72) { const o = beam(-w * Math.sign(this.want_ ?? 1)); if (o > free + .5) this.want_ = -(this.want_ ?? 1); } this.side = damp(this.side, this.want_ ?? 1, 6, dt); // over the right shoulder, or the left one where something is in the way
-      this.len = this.len ? damp(this.len, free, free < this.len ? 26 : 3.2, dt) : free; const D = this.len, tight = 1 - smooth(.7, 1.6, D), W_ = w * this.side * (1 - .6 * this.over), px = X0 - cy * W_, pz = Z0 + sy * W_; let X = px - sy * cp * D, Y = hy - sp * D, Z = pz - cy * cp * D; this.over = damp(this.over, tight > 0 && (!this._shut(world, X, Y + .6, Z, p, cars) || this._shut(world, X, Y, Z, p, cars)) ? tight : 0, 7, dt); Y += .5 * this.over; /* with a wall or a van right behind them, it looks over their head */ const g = world.ground(X, Z, Math.max(Y, p.y) + .3, this._g ||= {}).y, wl = world.waterLevel(X, Z); if (Y < g + .28) Y = g + .28; if (Y < wl + .25) Y = wl + .25;
+      this.len = this.len ? damp(this.len, free, free < this.len ? 26 : 3.2, dt) : free; const D = this.len, tight = 1 - smooth(.7, 1.6, D), W_ = w * this.side * (1 - .6 * this.over), px = X0 - cy * W_, pz = Z0 + sy * W_; let X = px - sy * cp * D, Y = hy - sp * D, Z = pz - cy * cp * D; this.over = damp(this.over, tight > 0 && (!this._shut(world, X, Y + .6, Z, p, cars) || this._shut(world, X, Y, Z, p, cars)) ? tight : 0, 7, dt); Y += .5 * this.over; /* with a wall or a van right behind them, it looks over their head */ const g = world.ground(X, Z, Math.max(Y, p.y) + .3, this._g ||= {}).y, wl = world.waterLevel(X, Z, p.y + .5); if (Y < g + .28) Y = g + .28; if (Y < wl + .25) Y = wl + .25;
       let up = 0; const see = p.y + 1.15, look = !p.seq && !p.sat; for (const e of cars) { const H = e.spec.dims.height, top = e.car.p[1] - e.car.k.h + H; if (H >= 1.95) continue; const d = reach(e, X, Z).d; if (d < .55) up = Math.max(up, (top + lerp(.36, .8, smooth(1.2, 1.7, H)) - Y) * (1 - smooth(.1, .55, d))); if (look && top > see && d < 4) for (let i = 4; i < 20; i++) { const t = i / 20; if (reach(e, lerp(p.x, X, t), lerp(p.z, Z, t)).d < .05) { up = Math.max(up, Math.min(top + 1.55, see + (top + .08 - see) / t) - Y); break; } } } /* the car between them must not hide the walker */ this.lift = damp(this.lift, Math.max(0, up), up > this.lift ? 12 : 4, dt); if (p.sat || this.seat) this._seated(dt, p, world, a => { const s = Math.sin(a), c = Math.cos(a), side = w * this.side, l = beam(side, s, c); if (l > L * .75) for (let i = 1; i < 12; i++) { const t = i / 12, d = l * t; if (this._shut(world, p.x - (s * cp * l + c * side) * t, p.y + .5 + (hy - sp * l - p.y - .5) * t, p.z - (c * cp * l - s * side) * t, p, cars)) return Math.min(.5, d / L); } return l / L; }); Y += this.lift; // over the roof of a car, never through it, and the higher the car, the more it looks down
-      out.x = X; out.y = Y; out.z = Z; out.tx = px + sy * cp * 6; out.ty = hy + sp * 6 + .05 - this.lift * .85 - this.over * .5; out.tz = pz + cy * cp * 6; if (p.v > 3.4) out.fov += 3 * smooth(3.4, 6, p.v);
+      out.x = X; out.y = Y; out.z = Z; world.tunnels?.hold(out, p, .3); out.tx = px + sy * cp * 6; out.ty = hy + sp * 6 + .05 - this.lift * .85 - this.over * .5; out.tz = pz + cy * cp * 6; if (p.v > 3.4) out.fov += 3 * smooth(3.4, 6, p.v);
     }
     this.blend(dt, out); return out;
   }
@@ -307,6 +307,6 @@ export class FootCam {
   _shut(w, x, y, z, p, cars) {
     for (const id of cells(w.boxCells, x, z, 32, .25)) { const B = w.boxes[id]; if (y > B.y + B.h + .15 || y < B.y || B.hx + B.hz < .9) continue; const dx = x - B.x, dz = z - B.z; if (Math.abs(dx * B.c - dz * B.s) < B.hx + .22 && Math.abs(dx * B.s + dz * B.c) < B.hz + .22) return true; }
     for (const e of cars) { const H = e.spec.dims.height; if ((H >= 1.95 || p.sat) && y < e.car.p[1] - e.car.k.h + H + .2 && reach(e, x, z).d < .2) return true; const t = e.trailer; if (t && Math.abs(x - t.p[0]) < 9 && Math.abs(z - t.p[2]) < 9 && reach({ car: t }, x, z).d < .2 && y < t.p[1] - t.k.h + 4) return true; }
-    return !!w.summit?.near(x, z) && w.summit.hides(x, y, z) || w.terrain(x, z) > y - .15 && w.ground(x, z, Math.max(y, p.y) + .3, this._h ||= {}).y > y - .15;
+    return !!w.summit?.near(x, z) && w.summit.hides(x, y, z) || !!w.tunnels?.shut(x, y, z, p.y) || w.terrain(x, z) > y - .15 && w.ground(x, z, Math.max(y, p.y) + .3, this._h ||= {}).y > y - .15;
   }
 }

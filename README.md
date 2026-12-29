@@ -131,6 +131,18 @@ Walk up to a telescope and press the action key. Aim with the walking keys, the 
 
 Brown signs on the quickest way up are placed by `src/world/props.js` from the road graph, so they follow when roads change.
 
+## Tunnels
+
+Three roads run underground: Orrin Tunnel through the mountain, with a cave and a lake halfway, Gull Key Tunnel under the sea, with a stretch of glass, and the Copper Mine. `tools/world/under.py` lays them and cuts the ground open at their mouths (it runs as part of `paint.py`); the rest is built from one plan:
+
+| File | What it does |
+|---|---|
+| `src/world/tunnels.js` | The plan: cross-sections, caves, walls, benches, and the question whether something is inside, on the hill above or in front |
+| `src/render/tunnels.js`, `tubes.js` | Lining, lamps, signs and portals, and the light in there: cars, people and smoke are lit by the lamps they stand under |
+| `src/render/caves.js`, `mine.js`, `reef.js` | Glowworm Cavern, Copper Hall, and the sea around the glass |
+
+Two things can now lie above each other. Whoever asks the world what is at a place says how high they are: `world.ground(x, z, y)`, `world.nearest(x, z, out, y)`, `world.tunnels.in(x, y, z)`.
+
 ## Common changes
 
 - Add a race: one entry in `src/data/events.js`, then run `node tools/test/events.test.mjs 0/1`.
@@ -160,6 +172,8 @@ Brown signs on the quickest way up are placed by `src/world/props.js` from the r
     node tools/test/lookout.mjs           # real key presses at the lookout, alone and with two players
     node tools/test/scope.test.mjs        # every telescope, every sight, and life in the street that is looked at
     node tools/test/scope.mjs             # the same with real key presses, mouse and wheel, alone and with two players
+    node tools/test/tunnels.test.mjs      # "shape" or "drive": room, light, walls and benches below; every kind of vehicle through every tunnel
+    node tools/test/tunnel.mjs            # the same in the real game with real keys, alone and with two players
     node tools/test/foot.test.mjs         # the player on foot everywhere on the island, in and out of every vehicle, on every seat
     node tools/test/foot.mjs              # the same in the real game: keys, gamepad, fingers, two players, saving
 

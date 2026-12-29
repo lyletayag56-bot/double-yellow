@@ -56,8 +56,8 @@ mix(beach, col3(.480, .400, .275) * (1 + n3 * 0.10)[..., None]); mix(beach * sm(
 verge = sm(3.6, 0.4, rd + n3 * 1.6) * (rtype < 3) * land; mix(verge * 0.75, col3(.165, .130, .092)); mix(sm(8, 1, rivd + n3 * 2) * (rivd > -20) * (rivd < 50) * 0.7, col3(.150, .125, .085)); mix((((X > -152) & (X < 905) & (Z > 1426) & (Z < 1852)) * 0.85), col3(.15, .148, .142))
 mix((h < 0.2).astype(float), col3(.33, .29, .20)); far = sm(0.6, -0.4, rd) * (rtype != 3)
 C *= (0.55 + 0.45 * ndi.gaussian_filter(ao, 1.0))[..., None]; Cf = C.copy(); m = far[..., None]; rc = np.where((rtype == 2)[..., None], col3(.20, .150, .100), col3(.075, .074, .072)); C[:] = C * (1 - m) + rc * m
-srgb = lambda c: np.where(c <= .0031308, c * 12.92, 1.055 * np.clip(c, 1e-6, 1) ** (1 / 2.4) - .055); rgb = (np.clip(srgb(C), 0, 1) * 255 + 0.5).astype(np.uint8)
-Image.fromarray(rgb).save(f'{DEST}/ground.webp', quality=90, method=6)
+srgb = lambda c: np.where(c <= .0031308, c * 12.92, 1.055 * np.clip(c, 1e-6, 1) ** (1 / 2.4) - .055); 
+
 grassd = np.clip(1 - rockw * 1.4 - beach * 1.6 - salt * 1.5 - snow * 1.2 - desert * 0.86 - forest * 0.45, 0, 1) * land * sm(0.5, 2.4, rd + n3 * 0.8) * (city < 0.4) * (rivd > 1.2) * np.where(hedge, 0, 1) * np.where(infarm & (crop == 3), 0.05, 1)
 gh = grassd * np.where(infarm & (crop == 1), 1.0, np.where(infarm & (crop == 2), 0.92, np.where(infarm & (crop == 4), 0.62, 0.34 + 0.26 * np.clip(n2 + 0.4, 0, 1)))) * (1 - 0.72 * circ)
 
@@ -140,6 +140,8 @@ def avenue(name, a, b, stp, sp, off, sc=(.9, 1.1)):
         x = p[ii, 0] + s * dd[ii, 1] * (q['hw'] + off) + W / 2; z = p[ii, 1] - s * dd[ii, 0] * (q['hw'] + off) + W / 2; k = (at(rd, x, z) > off - 1.2) & ~at(occm, x, z) & (at(h, x, z) > 2); emit(x[k], z[k], sp, rng.uniform(*sc, k.sum()))
 avenue('Fenn Road', 12, 213, 5, 9, 6.0); avenue('Pan Road', 12, 180, 5, 6, 6.5); avenue('Gull Key Loop', 0, 306, 7, 5, 6.5)
 T = np.concatenate(T); o = np.lexsort(((T[:, 0] // 160), (T[:, 1] // 160))); T = T[o]; print('plants', len(T), {SP[k]: int((T[:, 2] == k).sum()) for k in range(len(SP))})
+# ---- the tunnels, their roads and the airport come last: nothing above moves because of them
+import under; under.apply(globals()); Image.fromarray((np.clip(srgb(C), 0, 1) * 255 + 0.5).astype(np.uint8)).save(f'{DEST}/ground.webp', quality=90, method=6)
 pack.write(f'{DEST}/plants.png', {'x': np.round((T[:, 0] + W / 2) / W * 65535).astype(np.uint16), 'z': np.round((T[:, 1] + W / 2) / W * 65535).astype(np.uint16), 's': T[:, 2].astype(np.uint8), 'c': np.clip(T[:, 3] * 80, 1, 255).astype(np.uint8), 'r': (T[:, 4] * 255).astype(np.uint8)}, {'species': SP})
 
 # ---- export maps
@@ -150,8 +152,8 @@ half = lambda a: a.reshape(1024, 2, 1024, 2).mean((1, 3)); dirt = np.clip(verge 
 print('splat', pack.write(f'{DEST}/splat.png', {k: (q8(half(a)), 'plane') for k, a in dict(forest=forest, dirt=dirt, sand=beach, desert=desert, salt=salt, snow=snow, red=sm(.25, .6, mesa), crop=fw).items()}, {'size': 1024}))
 R = []; pts = []; off = 0
 for q in roads:
-    p = q['p']; R.append(dict(name=q['name'], title=q['title'], type=q['type'], closed=bool(q['closed']), hw=q['hw'], off=off, n=len(p), attach=[[int(a), b, int(c)] for a, b, c in q['attach']])); pts.append(np.column_stack([p[:, 0], p[:, 2], p[:, 1], q['bankv'], q['bridge']])); off += len(p)
-P = np.concatenate(pts); riv = L('river'); print('roads', pack.write(f'{DEST}/roads.png', {'xyz': (np.round(P[:, :3] * np.array([100, 1000, 100])).astype(np.int32), 3), 'bank': np.round(P[:, 3] * 10000).astype(np.int16), 'bridge': P[:, 4].astype(np.uint8), 'river': (np.round(riv * 100).astype(np.int32), 4)}, {'roads': R}))
+    p = q['p']; R.append(dict(name=q['name'], title=q['title'], type=q['type'], closed=bool(q['closed']), hw=q['hw'], off=off, n=len(p), attach=[[int(a), b, int(c)] for a, b, c in q['attach']])); pts.append(np.column_stack([p[:, 0], p[:, 2], p[:, 1], q['bankv'], q['bridge'], q.get('tube', np.zeros(len(p)))])); off += len(p)
+P = np.concatenate(pts); riv = L('river'); print('roads', pack.write(f'{DEST}/roads.png', {'xyz': (np.round(P[:, :3] * np.array([100, 1000, 100])).astype(np.int32), 3), 'bank': np.round(P[:, 3] * 10000).astype(np.int16), 'bridge': P[:, 4].astype(np.uint8), 'tube': P[:, 5].astype(np.uint8), 'river': (np.round(riv * 100).astype(np.int32), 4)}, {'roads': R}))
 json.dump({'buildings': B, 'lake': {'x': 760, 'z': -640, 'y': 78.0, 'r': 330}, 'city': {'y': CITY_Y, 'x0': -130, 'x1': 790, 'xs': [-60, 90, 210, 330, 450, 570, 720], 'zs': [1120, 1230, 1340, 1450, 1560, 1670, 1790], 'quayZ': 1850, 'quayX': [120, 900]}, 'circuitStart': START, 'summit': {'y': round(TOP['y'], 3), 'line': TOP['line'], 'dome': [round(v, 3) for v in TOP['dome']]}}, open(f'{DEST}/places.json', 'w'), separators=(',', ':'), default=lambda o: o.item())
 im = Image.fromarray((np.clip(srgb(C * 2.2 * (0.35 + 0.95 * np.clip((gx * .55 + gy * .45 + .7) / np.sqrt(slope ** 2 + 1), 0, 1))[..., None]), 0, 1) * 255).astype(np.uint8)); px = np.array(im); w = h < 0; px[w] = (np.array((60, 140, 165)) * (1 - np.clip(-h[w] / 46, 0, 1) * .6)[:, None]).astype(np.uint8); i = ((T[:, 0] + W / 2) / PX).astype(int); j = ((T[:, 1] + W / 2) / PX).astype(int); tc = np.where((T[:, 2] < 13) & (T[:, 2] != 12), 1, 0).astype(bool); px[j[tc], i[tc]] = (px[j[tc], i[tc]] * .45).astype(np.uint8)
 Image.fromarray(px).resize((1000, 1000), Image.LANCZOS).save(f'{OUT}/paint.png'); print('s', round(time.time() - t0, 1))

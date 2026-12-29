@@ -14,7 +14,7 @@ const GRAN = lin(0x8a867d), FLAGS = lin(0x747169), CAPS = lin(0x9d998f), SNOWY =
 const CELL = { name: [0, 0, 16, 2], alt: [0, 2, 8, 1], low: [8, 2, 8, 1], hut: [0, 3, 8, 1], soup: [8, 3, 8, 1], disc: [0, 4, 6, 6], f0: [6, 4, 2, 1.25], f1: [8, 4, 2, 1.25], f2: [10, 4, 2, 1.25], f3: [12, 4, 2, 1.25], f4: [14, 4, 2, 1.25], b0: [6, 5.5, 4, 2.5], b1: [10, 5.5, 2, 2.5], b2: [12, 5.5, 2, 2.5], b3: [14, 5.5, 2, 2.5], menu: [6, 8, 2, 3], end: [8, 8, 4, 1], dome: [12, 8, 4, 1], N: [8, 9, 1, 1], E: [9, 9, 1, 1], S: [10, 9, 1, 1], W: [11, 9, 1, 1] };
 
 /** Collects faces. Corners run anticlockwise seen from the front. */
-class Bag {
+export class Bag {
   constructor() { this.p = []; this.n = []; this.u = []; this.c = []; this.m = []; this.ix = []; }
   vert(p, n, u, c, m) { this.p.push(p[0], p[1], p[2]); this.n.push(n[0], n[1], n[2]); this.u.push(u[0], u[1]); this.c.push(c[0], c[1], c[2]); this.m.push(m[0], m[1], m[2], m[3] || 0); return this.p.length / 3 - 1; }
   quad(P, c, m, uv, N) { let n = N; if (!n) { const [a, b, , d] = P, u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [d[0] - a[0], d[1] - a[1], d[2] - a[2]]; n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]]; const l = Math.hypot(...n) || 1; n = n.map(q => q / l); } const k = P.map((p, i) => this.vert(p, Array.isArray(n[0]) ? n[i] : n, uv ? uv[i] : flat(p, Array.isArray(n[0]) ? n[i] : n), c, m)); this.ix.push(k[0], k[1], k[2], k[0], k[2], k[3]); }

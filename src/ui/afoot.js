@@ -35,7 +35,7 @@ export class Afoot {
     const g = this.g, e = p.e, w = this._walker(p), s = w.exit(e); if (!s) { p.hud.message(`No room to get ${e.car.k.bike ? 'off' : 'out'}`, `Move the ${what(e)} a little and try again`, '', 2600); g.audio.play('ui_error'); return false; }
     const v = p.v, cut = !['chase', 'far'].includes(CAMS[p.cam.mode]); this._empty(p); const f = this._on(p, w); w.leave(e, s); f.cam.start(s.side ? w.seq.cam.turn : Math.atan2(v.tx - v.x, v.tz - v.z), cut ? null : v, GLIDE); if (cut) p.cut = true; p.glide = null; g.input.rumble(p.i, .1, .25, 70); f.tell = true; return true;
   }
-  _walker(p) { const g = this.g; return new Walker(g.world, { lot: g.lot, cars: () => g.sim.cars, folk: () => this.all, seats: (x, z, r, w) => g.folk.seats(x, z, r, w), seed: 11 + p.i * 6, id: -1 - p.i }); }
+  _walker(p) { const g = this.g; return new Walker(g.world, { lot: g.lot, cars: () => g.sim.cars, folk: () => this.all, seats: (x, z, r, w) => [...g.folk.seats(x, z, r, w), ...(g.world.tunnels?.places(x, w.y, z, r, o => g.folk.taken(o, w)) || [])], seed: 11 + p.i * 6, id: -1 - p.i }); }
   _empty(p) { const g = this.g, e = p.e; if (!e.empty) new Empty(e); e.vis.rider = false; g.sim.hist = []; p.flow.reset(); p.zone = p.ramp = p.exit = null; }
   /** From here on this player walks. */
   _on(p, w) {
@@ -92,7 +92,7 @@ export class Afoot {
   _where(p) { p.hud.message(`Your ${what(p.e)} is ${this.far(this.dist(p))} away`, 'Follow the blue sign. The pause menu can bring it here.', 'blue', 3000); }
   /** Put the vehicle on the walker's side of the nearest road. Gives how far away that is. */
   fetch(p) {
-    const g = this.g, { x, z } = p.foot.w, e = p.e, k = g.world.closestEdge(x, z), r = k.e.r, s0 = r.s[k.e.i0], len = k.e.len, m = Math.min(16, len * .3), long = e.trailer ? 16 : 0, near = r.point(s0 + k.s, 0), side = (x - near.x) * near.tz - (z - near.z) * near.tx > 0 ? 1 : -1; let best = null;
+    const g = this.g, { x, y, z } = p.foot.w, e = p.e, k = g.world.closestEdge(x, z, y), r = k.e.r, s0 = r.s[k.e.i0], len = k.e.len, m = Math.min(16, len * .3), long = e.trailer ? 16 : 0, near = r.point(s0 + k.s, 0), side = (x - near.x) * near.tz - (z - near.z) * near.tx > 0 ? 1 : -1; let best = null;
     for (const d of [7, -7, 12, -12, 18, -18, 26, -26, 38, -38, 55, -55]) { const s = clamp(k.s + d, m, len - m), q = r.point(s0 + s, 0), a = r.hw * .5 * side, X = q.x + q.tz * a, Z = q.z - q.tx * a, y = g.world.ground(X, Z, q.y + 2, this._o ||= {}).y; const o = { X, Z, y: q.y + 2, yaw: Math.atan2(-q.tx * side, -q.tz * side), d: hypot2(X - x, Z - z) }; if (o.d < e.car.k.hz + 1.2) continue; best ||= o; if (Math.abs(y - q.y) < 2 && !g.lot.taken(X, Z, 1.6) && !g.sim.cars.some(o => o !== e && hypot2(o.car.p[0] - X, o.car.p[2] - Z) < o.car.k.hz + e.car.k.hz + 2 + long)) { best = o; break; } }
     if (!best) return NaN; g.sim.place(e, best.X, best.Z, best.yaw, best.y); e.empty?.wake(); return best.d;
   }

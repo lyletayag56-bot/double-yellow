@@ -37,12 +37,12 @@ export class Summit {
     return p < STEPS.run && a < T.a && Math.abs(b - T.b) < STEPS.hw ? this.y + T.lift * (1 - p / STEPS.run) : this.y;
   }
   /** Nobody on foot steps over the parapet. */
-  off(x, z, r) { if (!this.near(x, z, 8)) return false; const dx = x - OX, dz = z - OZ, a = dx * C - dz * S, b = dx * S + dz * C; if (a < -50) { const u = this.across(a, b); if (Math.abs(u) < GATE - 1) return false; } return this.edge(a, b) > -r - .12 && this.plinth(a, b) > -r - .12; }
+  off(x, z, r, y = this.y) { if (!this.near(x, z, 8) || y < this.y - 60) return false; /* a tunnel runs through the mountain far below */ const dx = x - OX, dz = z - OZ, a = dx * C - dz * S, b = dx * S + dz * C; if (a < -50) { const u = this.across(a, b); if (Math.abs(u) < GATE - 1) return false; } return this.edge(a, b) > -r - .12 && this.plinth(a, b) > -r - .12; }
   /** Metres to the left of the road's centre line, near the gate. */
   across(a, b) { const i = this.end, R = this.road, [x, z] = this.at(a, b); return (x - R.x[i]) * R.tz[i] - (z - R.z[i]) * R.tx[i]; }
 
   /** Inside the hut, the observatory or the mast? */
-  hides(x, y, z) { if (y > this.y + 24) return false; const [a, b] = this.local(x, z), T = this.dome, h = y - this.y; return (hypot2(a - T.a, b - T.b) < 6.9 && h < T.lift + 5.2 + Math.sqrt(Math.max(0, 47 - (a - T.a) ** 2 - (b - T.b) ** 2))) || (Math.abs(a - HUT.a) < HUT.hx + .6 && Math.abs(b - HUT.b) < HUT.hz + 2.6 && h < 5.4); }
+  hides(x, y, z) { if (y > this.y + 24 || y < this.y - 60) return false; const [a, b] = this.local(x, z), T = this.dome, h = y - this.y; return (hypot2(a - T.a, b - T.b) < 6.9 && h < T.lift + 5.2 + Math.sqrt(Math.max(0, 47 - (a - T.a) ** 2 - (b - T.b) ** 2))) || (Math.abs(a - HUT.a) < HUT.hx + .6 && Math.abs(b - HUT.b) < HUT.hz + 2.6 && h < 5.4); }
   /** What there is to see from here, for the brass table and for the names in the view: { t, x, z, up }, up is how high above the ground the name points. */
   places() {
     const on = (n, i, x, z) => { const r = this.w.byName[n]; return r ? { x: r.x[i], z: r.z[i] } : { x, z }; };

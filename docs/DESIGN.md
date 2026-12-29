@@ -9,6 +9,7 @@ Sorrel Island closes its roads for six weeks every summer for the Double Yellow,
 Places: Port Lantern (harbour city, south), Whisper Wood (forest, east), Kettle Lake, Mount Orrin (snow peak, north),
 Amber Mesa (dry canyon, west), The Pan (salt flat and airfield), Fennimore (farm village, centre),
 Gull Key (islet reached by the Longspan Bridge).
+Underground: Orrin Tunnel with Glowworm Cavern, Gull Key Tunnel with the Reef Window, the Copper Mine with Copper Hall.
 People: Mags (garage owner), Dez (radio host, stunt coordinator), Ines (rally co-driver),
 Tobias (collector hunting lost cars), Juno (night-race organiser).
 
