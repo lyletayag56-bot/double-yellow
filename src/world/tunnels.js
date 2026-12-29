@@ -93,6 +93,8 @@ export class Tunnels {
     for (const s of [1, -1]) { const [px, pz] = at((w + 1.5) * s, .5); W.addBox({ x: px, z: pz, yaw, hx: 1.45, hz: 1.1, y: y - 1, h: CAP + 1.6, kind: 'stone' }); }
     M.rail = []; if (T.B.up) for (let u = -14; u <= 14; u += 3.5) { const [px, pz] = at(u, 4.8); M.rail.push([px, W.terrain(px, pz), pz]); } for (let i = 0; i < M.rail.length - 1; i++) { const [a, b] = [M.rail[i], M.rail[i + 1]]; W.addWall(a[0], a[2], b[0], b[2], Math.min(a[1], b[1]), 1.1, 'rail'); }
   }
+  /** Points all over the places where the ground is cut open for the ways in. */
+  open() { const o = []; for (const M of this.mouths) for (let a = -2; a <= 18; a += 2) for (let W = M.T.B.wall + 2, u = -W; u <= W; u += 2) o.push([M.x + M.dz * u + M.dx * a, M.z - M.dx * u + M.dz * a]); return o; }
   /** Everything a renderer needs to know about the way things look from here: the tunnel nearest to a camera and the place along it, also from outside, or null when all of them are more than far metres away. a is negative in front of a mouth. */
   frame(x, y, z, far = 320, o = {}) {
     const q = this.in(x, y, z, this._r ||= {}); if (q) { o.T = q.T; o.s = q.s; o.u = q.u; o.a = q.a; o.i = q.i; o.t = q.t; o.y = q.y; o.in = true; o.M = this.mouths.find(m => m.T === q.T && Math.abs(m.s - q.s) <= q.a + .01); return o; }

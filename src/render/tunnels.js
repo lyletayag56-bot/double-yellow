@@ -137,6 +137,7 @@ function portal(G, M) {
   const E = .16, A = .78, line = [[W, -1.0], ...Array.from({ length: n + 1 }, (_, i) => arch(i / n * Math.PI)), [-W, -1.0]], nor = line.map(([u, h], i) => { if (h <= B.side + .001) return [u > 0 ? -1 : 1, 0]; const x = -u / (W * W), y = -(h - B.side) / (B.top - B.side) ** 2, l = hypot2(x, y); return [x / l, y / l]; });
   for (let i = 0, v = 0; i < line.length - 1; i++) { const [a, b] = [line[i], line[i + 1]], [na, nb] = [nor[i], nor[i + 1]], l = hypot2(b[0] - a[0], b[1] - a[1]), o = (p, m, e) => [p[0] - m[0] * e, p[1] - m[1] * e], a1 = o(a, na, A), b1 = o(b, nb, A), z = F - E, uv = [[v, 0], [v + l, 0], [v + l, A], [v, A]];
     G.quad([P(...a, z), P(...b, z), P(...b1, z), P(...a1, z)], gull ? SEA : GRAN.map(c => c * 1.18), ring, uv, out); G.quad([P(...a1, z), P(...b1, z), P(...b1, F), P(...a1, F)], C, ring, [[v, 0], [v + l, 0], [v + l, E], [v, E]], [na, na, nb, nb].map((m, j) => [-(j === 1 || j === 2 ? nb : na)[0], -(j === 1 || j === 2 ? nb : na)[1], 0])); G.quad([P(...a, z), P(...b, z), P(...b, .05), P(...a, .05)], C, ring, [[v, 0], [v + l, 0], [v + l, E + .67], [v, E + .67]], [na, nb, nb, na].map(m => [m[0], m[1], 0])); v += l; }
+  if (B.up) for (const d of [1, -1]) face(P(B.kerb * d, -.05, .01), P((W + .02) * d, -.05, .01), P((W + .02) * d, B.up, .01), P(B.kerb * d, B.up, .01), PATHC, [.8, 0, K.SMOOTH, 0], out); // here the raised path begins
   // pillars, cornice, the slab behind it
   const bx = (u, h, a, w, t, l, c, m) => G.box(u, h, M.s + q * a, w, t, l, 0, c, m); for (const d of [1, -1]) { bx(12.4 * d, -1.4, .2, 2.1, CAP + 1.4, 2.4, C, k); bx(12.4 * d, CAP - .02, .2, 2.5, .34, 2.8, C, [.7, 0, K.SMOOTH, 0]); bx(12.4 * d, CAP + .32, .2, 1.5, .5, 1.8, C, k); }
   bx(0, CAP - .30, -.35, X * 2, .30, .95, gull ? SEA : C, [.7, 0, K.SMOOTH, 0]); bx(0, CAP, -.30, X * 2, .62, .50, C, k); G.quad([P(-X, CAP, F), P(X, CAP, F), P(X, CAP, 4.6), P(-X, CAP, 4.6)], C, [.9, 0, K.SMOOTH, 0], [[-X, 0], [X, 0], [X, 5], [-X, 5]], [0, 1, 0]);
@@ -148,7 +149,7 @@ function portal(G, M) {
 }
 
 export class TunnelView {
-  constructor(engine, world) { this.e = engine; this.w = world; this.group = new THREE.Group(); this.shadow = new THREE.Group(); this.sets = []; this.F = [{}, {}, {}]; this.dug = [0, 0, 0]; }
+  constructor(engine, world) { this.e = engine; this.w = world; this.group = new THREE.Group(); this.shadow = new THREE.Group(); this.sets = []; this.F = [{}, {}, {}]; this.dug = [0, 0, 0]; this.below = true; }
   async init() {
     const e = this.e, w = this.w, tex = await drawSheet(w), base = { uDetC: { value: e.tex.detC }, uDetN: { value: e.tex.detN }, uSheet: { value: tex } }; U.uHgt.value = e.terrain.height.value;
     for (const T of w.tunnels.list) {

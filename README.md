@@ -192,6 +192,16 @@ Your vehicle comes along and waits in the car park. Nell, who flies the hopper, 
 
 The ground is levelled by `tools/world/under.py`, which holds the same numbers as the plan.
 
+## Leaving out what nobody can see
+
+A street hides most of a city. Before each picture `src/render/occlude.js` walks outwards from the camera in 512 directions and notes, for every distance, how steep a line of sight may be and still end in the ground or in a house. Whatever stays below that line is not drawn: blocks of houses, stretches of road, land, woods, grass, traffic lights, parked cars, traffic, people, and their shadows if those are out of sight too. Each player has a line of their own, it is worked out anew for every picture (under a millisecond), so nothing shows up late, and wherever it is not sure the thing is drawn.
+
+Press **F3** for the frame rate and the number of things left out. Press it again to have them drawn after all and compare, and a third time to put it away.
+
+What is solid and stands on the ground hides things by itself if it is built with `_box` in `structures.js`. Anything a system adds to the scene is left out when it is hidden; set `below` on a system whose things lie under the ground, and give a mesh its true `boundingBox` if its shader moves the corners. Do not put two things that stand far apart into one mesh: its box would reach across everything between them.
+
+Everything in the scene is put in its place once a frame, right after the systems' `update`. Whoever writes into a `.matrix` by hand there sets `matrixWorldNeedsUpdate`; whoever moves something later, in `view`, calls `updateMatrixWorld` on it.
+
 ## Common changes
 
 - Add a race: one entry in `src/data/events.js`, then run `node tools/test/events.test.mjs 0/1`.
@@ -227,6 +237,8 @@ The ground is levelled by `tools/world/under.py`, which holds the same numbers a
     node tools/test/ride.mjs              # riding along and Nell's jobs in the real game: keys, two players, fingers
     node tools/test/foot.test.mjs         # the player on foot everywhere on the island, in and out of every vehicle, on every seat
     node tools/test/foot.mjs              # the same in the real game: keys, gamepad, fingers, two players, saving
+    node tools/test/occlude.test.mjs 260 7         # cameras, seed: is everything that is left out really hidden?
+    node tools/test/hidden.mjs            # the same in the real game: every picture drawn with and without the hidden things must be the same
 
 Append `?q=low`, `medium`, `high` or `ultra` to the address to force a graphics level.
 

@@ -1,6 +1,7 @@
-// Road surfaces: one ribbon mesh per map cell, lane paint and wear drawn analytically in metres.
+// Road surfaces: ribbons of about a hundred metres, all in one mesh, lane paint and wear drawn analytically in metres.
 import * as THREE from 'three';
 import { mat, GLSL_WETMIRROR } from './shared.js';
+import { Pieces } from './pieces.js';
 import { GLSL_GROUND } from './terrain.js';
 import { lerp, hypot2 } from '../core/math.js';
 import { cityY, citySlope, inCity } from '../world/hill.js';
@@ -16,7 +17,7 @@ function refine(r) {
 }
 
 export function buildRoads(world, tex) {
-  const cells = new Map(), under = new Map(), C = 640, city = world.city;
+  const all = { p: [], n: [], uv: [], f: [] }, parts = [], under = new Map(), city = world.city;
   for (const r0 of world.roads) {
     const r = refine(r0), n = r.closed ? r.n : r.n - 1, T = TYPE[r.type], open = new Float32Array(r.n * 2).fill(1), cut = new Uint8Array(r.n);
     // edge lines stop where a side road joins
@@ -27,7 +28,7 @@ export function buildRoads(world, tex) {
     const minor = !r.closed && r.type !== 'street' && r.type !== 'runway', ends = {}; if (minor) for (const e of [0, r.n - 1]) { const nd = world.nodes.find(q => q.on.some(o => o.r === r0 && o.i * 2 === e) && q.major && q.major !== r0); if (nd) ends[e] = nd; }
     const ends_ = r0.tu ? [r0.t0 * r.K, r0.t1 * r.K] : []; /* what runs underground is drawn on its own */
     for (let a = 0, b; a < n; a = b) {
-      b = Math.min(n, a + 48, ...ends_.filter(q => q > a)); const dug = r.dug(a), key = dug ? r0.T.k * 100 + ((a - ends_[0]) / 96 | 0) : Math.floor(r.x[a] / C) * 100 + Math.floor(r.z[a] / C), set = dug ? under : cells; let c = set.get(key); if (!c) set.set(key, c = { p: [], n: [], uv: [], f: [], ix: [], far: [], t: [], T: r0.T }); const base = c.p.length / 3, COL = 9;
+      b = Math.min(n, a + 48, ...ends_.filter(q => q > a)); const dug = r.dug(a), key = dug ? r0.T.k * 100 + ((a - ends_[0]) / 96 | 0) : 0; let c = dug ? under.get(key) : { ...all, ix: [], far: [] }; if (!c) under.set(key, c = { p: [], n: [], uv: [], f: [], ix: [], far: [], t: [], T: r0.T }); const base = c.p.length / 3, COL = 9;
       for (let q = a; q <= b; q++) {
         const i = q % r.n, wl = r.wl[i], wr = r.wr[i], deck = r.br[i] || dug; let lx = r.tz[i], lz = -r.tx[i], sh = 1; const s = q >= r.n ? r.length : r.s[i];
         // the end of a side road lines up with the edge of the road it meets
@@ -38,6 +39,7 @@ export function buildRoads(world, tex) {
       }
       for (let q = 0; q < b - a; q++) { if (cut[(a + q) % r.n] || cut[(a + q + 1) % r.n]) continue; for (let m = 0; m < COL - 1; m++) { const o = base + q * COL + m; c.ix.push(o, o + 1, o + COL, o + 1, o + COL + 1, o + COL); } }
       for (let q = 0; q < b - a;) { let k = 0; while (k < 4 && q + k < b - a && !cut[(a + q + k) % r.n] && !cut[(a + q + k + 1) % r.n]) k++; for (let m = 0; k && m < COL - 1; m += 2) { const o = base + q * COL + m, e = o + k * COL; c.far.push(o, o + 2, e, o + 2, e + 2, e); } q += k || 1; } // from a distance: every fourth cross-section and every other column
+      if (!dug && c.ix.length) { const B = [1e9, 1e9, 1e9, -1e9, -1e9, -1e9]; for (let i = base * 3; i < c.p.length; i++) { const v = c.p[i], j = i % 3; if (v < B[j]) B[j] = v; if (v > B[j + 3]) B[j + 3] = v; } parts.push({ i: c.ix, far: c.far, b: B }); }
     }
   }
   const make = T => mat({ alphaToCoverage: true, uniforms: { uDetC: { value: tex.detC }, uDetN: { value: tex.detN }, ...(T && styleOf(T)) }, side: THREE.DoubleSide, tube: T && 'own',
@@ -63,9 +65,9 @@ export function buildRoads(world, tex) {
       }
       if (vI.z > .5) cov = 1.0; if (cov < .05) discard; vec3 N = normalize(Ng + vec3(n.r - .5, 0, n.g - .5) * mix(1.1, 1.5, step(1.5, vT) * step(vT, 2.5)) * smoothstep(140.0, 15.0, dist)); Surf S = surf(alb, N, rough); S.Ng = Ng; S.ao = .62 + .55 * c.g; S.ao = min(S.ao, 1.0); S.rough *= 1.0 - .30 * gDug * step(vT, 1.5); wetten(S, vW, por * (1.0 - paint * .6), 1.0 - .4 * step(1.5, vT) * step(vT, 2.5)); if (kSnow > .01) { float far = smoothstep(.22, 1.1, fwidth(u)), on = smoothstep(hw + .1, hw - .5, au), k = .40 * far * on * kSnow; vec3 own = S.alb; snowWorn(S, vW, max(.14, smoothstep(.08, .85, trk) * (.66 + .36 * smoothstep(.2, .8, vnoise(vec2(u * .31 + 9.0, s * .023))))) * on * (1.0 - far)); S.alb = mix(S.alb, own, k); S.alb *= 1.0 - .20 * on * gSnow; /* pressed snow is greyer than the fields */ if (dist < 140.0) { /* the plough has left a low bank along both sides */ vec3 px = dFdx(vW), py = dFdy(vW); vec2 g = vec2(dFdx(au), dFdy(au)); float dt = px.x * py.z - px.z * py.x, e = au - hw - .62 - (vnoise(vec2(s * .35, u)) - .5) * .5; if (abs(dt) > 1e-9) { vec2 gu = vec2(g.x * py.z - g.y * px.z, g.y * px.x - g.x * py.x) / dt; S.N = normalize(S.N + vec3(gu.x, 0, gu.y) * e * exp(-e * e * 6.0) * 2.6 * gSnow * smoothstep(140.0, 60.0, dist)); S.ao *= 1.0 - .34 * exp(-pow((au - hw + .12) * 3.2, 2.0)) * gSnow; } } gSnow *= 1.0 - k; paint *= 1.0 - gSnow; } /* from afar the wheel tracks blend into one grey */ S.ao *= carAO(vW); wetMirror(S, vW, V, dist); if (uNight > .02) S.alb = mix(S.alb, S.alb * 1.5, paint * uNight);
       oCol = vec4(fogged(shade(S, vW, V, sunVis(vW, Ng)), vW), cov); }` });
-  const material = make(null), g = new THREE.Group(), L = []; g.dug = []; /* the pieces inside tunnels: src/render/tunnels.js says when they show */
+  const material = make(null), g = new THREE.Group(); g.dug = []; /* the pieces inside tunnels: src/render/tunnels.js says when they show */
   const mats = new Map(); for (const c of under.values()) { const q = new THREE.BufferGeometry(); for (const [k, a, s] of [['position', c.p, 3], ['normal', c.n, 3], ['aUv', c.uv, 2], ['aRoad', c.f, 4], ['aT', c.t, 2]]) q.setAttribute(k, new THREE.Float32BufferAttribute(a, s)); q.setIndex(c.ix); q.computeBoundingSphere(); if (!mats.has(c.T)) mats.set(c.T, make(c.T)); const m = new THREE.Mesh(q, mats.get(c.T)); m.matrixAutoUpdate = false; m.renderOrder = 10; m.visible = false; g.add(m); g.dug.push([c.T, m]); }
-  for (const c of cells.values()) { const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(c.p, 3)); q.setAttribute('normal', new THREE.Float32BufferAttribute(c.n, 3)); q.setAttribute('aUv', new THREE.Float32BufferAttribute(c.uv, 2)); q.setAttribute('aRoad', new THREE.Float32BufferAttribute(c.f, 4)); q.setIndex(c.ix); q.computeBoundingSphere(); q.computeBoundingBox(); const w = new THREE.BufferGeometry(); for (const k in q.attributes) w.setAttribute(k, q.attributes[k]); w.setIndex(c.far); w.boundingSphere = q.boundingSphere; const M = [q, w].map(x => { const m = new THREE.Mesh(x, material); m.matrixAutoUpdate = false; m.renderOrder = 10; g.add(m); return m; }); M[1].visible = false; L.push([q.boundingBox, M]); } g.material = material;
-  /** Full detail for the pieces within d metres of the camera. */
-  g.look = (c, d) => { for (const [b, M] of L) { const n = Math.hypot(Math.max(b.min.x - c.x, c.x - b.max.x, 0), Math.max(b.min.z - c.z, c.z - b.max.z, 0)) < d; M[0].visible = n; M[1].visible = !n; } }; return g;
+  const q = new THREE.BufferGeometry(); for (const [k, a, s] of [['position', all.p, 3], ['normal', all.n, 3], ['aUv', all.uv, 2], ['aRoad', all.f, 4]]) q.setAttribute(k, new THREE.Float32BufferAttribute(a, s)); const m = g.open = new Pieces(q, material, parts, { gap: 0 }); m.renderOrder = 10; g.add(m); g.material = material;
+  /** The roads one camera sees, in full detail within d metres. occ: its horizon, or null. */
+  g.look = (c, d, fr, occ = null) => { m.pick(c, fr, occ, 1e9, 0, d); }; return g;
 }
