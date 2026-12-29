@@ -26,6 +26,7 @@ Then open http://localhost:8080. Any static web server works.
 | `src/ui/`, `src/audio/` | Interface and sound |
 | `tools/world`, `tools/cars`, `tools/tex` | Generators that made the island, cars and textures |
 | `tools/audio` | Prepares the songs for the radio, and tests the sound |
+| `tools/shops` | Draws the sheet with all signs, badges, menus and goods of the shops |
 | `tools/test/` | Automated tests |
 
 ## Driver's seat
@@ -126,9 +127,37 @@ Every car, van and lorry has a door and a seat on the right for the passenger. O
 
 The people come from `node tools/people/build.mjs all`: `assets/people.png` for everybody, `assets/figure.png` with the same parts in two and a half times the detail for the players. Settings > Graphics > People sets how many there are.
 
+## The phone, rides and deliveries
+
+Everybody has a phone. On foot it is pulled out and held in the hand, in a vehicle it sits in a holder beside the wheel (on a motorbike, on the handlebars), and in both places its screen is live. It shows the way, turn by turn, and has apps for work, maps, messages, money, the car, the radio, the weather and photos.
+
+| | Player 1 | Player 2 | Gamepad |
+|---|---|---|---|
+| Take it out, go back | V | `=` | D-pad up, B |
+| Move around on it | Q and E | `[` and `]` | D-pad |
+| Choose | F | Enter | A |
+
+Alone, the arrow keys, Enter, Backspace, Esc and the mouse work as well; on a touch screen, tap it. On foot, "Put it away" on the first page puts it into the pocket until it is taken out again.
+
+**Hop In** is for driving people. Go on duty, accept somebody, stop beside them, and take them where they want to go. They get in by themselves, talk, and have moods: gentle ones, ones in a hurry, ones who want to go sideways. **Hot Bag** is for food and groceries. The bag stands on the yellow shelf in the shop; carry it to the car and to the customer's front door before it gets cold. Both pay more at night, in bad weather, for good ratings and for several good jobs in a row. In two-player games both can work at the same time, and either can carry a bag for the other.
+
+There are 27 restaurants, cafés, stores and filling stations one can walk into, and 296 front doors that open.
+
+| File | What it does |
+|---|---|
+| `src/data/shops.js`, `src/world/shops.js`, `src/render/shops.js` | The shops: brands and branches, their rooms, how they are drawn. The signs come from one sheet, `node tools/shops/sheet.mjs`. |
+| `src/world/homes.js`, `src/render/homes.js` | Front doors, halls and garden paths of all houses |
+| `src/game/addresses.js` | Where people live, work and meet, the kerb in front of it and the way to the door |
+| `src/data/jobs.js`, `src/game/jobs.js` | What passengers and customers are like and say; what is offered, moods, warm food, pay, ratings, ranks. Nothing is drawn here. |
+| `src/ui/jobs.js` | The people and bags out on the island, and what a player can do with them |
+| `src/ui/phone.js`, `phonekit.js`, `phoneapps.js`, `nav.js` | The phone: keys, selection and notes; what pages are drawn with; the apps; directions and maps |
+| `src/render/handy.js` | The phone in a hand or a holder, and the paper bags. `place()` finds the spot for the holder in each cabin. |
+
+`node tools/test/jobs.test.mjs` checks the rules and walks to every front door, `node tools/test/shops.test.mjs` walks through every shop, and `node tools/test/phone.mjs` plays all of it with real keys, a gamepad and fingers.
+
 ## Time and weather
 
-Press T while driving (D-pad up on a gamepad). Drag the sun along the day, pick one of eight kinds of weather or let it change by itself, and set how fast the clock runs. Races follow what you chose, unless the event's page asks for something else. What you change during a race lasts until that race is over.
+Press T while driving (hold the D-pad up on a gamepad), or use the weather app on the phone. Drag the sun along the day, pick one of eight kinds of weather or let it change by itself, and set how fast the clock runs. Races follow what you chose, unless the event's page asks for something else. What you change during a race lasts until that race is over.
 
 | File | What it does |
 |---|---|
@@ -255,6 +284,9 @@ Everything in the scene is put in its place once a frame, right after the system
     node tools/test/wardrobe.mjs          # the wardrobe in the real game: keys, mouse, gamepad, fingers, two players
     node tools/test/foot.test.mjs         # the player on foot everywhere on the island, in and out of every vehicle, on every seat
     node tools/test/foot.mjs              # the same in the real game: keys, gamepad, fingers, two players, saving
+    node tools/test/shops.test.mjs        # every shop: in by the door, to the shelf and back, seats, staff, the camera inside
+    node tools/test/jobs.test.mjs         # "offers", "ride", "food", "pay" or "homes": what the apps offer, moods, warm food, pay, and the way to every front door
+    node tools/test/phone.mjs             # the phone, rides and deliveries in the real game: keys, two players, gamepad, fingers
     node tools/test/occlude.test.mjs 260 7         # cameras, seed: is everything that is left out really hidden?
     node tools/test/hidden.mjs            # the same in the real game: every picture drawn with and without the hidden things must be the same
 

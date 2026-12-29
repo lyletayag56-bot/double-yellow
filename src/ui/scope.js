@@ -11,7 +11,7 @@ const DIP = .24, EACH = 500, ALL = { cr: 25000, stripes: 3 }, NORMAL = Math.tan(
 export class Scopes {
   constructor(game) {
     this.g = game; const cv = document.getElementById('view'); cv.addEventListener('wheel', x => {
-      if (game.mode !== 'roam' || game.ui.open || game.busy) return; const P = game.players, M = game.input.mouse, u = x.clientX / innerWidth, v = x.clientY / innerHeight; let i = game.afoot.lock ? M.who : game.rects.findIndex(r => u >= r[0] && u < r[0] + r[2] && v >= r[1] && v < r[1] + r[3]); if (!P[i]?.scope?.lens) i = P.findIndex(p => p.scope?.lens); if (i < 0) return; x.preventDefault(); M.who = i; M.wheel += clamp(-x.deltaY / (x.deltaMode ? 3 : 100), -1.5, 1.5);
+      if (game.mode !== 'roam' || game.ui.open || game.busy) return; const P = game.players, M = game.input.mouse, u = x.clientX / innerWidth, v = x.clientY / innerHeight; let i = game.afoot.lock ? M.who : game.rects.findIndex(r => u >= r[0] && u < r[0] + r[2] && v >= r[1] && v < r[1] + r[3]); if (!P[i]?.scope?.lens && !game.input.phone[i]) i = P.findIndex((p, j) => p.scope?.lens || game.input.phone[j]); if (i < 0) return; x.preventDefault(); M.who = i; M.wheel += clamp(-x.deltaY / (x.deltaMode ? 3 : 100), -1.5, 1.5);
     }, { passive: false });
   }
   get done() { const d = this.g.pf.d; return d.seen ||= []; }

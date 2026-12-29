@@ -21,12 +21,14 @@ export class Pieces extends THREE.Mesh {
     const N = Math.max(1, parts.length * 2 - 1), B = this.B = new Float32Array(N * 6), U = this.U = [0, 1].map(() => [new Uint32Array(N), new Uint32Array(N)]) /* first and last index of each node, in full and plain */, R = this.R = new Int32Array(N), A = this.A = new Uint8Array(N), M = this.M = new Float32Array(N), order = []; let k = 0, len = [0, 0];
     const grow = L => {
       const me = k++, lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9], a = [1e9, 1e9], z = [-1e9, -1e9]; for (const p of L) { for (let j = 0; j < 3; j++) { lo[j] = Math.min(lo[j], p.b[j]); hi[j] = Math.max(hi[j], p.b[j + 3]); } p.c ||= [(p.b[0] + p.b[3]) / 2, (p.b[2] + p.b[5]) / 2]; for (let j = 0; j < 2; j++) { a[j] = Math.min(a[j], p.c[j]); z[j] = Math.max(z[j], p.c[j]); } } B.set([...lo, ...hi], me * 6);
-      if (L.length === 1) { const p = L[0]; order.push(p); U[0][0][me] = len[0]; U[0][1][me] = len[0] += p.i.length; U[1][0][me] = len[1]; U[1][1][me] = len[1] += (p.far || []).length; return me; }
+      if (L.length === 1) { const p = L[0]; order.push(p); p.s = [len[0], len[1]]; U[0][0][me] = len[0]; U[0][1][me] = len[0] += p.i.length; U[1][0][me] = len[1]; U[1][1][me] = len[1] += (p.far || []).length; return me; }
       const j = z[0] - a[0] >= z[1] - a[1] ? 0 : 1, h = L.length >> 1; L.sort((p, q) => p.c[j] - q.c[j]); A[me] = j; M[me] = (L[h - 1].c[j] + L[h].c[j]) / 2; const l = grow(L.slice(0, h)), r = R[me] = grow(L.slice(h)); for (const u of U) { u[0][me] = u[0][l]; u[1][me] = u[1][r]; } return me;
     }; if (parts.length) grow([...parts]);
     const top = parts.reduce((m, p) => { for (const i of p.i) if (i > m) m = i; return m; }, 0), T = top > 65535 ? Uint32Array : Uint16Array, ix = new T(len[0] + len[1]); let o = 0; for (const p of order) { ix.set(p.i, o); o += p.i.length; } for (const p of order) if (p.far) { ix.set(p.far, o); o += p.far.length; } for (const u of U[1]) for (let i = 0; i < N; i++) u[i] += len[0]; geometry.setIndex(new THREE.BufferAttribute(ix, 1)); this.bytes = T.BYTES_PER_ELEMENT;
     this._multiDrawStarts = new Int32Array(Math.max(1, parts.length)); this._multiDrawCounts = new Int32Array(Math.max(1, parts.length)); this.a = new Float64Array(parts.length + 1); this.z = new Float64Array(parts.length + 1); this.asked = this.hid = 0; this.all();
   }
+  /** Take one of the parts out of every picture, or put it back. */
+  hide(p, off = true) { if (!!p.off === off) return; p.off = off; const ix = this.geometry.index, n = this.U[0][1][0]; for (const [i, s] of [[p.i, p.s[0]], [p.far, p.s[1] + n]]) { if (!i) continue; off ? ix.array.fill(i[0], s, s + i.length) : ix.array.set(i, s); ix.addUpdateRange(s, i.length); } ix.needsUpdate = true; }
   /** Draw everything, whatever the camera sees. */
   all() { this.k = 0; if (this.n) this._add(this.U[0][0][0], this.U[0][1][0]); return this._done(); }
   /**

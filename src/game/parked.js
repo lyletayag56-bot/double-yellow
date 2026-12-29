@@ -21,6 +21,9 @@ export class Lot {
   taken(x, z, r = SOLID) { let hit = false; this.around(x, z, 4, s => { if (hit || !s.on || s.e?.moved) return; const M = s.M, dx = x - M[3], dz = z - M[11]; if (Math.abs(dx * M[0] + dz * M[8]) < s.spec.dims.width / 2 + r && Math.abs(dx * M[2] + dz * M[10]) < s.spec.dims.length / 2 + r) hit = true; }); return hit; }
   /** Keep a race course free: path from line.js, or null to put them all back. */
   course(P) { for (const s of this.slots) { s.on = true; } if (!P) return; for (let q = 0; q < P.end; q += 6) { const o = P.at(q, 0, {}); if (!this.w.inCity(o.x, o.z, 20)) continue; this.around(o.x, o.z, o.w + 7, s => { if (s.on && hypot2(s.x - o.x, s.z - o.z) < o.w + 3.4) { s.on = false; if (s.e) this.sleep(s); } }); } }
+  /** Nobody parks where somebody is about to be picked up. Gives the spots that have been cleared, for fill(). */
+  gap(x, z, r = 4.2) { const L = []; this.around(x, z, r + 5, s => { if (s.on && !s.shop && hypot2(s.x - x, s.z - z) < r + s.spec.dims.length / 2 - 1) { s.on = false; if (s.e) this.sleep(s); L.push(s); } }); return L; }
+  fill(L) { for (const s of L) s.on = true; }
   wake(s) {
     const S = s.spec, e = this.sim.add(S, { kind: 'parked', name: 'Parked', custom: { ...S.defaults, paint: s.paint, finish: s.finish } }), c = e.car, M = s.M; c.place(s.x, s.y, s.z, s.yaw);
     // stand on the slope of the street: rotation from the three axes

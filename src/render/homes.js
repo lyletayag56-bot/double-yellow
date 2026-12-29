@@ -1,0 +1,61 @@
+// The front doors of the houses: frame, leaf, number, bell and lamp, three hundred of each, drawn as copies of a few models. When somebody opens (src/ui/jobs.js says
+// which door moves), the leaf swings inwards and there is a real hallway behind it. Where the doors are is worked out in src/world/homes.js.
+import * as THREE from 'three';
+import { Bag } from './summit.js';
+import { at, solid, lin, m, PLAIN, PLANK, SLAT, LAMP, IN } from './shops.js';
+import { frontDoor, DOOR } from '../world/homes.js';
+
+import { hash2 } from '../core/math.js';
+
+const NUM = 19, W = DOOR.w, H = DOOR.h, TINT = k => [-k, 0, 0], WHITE = [.70, .68, .63], STONE = [.33, .32, .29], BRASS = [.80, .55, .20], IRON = lin(0x2c2f32), DARK = lin(0x17181a), WOOD = lin(0x7a5230), NEAR = 95, FAR = 900;
+const PAINT = [0x1f4a5a, 0x7a1f1c, 0x2f5a34, 0xd9a21c, 0x24272a, 0x5a3a6a, 0x2d4f7c, 0xb7512c, 0x4d7a72, 0xe6dfcf].map(lin), OAKS = [0x7a4a24, 0x5e3a20, 0x8d6236].map(lin), HALLS = [0xe3cfa6, 0xc7d3cb, 0xe0b79c, 0xb9c6d4].map(lin);
+const model = f => { const B = new Bag(); f(at(B, 0, 0, 0, 0)); return B.geometry(); };
+
+/** The frame round a door, seen from the street. roof: a little canopy and a step of its own; wood: for a cabin. */
+const frame = (roof, wood) => model(o => {
+  const c = wood ? WOOD : WHITE, k = m(wood ? PLANK : PLAIN, .55), a = W / 2 + .06; for (const s of [-1, 1]) o.box(s * a, 0, -.055, .12, H + .02, .19, c, k); o.box(0, H, -.055, W + .24, .13, .19, c, k); if (!wood) o.box(0, H + .13, -.03, W + .36, .05, .22, c, k); o.box(0, -.05, .02, W + .26, .055, .32, STONE, m(PLAIN, .8));
+  const n = -(W / 2 + .36); /* number and bell on the right, seen from the street */ o.box(n, 1.50, .008, .30, .19, .018, [.02, .09, .26], m(PLAIN, .25)).quad([[n + .14, 1.515, .0185], [n - .14, 1.515, .0185], [n - .14, 1.675, .0185], [n + .14, 1.675, .0185]].reverse(), WHITE, m(NUM, .22), [[1, 1], [0, 1], [0, 0], [1, 0]]); o.box(n + .16, 1.14, .008, .06, .11, .02, BRASS, m(PLAIN, .3, 0, .9)).box(n + .16, 1.175, .02, .028, .028, .014, WHITE, m(PLAIN, .3));
+  const l = W / 2 + .34; o.box(l, 1.80, .03, .09, .035, .10, IRON, m(PLAIN, .4, 0, .7)); o.box(l, 1.58, .085, .12, .20, .12, [1, .78, .48], m(LAMP, .4, .55)); for (const h of [1.555, 1.78]) o.box(l, h, .085, .15, .025, .15, IRON, m(PLAIN, .4, 0, .7)); for (const s of [-1, 1]) for (const t of [-1, 1]) o.box(l + s * .062, 1.58, .085 + t * .062, .012, .20, .012, IRON, m(PLAIN, .4, 0, .7));
+  if (!roof) return; o.box(0, -1.4, .19, W + .62, 1.36, .42, STONE, m(PLAIN, .85)); o.box(0, -1.4, .30, W + .9, 1.18, .66, STONE, m(PLAIN, .85)); const y = H + .22; o.quad([[-.88, y - .02, .82], [.88, y - .02, .82], [.88, y + .20, 0], [-.88, y + .20, 0]], TINT(.62), m(PLAIN, .6)); o.quad([[.88, y - .06, .82], [-.88, y - .06, .82], [-.88, y + .15, 0], [.88, y + .15, 0]], c, m(SLAT, .7)); o.box(0, y - .08, .81, 1.78, .08, .03, c, k); for (const s of [-1, 1]) { o.quad([[s * .88, y - .06, .82], [s * .88, y + .15, 0], [s * .88, y + .20, 0], [s * .88, y - .02, .82]], c, k); o.bar([s * .78, y - .40, .02], [s * .78, y - .03, .60], .028, c, k, 4); }
+});
+/** The leaves: 0 with four panels and a window, 1 with six panels, 2 of planks with a small window, 3 with a tall strip of glass. The hinge is on the left, seen from the street. */
+const leaf = n => model(o => {
+  const f = -.075, k = m(n === 2 ? SLAT : PLAIN, .42), t = TINT(1), hi = TINT(1.16), lo = TINT(.70), glass = (u, h, w, H) => { o.box(u, h - .03, f, w + .06, H + .06, .062, hi, m(PLAIN, .42)); o.box(u, h, f, w, H, .068, [1, .80, .52], m(LAMP, .12, .13)); }, panel = (u, h, w, H) => { o.box(u, h, f, w, H, .056, lo, m(PLAIN, .42)); o.box(u, h + .028, f, w - .056, H - .056, .064, hi, m(PLAIN, .42)); };
+  o.box(0, .012, f, W, H - .016, .048, t, k); if (n === 0) { for (const s of [-1, 1]) { panel(s * .215, .16, .33, .56); panel(s * .215, .86, .33, .50); } for (const s of [-1, 1]) glass(s * .20, 1.50, .28, .36); } else if (n === 1) { for (const s of [-1, 1]) { panel(s * .215, .14, .33, .52); panel(s * .215, .80, .33, .62); panel(s * .215, 1.56, .33, .30); } } else if (n === 2) { glass(0, 1.46, .30, .30); for (const h of [.30, 1.80]) o.box(-W / 2 + .30, h, f, .56, .05, .062, IRON, m(PLAIN, .5, 0, .6)); } else { glass(-.24, .32, .16, 1.42); for (const h of [.42, .92, 1.42]) o.box(.14, h, f, .44, .022, .056, lo, m(PLAIN, .42)); }
+  for (const s of [-1, 1]) { o.box(-(W / 2 - .075), .92, f + s * .027, .05, .20, .010, BRASS, m(PLAIN, .28, 0, .9)); o.bar([-(W / 2 - .075), 1.02, f + s * .03], [-(W / 2 - .075), 1.02, f + s * .075], .012, BRASS, m(PLAIN, .28, 0, .9), 6); o.box(-(W / 2 - .12), 1.008, f + s * .078, .12, .024, .020, BRASS, m(PLAIN, .28, 0, .9)); } if (n !== 3) o.box(.02, n === 2 ? 1.0 : .765, f, .27, .06, .062, BRASS, m(PLAIN, .3, 0, .9));
+});
+/** What one sees of a door from far away. */
+const far = () => model(o => { const q = (w, y, h, f, c, k) => o.quad([[-w / 2, y, f], [w / 2, y, f], [w / 2, y + h, f], [-w / 2, y + h, f]], c, m(k, .6)); q(W + .24, 0, H + .13, .015, WHITE, PLAIN); q(W, .01, H - .01, .05, TINT(1), PLAIN); });
+/** The hallway: plaster, floorboards, a lamp, a row of coats, a picture and a little table with a bowl for the keys. */
+const hall = () => model(o => {
+  const x = .74, d = -1.94, h = 2.34, f = -.10, K = m(PLAIN + IN, .85); o.quad([[-x, 0, f], [x, 0, f], [x, 0, d], [-x, 0, d]], WOOD, m(PLANK + IN, .4), [[0, 0], [1.48, 0], [1.48, 1.84], [0, 1.84]], [0, 1, 0]); o.quad([[-x, h, d], [x, h, d], [x, h, f], [-x, h, f]], [.8, .78, .72], K, null, [0, -1, 0]); o.quad([[-x, 0, d], [x, 0, d], [x, h, d], [-x, h, d]], TINT(.86), K, null, [0, 0, 1]); o.quad([[-x, 0, f], [-x, 0, d], [-x, h, d], [-x, h, f]], TINT(1), K, null, [1, 0, 0]); o.quad([[x, 0, d], [x, 0, f], [x, h, f], [x, h, d]], TINT(1), K, null, [-1, 0, 0]);
+  for (const s of [-1, 1]) { o.quad([[s * x, 0, f], [s * W / 2, 0, f], [s * W / 2, h, f], [s * x, h, f]], TINT(.8), K, null, [0, 0, -1]); o.box(s * (x - .012), 0, (f + d) / 2, .02, .13, d - f < 0 ? f - d : 1, WHITE, K); } o.quad([[-W / 2, H, f], [W / 2, H, f], [W / 2, h, f], [-W / 2, h, f]], TINT(.8), K, null, [0, 0, -1]); o.box(0, 0, d + .012, 1.48, .13, .02, WHITE, K);
+  o.box(0, h - .05, -.95, .26, .045, .26, [1, .90, .74], m(LAMP + IN, .4, .9)); o.box(x - .03, 1.62, -1.05, .035, .09, 1.0, WOOD, m(PLANK + IN, .5)); for (const [i, c] of [lin(0x7a1f1c), lin(0x2d4f7c), lin(0xc9a13c), lin(0x3c4a3a)].entries()) { const z = -.66 - i * .26; o.bar([x - .03, 1.62, z], [x - .11, 1.66, z], .009, BRASS, m(PLAIN + IN, .3, 0, .9), 5); o.box(x - .10, .78 + (i % 2) * .18, z, .12, .86 - (i % 2) * .18, .21, c, m(PLAIN + IN, .95), { taper: .72 }); }
+  o.box(-.18, 1.30, d + .02, .62, .46, .025, DARK, m(PLAIN + IN, .4)); o.box(-.18, 1.33, d + .035, .55, .40, .01, [.24, .42, .50], m(PLAIN + IN, .3)); o.box(-.30, 1.33, d + .042, .30, .16, .01, [.42, .48, .22], m(PLAIN + IN, .5)); o.box(.0, 1.50, d + .042, .07, .07, .01, [.95, .78, .35], m(PLAIN + IN, .5)); o.box(-x + .15, .78, -1.45, .28, .035, .60, WOOD, m(PLANK + IN, .4)); for (const z of [-1.70, -1.20]) o.box(-x + .15, 0, z, .22, .78, .035, WOOD, m(PLANK + IN, .5)); o.lathe(-x + .15, -1.36, .815, [[.04, 0], [.10, .05], [.105, .055], [.09, .045], [0, .02]], 12, [.12, .30, .38], m(PLAIN + IN, .3)); o.lathe(-x + .14, -1.62, .815, [[.045, 0], [.06, .09], [.03, .17], [.035, .20], [0, .20]], 10, WHITE, m(PLAIN + IN, .3)); for (let i = 0; i < 6; i++) { const a = i * 1.05; o.bar([-x + .14, 1.0, -1.62], [-x + .14 + Math.cos(a) * .09, 1.22 + (i % 3) * .05, -1.62 + Math.sin(a) * .10], .006, [.18, .32, .12], m(PLAIN + IN), 4); o.box(-x + .14 + Math.cos(a) * .09, 1.20 + (i % 3) * .05, -1.62 + Math.sin(a) * .10, .045, .045, .045, i % 2 ? [.85, .30, .20] : [.93, .78, .30], m(PLAIN + IN, .8)); }
+  o.box(0, .003, .02 + f - .42, .66, .012, .42, lin(0x5a4632), m(PLAIN + IN, 1)); /* the mat */
+});
+
+/** Many copies of one model. */
+class Lot { constructor(g, mt, n, order, to) { const q = new THREE.InstancedBufferGeometry(); for (const k in g.attributes) q.setAttribute(k, g.attributes[k]); q.setIndex(g.index); this.t = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4); this.c = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4); q.setAttribute('aTint', this.t); q.setAttribute('aCell', this.c); const o = this.o = new THREE.InstancedMesh(q, mt, n); o.frustumCulled = false; o.matrixAutoUpdate = false; o.renderOrder = order; o.count = 0; o.visible = false; for (const a of [o.instanceMatrix, this.t, this.c]) a.setUsage(THREE.DynamicDrawUsage); this.max = n; to.add(o); }
+  start() { this.n = 0; }
+  add(M, tint, cell = null, cab = 0) { const i = this.n; if (i >= this.max) return; this.n++; M.toArray(this.o.instanceMatrix.array, i * 16); const t = this.t.array, c = this.c.array, k = i * 4; t[k] = tint[0]; t[k + 1] = tint[1]; t[k + 2] = tint[2]; t[k + 3] = cab; if (cell) for (let j = 0; j < 4; j++) c[k + j] = cell[j]; }
+  done() { const o = this.o, n = this.n; o.count = n; o.visible = n > 0; if (!n) return; for (const [a, w] of [[o.instanceMatrix, 16], [this.t, 4], [this.c, 4]]) { a.clearUpdateRanges(); a.addUpdateRange(0, n * w); a.needsUpdate = true; } }
+}
+export { Lot };
+
+export class Homes {
+  /** list: the addresses, for their numbers. open: () => the doors that are not shut, as { a: { b }, t }. */
+  constructor(engine, world, list, open) {
+    const e = this.e = engine; this.group = new THREE.Group(); this.open = open; const num = new Map(list.map(a => [a.b, parseInt(a.name) || 0])), mt = this.mat = solid({ uDetC: { value: e.tex.detC }, uSheet: { value: e.shops.tex }, uLive0: { value: e.shops.tex }, uLive1: { value: e.shops.tex } /* not used here, but a picture has to be there */ }, { defines: { MANY: 1 } }), V = new THREE.Vector3(1, 1, 1), Q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), lot = (g, n, order = 5) => new Lot(g, mt, n, order, this.group);
+    this.frames = [frame(true, false), frame(true, true), frame(false, false)].map(g => lot(g, 90)); this.leaves = [0, 1, 2, 3].map(i => lot(leaf(i), 90)); this.far = lot(far(), 420); this.halls = lot(hall(), 6, 4); this.all = [...this.frames, ...this.leaves, this.far, this.halls]; this.M = new THREE.Matrix4(); this.A = new THREE.Matrix4(); this.B = new THREE.Matrix4();
+    this.L = []; for (const b of world.props.buildings) { const D = frontDoor(world, b); if (!D) continue; const s = Math.abs(D.seed), h = k => hash2(s % 9973, k), cabin = D.kind === 'cabin', n = String(num.get(b) || 1 + (s % 190)).slice(0, 4), M = new THREE.Matrix4().compose(new THREE.Vector3(D.x, D.y, D.z), Q.setFromAxisAngle(Y, D.yaw), V); this.L.push({ b, D, M: M.clone(), x: D.x, y: D.y, z: D.z, frame: cabin ? 1 : D.row ? 2 : 0, leaf: cabin ? 2 : D.kind === 'cottage' ? h(1) < .5 ? 2 : 0 : Math.min(3, h(2) * 4 | 0), tint: cabin ? OAKS[s % 3] : h(3) < .16 ? OAKS[s % 3] : PAINT[Math.min(PAINT.length - 1, h(4) * PAINT.length | 0)], hall: HALLS[s % 4], num: [0, 1, 2, 3].map(i => i < n.length ? +n[i] : -1) }); }
+  }
+  update() { this.moving = new Map(this.open().map(d => [d.a.b, d.t])); }
+  view(i, cam, fr, ctx) {
+    const c = cam.position, z = Math.max(1, ctx.zoom || 1), near = NEAR * z * (this.e.q.name === 'Low' ? .75 : 1), reach = FAR * z, P = fr.planes, occ = ctx.occ; for (const l of this.all) l.start(); for (const o of this.L) {
+      const dx = o.x - c.x, dy = o.y + 1.1 - c.y, dz = o.z - c.z, d = Math.sqrt(dx * dx + dy * dy + dz * dz); if (d > reach) continue; let out = false; for (let k = 0; k < 5 && !out; k++) { const p = P[k], n = p.normal; out = n.x * o.x + n.y * (o.y + 1.1) + n.z * o.z + p.constant < -1.9; } if (out || (dx * Math.sin(o.D.yaw) + dz * Math.cos(o.D.yaw) > .4) /* seen from behind the wall */) continue; if (occ && occ.ball(o.x + Math.sin(o.D.yaw) * .5, o.y + 1.1, o.z + Math.cos(o.D.yaw) * .5, 1.4)) continue;
+      const t = this.moving?.get(o.b) || 0; if (d > near && !t) { this.far.add(o.M, o.tint); continue; } this.frames[o.frame].add(o.M, o.tint, o.num); let M = o.M; if (t > 0) { const e = t * t * (3 - 2 * t); /* round the hinge, inwards */ this.A.makeTranslation(W / 2, 0, -.075); this.B.makeRotationY(-e * 1.82); M = this.M.copy(o.M).multiply(this.A).multiply(this.B).multiply(this.A.makeTranslation(-W / 2, 0, .075)); this.halls.add(o.M, o.hall); } this.leaves[o.leaf].add(M, o.tint);
+    } for (const l of this.all) l.done();
+  }
+}
+

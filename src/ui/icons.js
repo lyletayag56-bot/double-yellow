@@ -26,8 +26,10 @@ export function drawIcon(g, k) {
   g.restore();
 }
 const cache = {};
-export function icon(k, size = 44) { const c = document.createElement('canvas'), d = Math.min(2, devicePixelRatio || 1); c.width = c.height = size * d; const g = c.getContext('2d'); g.scale(size * d / 128, size * d / 128); drawIcon(g, k); return c; }
-export function iconImage(k) { if (!cache[k]) { const c = document.createElement('canvas'); c.width = c.height = 128; drawIcon(c.getContext('2d'), k); cache[k] = c; } return cache[k]; }
+/** A picture that comes from somewhere else, like the badge of a shop. */
+export const addIcon = (k, c) => { cache[k] = c; };
+export function icon(k, size = 44) { const c = document.createElement('canvas'), d = Math.min(2, devicePixelRatio || 1); c.width = c.height = size * d; const g = c.getContext('2d'); if (k.includes(':')) { if (cache[k]) g.drawImage(cache[k], 0, 0, size * d, size * d); return c; } g.scale(size * d / 128, size * d / 128); drawIcon(g, k); return c; }
+export function iconImage(k) { if (!cache[k]) { if (k.includes(':')) return iconImage('garage'); const c = document.createElement('canvas'); c.width = c.height = 128; drawIcon(c.getContext('2d'), k); cache[k] = c; } return cache[k]; }
 /** A simple portrait: each character is a few confident shapes. */
 export function face(id, colour, size = 92) { const c = document.createElement('canvas'), d = Math.min(2, devicePixelRatio || 1); c.width = c.height = size * d; const g = c.getContext('2d'); g.scale(size * d / 100, size * d / 100); g.beginPath(); g.arc(50, 50, 50, 0, 7); g.clip(); g.fillStyle = colour; g.fillRect(0, 0, 100, 100); const F = { mags: ['#8a5a3c', '#2a1b16', '#37465a'], dez: ['#5b3a28', '#14100e', '#f2c230'], ines: ['#e0b08c', '#6b2f1a', '#e9e4d6'], tobias: ['#e3b99a', '#d9d6ce', '#5a4a34'], juno: ['#c98f68', '#121218', '#1c1c24'], nell: ['#dfae8a', '#7a3d1c', '#1d2f49'] }[id]; const E = (x, y, a, b, f) => { g.fillStyle = f; g.beginPath(); g.ellipse(x, y, a, b, 0, 0, 7); g.fill(); };
   if (id === 'ines') E(50, 50, 31, 36, F[1]); if (id === 'nell') E(50, 50, 27, 31, F[1]); if (id === 'juno') { E(46, 44, 30, 28, F[1]); g.fillRect(17, 42, 26, 42); } E(50, 104, 40, 32, F[2]); g.fillStyle = F[0]; g.fillRect(42, 62, 16, 18); E(50, 48, 21, 25, F[0]); g.fillStyle = '#0000001c'; g.fillRect(50, 20, 40, 60); E(50, 48, 0, 0, F[0]);

@@ -1,5 +1,5 @@
 // Time and weather: a strip of the whole day to drag the sun along, a small picture of the island for every kind of
-// weather, and the real thing changing above it while you choose. Opens with T, D-pad up, the Sky button or the pause menu.
+// weather, and the real thing changing above it while you choose. Opens with T, the D-pad held up, the Sky button or the pause menu.
 import { h } from './hud.js';
 import { KINDS, CLOCK, TIMES, SUN, wrap, partOf, clockText } from '../game/weather.js';
 import { dayColours, sunAt } from '../render/sky.js';

@@ -38,7 +38,7 @@ export class WeatherView {
   }
   view(i, cam, fr, ctx) {
     // up on the mountain the rain comes down as snow
-    const p = cam.position, A = this.now.air, high = smooth(360, 440, p.y), rain = A.rain * (1 - high), snow = Math.max(A.snow, A.rain * high); U.uFall.value.set(rain, snow, clamp(this.now.wet - .35 * this.now.white, 0, 1), A.storm); const T = ctx.tube, Z = ctx.zoom > 1.5 || this.e.planes?.inside[i] ? 0 : T?.in ? 1 - smooth(1, 7, T.a) : 1; this.e.fx?.fall(rain * Z, snow * Z); /* what falls right in front of a telescope is a blur, and in a tunnel or a cabin nothing falls */
+    const p = cam.position, A = this.now.air, high = smooth(360, 440, p.y), rain = A.rain * (1 - high), snow = Math.max(A.snow, A.rain * high); U.uFall.value.set(rain, snow, clamp(this.now.wet - .35 * this.now.white, 0, 1), A.storm); const T = ctx.tube, Z = ctx.zoom > 1.5 || this.e.planes?.inside[i] || this.e.shops?.w.shops.room(p.x, p.y, p.z) ? 0 : T?.in ? 1 - smooth(1, 7, T.a) : 1; this.e.fx?.fall(rain * Z, snow * Z); /* what falls right in front of a telescope is a blur, and in a tunnel or a cabin nothing falls */
     const F = U.uFlash.value, s = this.top, f = this.flashes ? this.now.flash : 0; if (s && f > 0) { const x = s.x - p.x, z = s.z - p.z, l = Math.hypot(x, z) || 1; F.set(x / l * .92, .39, z / l * .92, f * lerp(.60, .36, U.uNight.value) / this.e.sky.exposure); } else F.w = 0;
   }
 }

@@ -14,6 +14,8 @@ export class Hud {
   set(k, v, f) { if (this.v[k] !== v) { this.v[k] = v; f(v); } }
   show(v) { this.set('vis', v, v => this.el.style.display = v ? '' : 'none'); }
   message(text, small, cls = '', ms = 2600) { while (this.msg.children.length > 2) this.msg.firstChild.remove(); const e = h('div', { class: 'sign ' + cls }, text, small && h('small', {}, small)); this.msg.append(e); setTimeout(() => e.remove(), ms); return e; }
+  /** Somebody says something: who, and their words, at the bottom of the picture. */
+  say(text, who) { const e = this.sub ||= h('div', { class: 'sub' }); if (!e.parentNode) this.el.append(e); e.replaceChildren(h('b', {}, who), text); e.classList.add('on'); clearTimeout(this.sy); this.sy = setTimeout(() => e.classList.remove('on'), 2300 + text.length * 52); }
   /** What is on the radio. It comes up for a few seconds when something changes, then the road is clear again. */
   radio(n, line = n?.line || '') { if (n?.away) { this.fm.classList.remove('on'); return; } this.fi.style.left = n?.freq ? clamp((n.freq - 87.5) / 20.5, 0, 1) * 100 + '%' : '100%'; this.fm.classList.toggle('off', !n); this.fs.textContent = n ? n.stationName : 'Radio off'; this.ft.textContent = line; this.fm.classList.add('on'); clearTimeout(this.fz); this.fz = setTimeout(() => this.fm.classList.remove('on'), n ? 6000 : 2500); }
   update(s) {
@@ -25,5 +27,5 @@ export class Hud {
   }
   count(n) { this.lights.style.display = ''; this.lights.className = 'lights' + (n === 0 ? ' go' : ''); [...this.lights.children].forEach((l, i) => l.className = n > 0 && i <= 3 - n ? 'r' : ''); clearTimeout(this.ct); if (n === 0) this.ct = setTimeout(() => this.lights.style.display = 'none', 900); }
   flowLost() { this.flow.classList.add('lost', 'on'); clearTimeout(this.fl); this.fl = setTimeout(() => this.flow.classList.remove('lost', 'on'), 900); this.v.fon = undefined; }
-  remove() { this.el.remove(); }
+  remove() { this.el.remove(); this.phone?.box.remove(); }
 }

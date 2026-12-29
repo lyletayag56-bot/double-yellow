@@ -6,6 +6,7 @@ import { cityY, inCity } from './hill.js';
 import { Summit } from './summit.js';
 import { Airport } from './airport.js';
 import { Tunnels } from './tunnels.js';
+import { Shops } from './shops.js';
 
 export const WORLD = 5120, HALF = WORLD / 2, N = 2048, PX = WORLD / N;
 export const SURF = { asphalt: 0, dirt: 1, gravel: 2, grass: 3, sand: 4, snow: 5, rock: 6, water: 7, salt: 8, concrete: 9 };
@@ -51,10 +52,10 @@ export class World {
     const [height, control, splat, roads, plants, places] = await Promise.all([step(get(base + 'height.png')), step(get(base + 'control.png')), step(get(base + 'splat.png')), step(get(base + 'roads.png')), step(get(base + 'plants.png')), step(json(base + 'places.json'))]);
     const h = height.arrays.h, k = height.meta.range / 65535, H = w.H = new Float32Array(h.length); for (let i = 0; i < h.length; i++) H[i] = h[i] * k + height.meta.min;
     w.control = control.arrays; w.splat = splat.arrays; w.places = places; w.city = places.city; w.lake = places.lake; w.lakeY = 78;
-    w.roads = roads.meta.roads.map((d, i) => new Road(i, d, roads.arrays.xyz, roads.arrays.bank, roads.arrays.bridge, roads.arrays.tube)); w.byName = Object.fromEntries(w.roads.map(r => [r.name, r]));
+    w.roads = roads.meta.roads.map((d, i) => new Road(i, d, roads.arrays.xyz, roads.arrays.bank, roads.arrays.bridge, roads.arrays.tube)); w.byName = Object.fromEntries(w.roads.map(r => [r.name, r])); w.shops = new Shops(w); w.shops.grade(H, N, PX, HALF);
     const rv = roads.arrays.river; w.river = []; for (let i = 0; i < rv.length; i += 4) w.river.push([rv[i] / 100, rv[i + 1] / 100, rv[i + 2] / 100, rv[i + 3] / 100]);
     const p = plants.arrays, n = p.x.length; w.plants = { n, species: plants.meta.species, x: new Float32Array(n), z: new Float32Array(n), y: new Float32Array(n), sp: p.s, scale: new Float32Array(n), rot: new Float32Array(n) };
-    for (let i = 0; i < n; i++) { const P = w.plants; P.x[i] = p.x[i] / 65535 * WORLD - HALF; P.z[i] = p.z[i] / 65535 * WORLD - HALF; P.scale[i] = p.c[i] / 80; P.rot[i] = p.r[i] / 255 * Math.PI * 2; P.y[i] = w.terrain(P.x[i], P.z[i]); }
+    for (let i = 0; i < n; i++) { const P = w.plants; P.x[i] = p.x[i] / 65535 * WORLD - HALF; P.z[i] = p.z[i] / 65535 * WORLD - HALF; P.scale[i] = p.c[i] / 80; P.rot[i] = p.r[i] / 255 * Math.PI * 2; P.y[i] = w.terrain(P.x[i], P.z[i]); } w.shops.clear(w.plants);
     w.buildings = places.buildings.map(b => ({ kind: b[0], x: b[1], y: b[2], z: b[3], yaw: b[4], w: b[5], d: b[6], h: b[7], seed: b[8] }));
     w.city.hs = w.byName['Quay St'].hw; w.city.hb = w.byName.coast.hw; /* half widths of streets and boulevard */ w._index(); w._graph(); w._tight(); w._colliders(); w.tunnels = new Tunnels(w); w.summit = places.summit ? new Summit(w, places.summit) : null; w.airport = new Airport(w); w.ramps = []; w.rampCells = new Map(); return w;
   }
@@ -104,7 +105,7 @@ export class World {
   /** The jump ramp at a place, { y, dirt }, or null. */
   ramp(x, z) { const l = this.rampCells.get(Math.floor(x / 32) * 4096 + Math.floor(z / 32)); let o = null; if (l) for (const r of l) { const dx = x - r.x, dz = z - r.z, f = dx * r.s + dz * r.c, u = dx * r.c - dz * r.s; if (Math.abs(u) < r.w / 2 && Math.abs(f) < r.len / 2) { const t = f / r.len + .5, y = r.y - .1 + r.h * t * t * (1.6 - .6 * t); if (!o || y > o.y) { o = RAMP; o.y = y; o.dirt = !!r.dirt; } } } return o; }
   /** Keep a camera c inside the tunnel, hall or hangar that p, what it looks at, is in. */
-  indoors(c, p, m = .4) { return !!this.tunnels?.hold(c, p, m) || !!this.airport?.hold(c, p, m); }
+  indoors(c, p, m = .4) { return !!this.tunnels?.hold(c, p, m) || !!this.airport?.hold(c, p, m) || !!this.shops?.hold(c, p, m); }
   ground(x, z, yHint = 1e9, out = {}) {
     this._ground(x, z, yHint, out); const r = this.ramps?.length ? this.ramp(x, z) : null; if (r && r.y > out.y && (yHint > 1e8 || r.y < yHint + 1.2)) { out.y = r.y; out.surface = r.dirt ? 1 : 9; } return out;
   }
@@ -112,7 +113,7 @@ export class World {
   _ground(x, z, yHint, out) {
     if (yHint < 1e8 && this.tunnels?.floor(x, z, yHint, out)) return out; const q = this._q ||= {}; let y = this.terrain(x, z); out.road = null; out.surface = -1;
     if (inCity(x, z)) {
-      const s = this.cityFloor(x, z), cy = cityY(z); if (s && (yHint < cy + 6 || yHint > 1e8)) { out.y = cy + .16 * (s - 1); out.surface = s > 1 ? SURF.concrete : SURF.asphalt; this.nearest(x, z, q, yHint); if (q.road && Math.abs(q.u) < q.road.hw) { out.road = q.road; out.u = q.u; out.i = q.i; } return out; }
+      const s = this.cityFloor(x, z), cy = cityY(z); if (s && (yHint < cy + 6 || yHint > 1e8)) { out.y = cy + .16 * (s - 1); out.surface = s > 1 ? SURF.concrete : SURF.asphalt; this.nearest(x, z, q, yHint); if (q.road && Math.abs(q.u) < q.road.hw) { out.road = q.road; out.u = q.u; out.i = q.i; } else if (this.shops?.near(x, z)) { const F = this.shops.floor(x, z, out.y, yHint, this._fl ||= {}); if (F) out.y = F.y; } return out; }
     }
     // Blend every road whose corridor covers this point. Weights fall to zero at each road's edge,
     // so the surface is continuous where roads merge or cross.
@@ -130,6 +131,7 @@ export class World {
     }
     const top = this.summit; if (top && top.near(x, z)) { const f = top.floor(x, z); if (f === f && yHint + 2.6 > f) { y = f; out.surface = SURF.concrete; if (out.road && Math.abs(out.u) > out.road.hw) out.road = null; } } // the paving at the end of the mountain road
     const port = this.airport; if (port && port.near(x, z)) { const f = port.floor(x, z); if (f === f && yHint + 2.6 > f && f > y - .6) { y = Math.max(y, f); if (out.surface < 0 || (out.road && Math.abs(out.u) > out.road.hw)) { out.surface = SURF.concrete; out.road = null; } } } // apron, taxiway and car park
+    if (this.shops?.near(x, z)) { const F = this.shops.floor(x, z, y, yHint, this._fl ||= {}); if (F) { y = F.y; if (F.hard && (out.surface < 0 || !out.road || Math.abs(out.u) > out.road.hw)) { out.surface = SURF.concrete; out.road = null; } } } // a filling station, or the car park of a restaurant
     if (out.surface < 0) out.surface = this.surface(x, z, y);
     if (y < 0.0 && !out.road) out.surface = SURF.water;
     out.y = y; return out;
