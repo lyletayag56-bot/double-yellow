@@ -151,9 +151,9 @@ There are 27 restaurants, cafés, stores and filling stations one can walk into,
 | `src/data/jobs.js`, `src/game/jobs.js` | What passengers and customers are like and say; what is offered, moods, warm food, pay, ratings, ranks. Nothing is drawn here. |
 | `src/ui/jobs.js` | The people and bags out on the island, and what a player can do with them |
 | `src/ui/phone.js`, `phonekit.js`, `phoneapps.js`, `nav.js` | The phone: keys, selection and notes; what pages are drawn with; the apps; directions and maps |
-| `src/render/handy.js` | The phone in a hand or a holder, and the paper bags. `place()` finds the spot for the holder in each cabin. |
+| `src/render/handy.js` | The phone in a hand or a holder, and the paper bags. `place()` finds the spot for the holder in each cabin, `beside()` on each motorcycle; `over()` draws its screen once more on the finished picture, as sharp as the monitor can show it. |
 
-`node tools/test/jobs.test.mjs` checks the rules and walks to every front door, `node tools/test/shops.test.mjs` walks through every shop, and `node tools/test/phone.mjs` plays all of it with real keys, a gamepad and fingers.
+`node tools/test/jobs.test.mjs` checks the rules and walks to every front door, `node tools/test/shops.test.mjs` walks through every shop, and `node tools/test/phone.mjs` plays all of it with real keys, a gamepad and fingers. Its part `sharp` steps the game at exactly 60 pictures a second: movement blurs the world outside (`src/render/post.js`), and must leave alone whatever comes along. Materials say so by writing 0 into alpha, as cars, cabins, phones and everybody in a vehicle do.
 
 ## Time and weather
 

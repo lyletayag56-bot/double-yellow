@@ -123,7 +123,7 @@ export class Afoot {
     g.lot.around(x, z, 9, s => { if (s.on && !s.e && Math.abs(s.x - x) < 9 && Math.abs(s.z - z) < 9) L.push(s.body ||= { spec: s.spec, car: { p: [s.M[3], s.M[7], s.M[11]], f: [Math.sin(s.yaw), 0, Math.cos(s.yaw)], k: { hx: s.spec.dims.width / 2, hz: s.spec.dims.length / 2, h: 0 } } }); }); return L;
   }
   /** What the renderer needs to know about the view of somebody on foot. */
-  look(p, o) { const f = p.foot, w = f.w; o.focus.set(w.x, w.y + .4, w.z); o.own = null; o.foot = true; o.blur = .3; o.radii = [12, 56, 280]; o.hide = f.cam.eyes && f.cam.mix < .35 ? w : null; o.enter = (w.seq?.e || p.door?.e)?.vis || null; /* it does not dissolve in front of somebody at its door */ }
+  look(p, o) { const f = p.foot, w = f.w; o.focus.set(w.x, w.y + .4, w.z); o.own = null; o.mine = w; o.foot = true; o.blur = .3; o.radii = [12, 56, 280]; o.hide = f.cam.eyes && f.cam.mix < .35 ? w : null; o.enter = (w.seq?.e || p.door?.e)?.vis || null; /* it does not dissolve in front of somebody at its door */ }
   /** The blue sign: over the vehicle when it is in the picture, at the edge with an arrow when it is not. */
   sign(p, dt, aspect) {
     const f = p.foot, H = p.hud.el, W = H.clientWidth, Y = H.clientHeight, v = p.v, c = p.e.car; if (!W) return; let fx = v.tx - v.x, fy = v.ty - v.y, fz = v.tz - v.z; const l = Math.hypot(fx, fy, fz) || 1; fx /= l; fy /= l; fz /= l; const hl = hypot2(fx, fz) || 1, rx = -fz / hl, rz = fx / hl, ux = -rz * fy, uy = rz * fx - rx * fz, uz = rx * fy, T = Math.tan(v.fov * Math.PI / 360);

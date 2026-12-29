@@ -152,21 +152,22 @@ function trail(B, P, world, w = .56) {
 async function picture(low) { const b = await (await fetch('./assets/shops.webp')).blob(), i = await createImageBitmap(b, low ? { resizeWidth: SHEET.w / 2, resizeHeight: SHEET.h / 2, resizeQuality: 'high' } : undefined), t = new THREE.Texture(i); t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.needsUpdate = true; return t; }
 
 /** What everything in here is made of. MANY: for things that are there many times: aTint has their own colour (where aC is negative) and, in w, whether they lie in the
- *  cabin of a car seen from inside; aCell is a picture on the sheet, or the figures of a house number. */
+ *  cabin of a car seen from inside (1) or ride along with a vehicle or the camera in some other way (2); aCell is a picture on the sheet, or the figures of a house number. */
 export const solid = (un, o = {}) => mat({
       uniforms: un, side: THREE.DoubleSide, ...o,
-      vs: `in vec2 aUv; in vec3 aC; in vec4 aM; out vec3 vW, vNg, vC; out vec2 vU; flat out vec4 vM;
+      vs: `in vec2 aUv; in vec3 aC; in vec4 aM; out vec3 vW, vNg, vC; out vec2 vU; flat out vec4 vM; flat out float vStay; /* 1: it stands in the world, and the picture may blur when one drives past. 0: it comes along, see post.js */
 #ifdef MANY
 in vec4 aTint, aCell; flat out vec4 vCell; void main(){ mat4 mm = modelMatrix * instanceMatrix; vCell = aCell; vC = aC.x < 0.0 ? aTint.rgb * -aC.x : aC;
 #else
 void main(){ mat4 mm = modelMatrix; vC = aC;
 #endif
 vec4 w = mm * vec4(position, 1.0); vW = w.xyz; vNg = mat3(mm) * normal; vU = aUv; vM = aM; gl_Position = projectionMatrix * viewMatrix * w;
+vStay = 1.0;
 #ifdef MANY
-if (aTint.w > .5) { ${SQUEEZE} }
+if (aTint.w > .5) vStay = 0.0; if (aTint.w > .5 && aTint.w < 1.5) { ${SQUEEZE} }
 #endif
 }`,
-      fs: GLSL_WETMIRROR + GLSL_CITY + /* glsl */`in vec3 vW, vNg, vC; in vec2 vU; flat in vec4 vM; uniform highp sampler2DArray uDetC; uniform sampler2D uSheet;
+      fs: GLSL_WETMIRROR + GLSL_CITY + /* glsl */`in vec3 vW, vNg, vC; in vec2 vU; flat in vec4 vM; flat in float vStay; uniform highp sampler2DArray uDetC; uniform sampler2D uSheet;
 #ifdef MANY
       flat in vec4 vCell; uniform sampler2D uLive0, uLive1;
 #endif
@@ -200,7 +201,7 @@ if (aTint.w > .5) { ${SQUEEZE} }
         if (inn > .5 && k != 12.0 && k != 13.0) { float up = Ng.y; emi += alb * vec3(1.0, .88, .70) * (.30 + .34 * uNight) * (.74 + .34 * up); }
         float base = inn > .5 ? 0.0 : cityY(vW.z); gHt = inn > .5 ? 2.0 : vW.z > 1100.0 && vW.x > -160.0 && vW.x < 905.0 ? max(vW.y - base, 0.0) : 1.2;
         Surf s = surf(alb, N, clamp(rough, .05, 1.0)); s.Ng = Ng; s.metal = metal; s.ao = ao; s.emi = emi; s.spec = spec; if (inn < .5 && k != 12.0) wetten(s, vW, .45, .3 * step(.9, Ng.y)); if (snowy > .3) snowOn(s, vW, snowy); vec3 col = shade(s, vW, V, sunVis(vW, Ng)); if (metal > .5 || (spec > .9 && rough < .3)) { vec3 R = reflect(-V, N); float F = .05 + .95 * pow(1.0 - saturate(dot(N, V)), 5.0); if (inn > .5) col += vec3(1.0, .9, .74) * uEmi * (.10 + .14 * uNight) * F; }
-        oCol = vec4(fogged(col, vW), 1.0); }`,
+        oCol = vec4(fogged(col, vW), vStay); }`,
     });
 export class Shopfronts {
   constructor(engine, world) { this.e = engine; this.w = world; this.group = new THREE.Group(); this.shadow = new THREE.Group(); this.doors = []; }
