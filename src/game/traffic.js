@@ -188,7 +188,7 @@ export class Driver {
 
   // ---- round things that stay where they are
   /** Distance to keep from something that stands in my way: enough to swing out later, if it looks as if it could take a while. */
-  _keep(b) { const o = b.body; if (b.person) return o.guest ? 3.4 : 1.4; const f = this.c.f, al = Math.min(1, Math.abs(o.fx * f[0] + o.fz * f[2])), wide = 1.5 * (al * o.hx + Math.sqrt(1 - al * al) * o.hz); return o.e?.empty ? Math.min(8, 1.2 + this.wb * 1.05) + wide : Math.max(this.S0 * .9, (this.big || this.semi ? 2.5 : 1.9) + wide); }
+  _keep(b) { const o = b.body; if (b.person) return o.guest ? Math.min(8, 1.8 + this.wb * 1.05) : 1.4; const f = this.c.f, al = Math.min(1, Math.abs(o.fx * f[0] + o.fz * f[2])), wide = 1.5 * (al * o.hx + Math.sqrt(1 - al * al) * o.hz); return o.e?.empty ? Math.min(8, 1.2 + this.wb * 1.05) + wide + (this.semi ? 7 : 0) /* a trailer cuts the corner */ : Math.max(this.S0 * .9, (this.big || this.semi ? 2.5 : 1.9) + wide); }
   /** How far beside the line my front wheels will be after d more metres. */
   sway(d) { const E = this.ease; if (!E) return this.off; const t = E.d + d / (E.D || clamp(this.v * 3.7, 15, 130) * E.wide), to = E.to || 0; return t >= 1 ? to : t <= 0 ? E.u : lerp(E.u, to, t * t * t * (10 + t * (6 * t - 15))); }
   /** An abandoned car, a wreck, somebody who has gone to make a sandwich: swing out past it, if the whole way round is clear. */
@@ -222,7 +222,7 @@ export class Driver {
   /** Nobody coming the other way for a while? */
   _quiet(all) { const c = this.c, no = (x, z, fx, fz, v) => { const dx = x - c.p[0], dz = z - c.p[2], f = dx * c.f[0] + dz * c.f[2]; return fx * c.f[0] + fz * c.f[2] < -.4 && f > -5 && f < 34 + v * 6 && Math.abs(dx * c.f[2] - dz * c.f[0]) < 13; }; for (const D of this.sys.drivers) if (D.rail && (all || !D.T.i) && no(D.c.p[0], D.c.p[2], D.c.f[0], D.c.f[2], D.v)) return false; for (const b of this.sys.free) if (b.v > .5 && no(b.x, b.z, b.fx, b.fz, b.v)) return false; return true; }
   /** Everything that stands still around me, as boxes on the ground with a little air round them. own: the one person I am waiting for. */
-  _still(own, air = .25) { const c = this.c, L = []; for (const q of this.sys.free) if (q.e !== this.e && q.v < .4 && Math.abs(q.x - c.p[0]) < 48 && Math.abs(q.z - c.p[2]) < 48 && Math.abs(q.y - c.p[1]) < 4) L.push({ who: q.c, x: q.x, z: q.z, fx: q.fx, fz: q.fz, hx: q.hx + air, hz: q.hz + air }); this.sys.lot?.around(c.p[0], c.p[2], 32, s => { if (s.on && !s.e && s.M) L.push({ who: s, x: s.M[3], z: s.M[11], fx: Math.sin(s.yaw), fz: Math.cos(s.yaw), hx: s.spec.dims.width / 2 + .15, hz: s.spec.dims.length / 2 + .15 }); }); if (own) L.push({ who: own, x: own.x, z: own.z, fx: 0, fz: 1, hx: 1.1, hz: 1.1 }); return L; }
+  _still(own, air = .25) { const c = this.c, L = []; for (const q of this.sys.free) if (q.e !== this.e && q.v < .4 && Math.abs(q.x - c.p[0]) < 48 && Math.abs(q.z - c.p[2]) < 48 && Math.abs(q.y - c.p[1]) < 4) L.push({ who: q.c, x: q.x, z: q.z, fx: q.fx, fz: q.fz, hx: q.hx + air, hz: q.hz + air }); this.sys.lot?.around(c.p[0], c.p[2], 32, s => { if (s.on && !s.e && s.M) L.push({ who: s, x: s.M[3], z: s.M[11], fx: Math.sin(s.yaw), fz: Math.cos(s.yaw), hx: s.spec.dims.width / 2 + .15, hz: s.spec.dims.length / 2 + .15 }); }); if (own) { const m = .74 + air * 1.44; /* people get more room than cars */ L.push({ who: own, x: own.x, z: own.z, fx: 0, fz: 1, hx: m, hz: m }); } return L; }
   _home() { if (this.by) for (const M of this.by.M) M.moving.delete(this); this.by = null; }
 
   // ---- buses

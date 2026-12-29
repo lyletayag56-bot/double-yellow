@@ -4,7 +4,7 @@
 import { Builder } from './builder.js';
 import { LAYOUT_IDS, BANK_IDS, SHOT_IDS, LOOP_IDS } from './jobs.js';
 import { LAYOUTS, eventsPerRev } from './engines.js';
-import { EngineVoice, TyreVoice, gainNode } from './voices.js';
+import { EngineVoice, TyreVoice, PlaneVoice, gainNode } from './voices.js';
 import { Radio } from './music.js';
 import { clamp, smooth, SR } from './dsp.js';
 
@@ -102,10 +102,10 @@ export class AudioEngine {
   _gainOf(k) { return Math.pow(this.levels[k], k === 'master' ? 1.3 : 1.7) * TRIM[k]; }
   _musicLevel() { return this._gainOf('master') * this._gainOf('music') * (1 - this.music.ducked); }
   _applyVolumes(tau) { if (!this.bus) return; const t = this.ctx.currentTime, put = (p, g) => (tau ? p.setTargetAtTime(g, t, tau) : (p.value = g)); put(this.master.gain, this._gainOf('master')); for (const k in this.bus) put(this.bus[k].gain, this._gainOf(k)); this.music._level(); }
-  /** One listener per viewport. layout 'v' is side by side, 'h' is top and bottom. */
+  /** One listener per viewport. layout 'v' is side by side, 'h' is top and bottom. shut: how much wall there is between this one and the sky, 0..1. */
   setListeners(list, opt = {}) {
     if (!Array.isArray(list) || !list.length) return; if (opt.layout) this.split = opt.layout === 'h' ? 'h' : 'v';
-    this.listeners = list.slice(0, 2).map(l => { const pos = v3(l && l.pos), fwd = v3(l && l.fwd, [0, 0, -1]), up = v3(l && l.up, [0, 1, 0]), r = cross(fwd, up), m = Math.hypot(...r) || 1; return { pos, fwd, up, vel: v3(l && l.vel), right: [r[0] / m, r[1] / m, r[2] / m] }; });
+    this.listeners = list.slice(0, 2).map(l => { const pos = v3(l && l.pos), fwd = v3(l && l.fwd, [0, 0, -1]), up = v3(l && l.up, [0, 1, 0]), r = cross(fwd, up), m = Math.hypot(...r) || 1; return { pos, fwd, up, vel: v3(l && l.vel), right: [r[0] / m, r[1] / m, r[2] / m], shut: clamp(+(l && l.shut) || 0, 0, 1) }; });
   }
   /** Where a player's own car sits in the stereo picture. */
   _side(owner) { return this.listeners.length < 2 || this.split === 'h' || owner < 0 ? 0 : owner === 0 ? -0.42 : 0.42; }
@@ -116,11 +116,13 @@ export class AudioEngine {
     const gain = near / (near + Math.max(0, d - near) * 0.9) * smooth(far, far * 0.62, d), behind = clamp(-dot(dir, best.fwd), 0, 1);
     let pan = dot(dir, best.right) * 0.85 * close; if (this.listeners.length > 1 && this.split === 'v') pan = pan * 0.5 + (who ? 0.4 : -0.4);
     const C = 343, doppler = clamp((C + clamp(dot(best.vel, dir), -150, 150)) / (C + clamp(dot(vel, dir), -150, 150)), 0.55, 1.8);
-    return { gain, pan: clamp(pan, -1, 1), doppler, bright: (1 - 0.35 * behind) / (1 + d / 95), distance: d };
+    return { gain, pan: clamp(pan, -1, 1), doppler, bright: (1 - 0.35 * behind) / (1 + d / 95), distance: d, who };
   }
   // ---- voices --------------------------------------------------------------------------------------------
   createEngine(opt) { const v = new EngineVoice(this, opt); this.voices.add(v); const end = v.dispose.bind(v); v.dispose = () => { this.voices.delete(v); end(); }; return v; }
   createTyres(owner = 0) { const v = new TyreVoice(this, owner); this.voices.add(v); const end = v.dispose.bind(v); v.dispose = () => { this.voices.delete(v); end(); }; return v; }
+  /** A plane or helicopter: jet, prop, hop or heli. */
+  createPlane(type) { const v = new PlaneVoice(this, type); this.voices.add(v); const end = v.dispose.bind(v); v.dispose = () => { this.voices.delete(v); end(); }; return v; }
   /** One-shot by name. Returns { stop() } or null when nothing was started. */
   play(name, { gain = 1, rate = 1, pan = 0, pos = null } = {}) {
     if (!this.running || !SHOT_IDS.includes(name)) return null; const t = this.ctx.currentTime, gap = GAP[name] || 0;

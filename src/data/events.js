@@ -19,6 +19,11 @@ export const EVENTS = [
   R('neon-2', 'Dockside Zero', 'street', { cls: 'BA', tier: 9, cr: 8500, hour: 23, via: [['coast', -1500], [150, 1560], [330, 1615], [390, 1670], [645, 1670], [720, 1615], ['coast', 420]], traffic: 5, blurb: 'In through the west gate, out past the river.' }),
   R('neon-3', 'Rain on Beacon', 'street', { cls: 'AS', tier: 15, cr: 12000, laps: 2, hour: 0.5, wet: 1, cover: .95, via: [[270, 1790], [210, 1730], [210, 1615], [270, 1560], [510, 1560], [570, 1615], [570, 1730], [510, 1790]], traffic: 3, blurb: 'Two wet laps. The puddles are deeper than they look.' }),
   R('neon-4', 'Coast to Coast', 'street', { cls: 'SX', tier: 22, cr: 18000, hour: 21.6, via: [['coast', 14300], ['coast', 16000], ['coast', 1300]], traffic: 8, blurb: 'Every light on the south shore, as fast as you dare.' }),
+  // Under the ground
+  R('under', 'Under the Mountain', 'road', { cls: 'CBA', tier: 5, cr: 7000, under: 1, via: [['Orrin Pass', 540], ['Orrin Tunnel', 300], ['Orrin Tunnel', 1400], ['coast', 8050]], hour: 19.4, blurb: 'In at the lake, out at the sea, and a cave full of glow-worms halfway.' }),
+  R('strait', 'Over and Under', 'road', { cls: 'BAS', tier: 7, cr: 8500, under: 1, via: [['coast', 130], ['Longspan Bridge', 300], ['Gull Key Loop', 600], ['Gull Key Tunnel', 700], ['coast', -330]], hour: 16.6, blurb: 'Out over the bridge, back under the bay.' }),
+  // On the airfield
+  R('apron', 'Cleared for Take-off', 'road', { cls: 'CBAS', tier: 3, cr: 6500, free: 1, airfield: 1, laps: 3, at: [-932, 1053], via: [[-1240, 1090], [-960, 1090], [-918, 1100], [-906, 1120], [-918, 1140], [-960, 1150], [-1240, 1150], [-1550, 1150], [-1592, 1140], [-1604, 1120], [-1592, 1100], [-1550, 1090]], hour: 18.2, blurb: 'Down the runway, back up the taxiway. The tower holds everything else.' }),
   // Dirt
   R('hedge', 'Hedgerow Rally', 'dirt', { cls: 'DCB', cr: 4500, laps: 2, dirt: 1, via: [['Hedge Lane', 300], ['Pan Road', 420], ['Mesa Road', 150], ['Fenn Road', 532]], hour: 11, blurb: 'Gravel, tarmac, gravel. Mind the hay bales.' }),
   R('coyote', 'Coyote Stage', 'dirt', { cls: 'CB', tier: 3, cr: 6000, dirt: 1, via: [['Coyote Trail', 250], ['Coyote Trail', 1200], ['Coyote Trail', -130]], hour: 16.8, blurb: 'Down off the mesa in a cloud of red dust.' }),
@@ -26,8 +31,9 @@ export const EVENTS = [
   R('shepherd', 'Shepherd’s Stage', 'dirt', { cls: 'BA', tier: 9, cr: 8000, dirt: 1, via: [['Shepherd Trail', 60], ['Shepherd Trail', 800], ['Shepherd Trail', -120]], hour: 10, blurb: 'Under the mountain, over the crests.' }),
   R('ochre', 'Ochre Rally', 'dirt', { cls: 'BA', tier: 13, cr: 9500, dirt: 1, via: [['Ochre Trail', 200], ['Ochre Trail', 700], ['Ochre Trail', -130]], hour: 18, blurb: 'Trestle bridges and blind bends.' }),
   R('fern', 'Fern Hollow Storm', 'dirt', { cls: 'CBA', tier: 11, cr: 8500, dirt: 1, via: [['Fern Trail', 40], ['Fern Trail', 600], ['Fern Trail', -100]], hour: 15, sky: 'storm', blurb: 'Rain, mud, and a very short sight line.' }),
+  R('copper', 'Copper Rush', 'dirt', { cls: 'CB', tier: 4, cr: 6500, dirt: 1, under: 1, field: 6, via: [['Copper Trail', 12], ['Copper Mine', 300], ['Copper Mine', 700], ['Coyote Trail', 900]], hour: 15.5, blurb: 'Through the old mine by headlight. The bats have right of way.' }),
   // Cross country
-  R('pan-x', 'Pan Scramble', 'scramble', { cls: 'CB', tier: 2, cr: 5500, free: 1, laps: 2, via: [[-1500, 950], [-1250, 922], [-1020, 955], [-990, 1110], [-1085, 1243], [-1300, 1262], [-1515, 1258], [-1604, 1185], [-1598, 1045]], hour: 12, blurb: 'No road, no markings, very flat, very fast.' }),
+  R('pan-x', 'Pan Scramble', 'scramble', { cls: 'CB', tier: 2, cr: 5500, free: 1, laps: 2, via: [[-1480, 1036], [-1240, 1042], [-1040, 1022], [-958, 968], [-1030, 905], [-1180, 872], [-1300, 930], [-1420, 852], [-1555, 846], [-1608, 925], [-1580, 1008]], hour: 12, blurb: 'No road, no markings, very flat, and planes overhead.' }),
   R('meadow', 'Meadow Mayhem', 'scramble', { cls: 'CBA', tier: 6, cr: 7000, free: 1, via: [[-560, 800], [-380, 940], [-120, 960], [20, 1040], [-180, 1090], [-210, 1230], [-330, 1290], [-545, 1200], [-627, 1064], [-690, 990]], hour: 17.5, blurb: 'Through the wheat. The farmers have been paid.' }),
   // Special
   R('hillclimb', 'Orrin Hillclimb', 'climb', { cls: 'BAS', tier: 8, cr: 8500, via: [['Summit Road', 300], ['Summit Road', 1500], ['Summit Road', 2786]], field: 6, hour: 8.8, blurb: 'Lake level to the snow line.' }),

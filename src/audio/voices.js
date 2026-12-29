@@ -188,4 +188,29 @@ export class TyreVoice {
   }
   dispose() { if (this.dead) return; this.dead = true; if (!this.out) return; const c = this.au.ctx, t = c.currentTime; this.out.gain.setTargetAtTime(0, t, 0.02); const end = () => { this.all.forEach(l => l.end()); this.pan.disconnect(); }; if (typeof setTimeout === 'function' && !this.au.offline) setTimeout(end, 140); else end(); }
 }
+// Planes. near: up to here one is as loud as it gets, far: gone (metres). air: the wind over its wings.
+// L: [loop, level at rest, level at full power, speed at rest, speed at full power, more of it ahead (+) or behind (-)].
+const CRAFT = {
+  jet: { near: 42, far: 2300, loud: 1.45, air: 0.5, L: [['jet_fan', 0.4, 0.5, 0.56, 1, 0.7], ['jet_roar', 0.16, 1.25, 0.72, 1.08, -0.55]] },
+  prop: { near: 30, far: 1700, loud: 1.1, air: 0.3, L: [['prop', 0.5, 1, 0.66, 1, 0], ['jet_fan', 0.2, 0.12, 1.5, 1.9, 0.6], ['jet_roar', 0.05, 0.3, 0.9, 1.2, -0.4]] },
+  hop: { near: 24, far: 1500, loud: 1, air: 0.25, L: [['prop', 0.5, 1, 0.74, 1.13, 0], ['jet_fan', 0.16, 0.1, 1.7, 2.1, 0.6], ['jet_roar', 0.04, 0.2, 1, 1.3, -0.4]] },
+  heli: { near: 26, far: 1900, loud: 1.15, air: 0.15, L: [['rotor', 0.22, 1, 0.1, 1, 0], ['jet_fan', 0.2, 0.16, 0.6, 1.6, 0.3], ['jet_roar', 0.04, 0.2, 0.9, 1.1, 0]] },
+};
+export class PlaneVoice {
+  constructor(au, type) { this.au = au; this.P = CRAFT[type]; this.dead = !this.P; if (this.P) au._whenContext(() => this._build()); }
+  _build() {
+    if (this.dead) return; const au = this.au, c = au.ctx; this.out = gainNode(c, 0); this.outK = new Knob(this.out.gain, 0.06); this.air = filter(c, 'lowpass', 6000, 0.5); this.airK = new Knob(this.air.frequency, 0.12, 0.01); this.pan = c.createStereoPanner ? c.createStereoPanner() : gainNode(c); this.panK = this.pan.pan ? new Knob(this.pan.pan, 0.08, 0.004) : null;
+    this.out.connect(this.air); this.air.connect(this.pan); this.pan.connect(au.bus.engine); this.L = this.P.L.map(l => new Layer(au, l[0], this.out)); this.rush = new Layer(au, 'rush', this.out);
+  }
+  sleep() { this.asleep = true; if (this.out) this.outK.to(0, this.au.ctx.currentTime, 0.08); }
+  /** s: { pos, vel, fwd: [x, z] where its nose points, power 0..1, speed, owner: who sits in it, muted } */
+  update(s) {
+    if (this.dead || !this.out) return; this.touched = performance.now(); this.asleep = false; const { au, P } = this, t = au.ctx.currentTime, on = smooth(0.015, 0.16, s.power), sit = s.owner >= 0, q = sit ? null : au._place(s.pos, s.vel, P.near, P.far), g = s.muted || !on ? 0 : sit ? 0.55 : q.gain * P.loud;
+    if (g < 0.003) { this.outK.to(0, t, 0.08); if (this.idle !== true) { this.idle = true; } for (const l of this.L) l.set(0, 1, t); this.rush.set(0, 1, t); return; } this.idle = false;
+    const at = q && au.listeners[q.who], d = q ? Math.max(1, q.distance) : 1, ahead = q ? ((at.pos[0] - s.pos[0]) * s.fwd[0] + (at.pos[2] - s.pos[2]) * s.fwd[1]) / d : 0, shut = q ? at.shut : 0, dop = q ? q.doppler : 1;
+    P.L.forEach(([, a, b, r0, r1, dir], i) => this.L[i].set((a + (b - a) * s.power ** 1.4) * on * (1 + dir * (sit ? -0.3 : ahead)), lerp(r0, r1, s.power) * dop, t)); this.rush.set(P.air * smooth(18, 70, s.speed), (0.75 + s.speed / 190) * dop, t);
+    this.outK.to(g * (1 - 0.6 * shut), t); this.airK.to(sit ? 520 + 700 * s.power : clamp(15000 / (1 + d / 190) * (1 - 0.93 * shut), 260, 18000), t); if (this.panK) this.panK.to(q ? q.pan : au._side(s.owner), t);
+  }
+  dispose() { if (this.dead) return; this.dead = true; if (!this.out) return; this.out.gain.setTargetAtTime(0, this.au.ctx.currentTime, 0.02); const end = () => { this.L.forEach(l => l.end()); this.rush.end(); this.pan.disconnect(); }; if (typeof setTimeout === 'function' && !this.au.offline) setTimeout(end, 140); else end(); }
+}
 export { gainNode };

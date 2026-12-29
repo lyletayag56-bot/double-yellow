@@ -4,6 +4,7 @@ import * as THREE from 'three';
 
 const v = value => ({ value });
 export const U = {
+  uMine: v(new THREE.Vector4()), // the aircraft somebody rides in; see MINE in planes.js
   uTime: v(0), uCam: v(new THREE.Vector3()), uEye: v(new THREE.Vector3()), uZoom: v(1), /* through a telescope: where it is pointed at, and how many times nearer that seems. Otherwise the camera itself, and 1 */ uSunDir: v(new THREE.Vector3(.4, .7, .3)), uSunCol: v(new THREE.Color(16, 15, 13)), uSH: v(Array.from({ length: 9 }, () => new THREE.Vector3())),
   uSky: v(null), uSkyLod: v(9), uFog: v(new THREE.Vector4(0.00022, 0.0035, 0, 1)), uShadowMap: v(null), uShadowM: v([0, 1, 2].map(() => new THREE.Matrix4())), uShadowTexel: v(new THREE.Vector4(1 / 4096, 0, 0, 0)), uShadowOn: v(1),
   uTerrSh: v(null), uCloudTex: v(null), uCloud: v(new THREE.Vector4(0, 0, .4, 1)), uNightTex: v(null), uNight: v(0), uWet: v(0), uLamps: v(Array.from({ length: 8 }, () => new THREE.Vector4())), uLampDir: v(Array.from({ length: 8 }, () => new THREE.Vector4())), uLampN: v(0),

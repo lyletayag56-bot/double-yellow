@@ -17,7 +17,7 @@ export class Scopes {
   get done() { const d = this.g.pf.d; return d.seen ||= []; }
   get left() { return Object.keys(SIGHTS).filter(k => !this.done.includes(k)); }
   /** Everything that could stand in the picture. */
-  list() { const E = this.g.engine, V = E.vista; return this.L ||= sightsOf(this.g.world, { time: () => E.time, fair: () => (V?.fair?.value ?? 1) > .5, balloons: V?.balloons, gliders: V?.gliders }); }
+  list() { const E = this.g.engine, V = E.vista; return this.L ||= sightsOf(this.g.world, { time: () => E.time, fair: () => (V?.fair?.value ?? 1) > .5, balloons: V?.balloons, gliders: V?.gliders, air: this.g.air }); }
   /** How far one can see in this weather, in metres. */
   far() { const W = this.g.wx; return lerp(12000, 700, smooth(0, .9, W.fog || 0)) * (1 - .6 * (W.rain || 0)) * (1 - .75 * (W.snow || 0)); }
 

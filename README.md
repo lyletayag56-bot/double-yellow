@@ -143,6 +143,31 @@ Three roads run underground: Orrin Tunnel through the mountain, with a cave and 
 
 Two things can now lie above each other. Whoever asks the world what is at a place says how high they are: `world.ground(x, z, y)`, `world.nearest(x, z, out, y)`, `world.tunnels.in(x, y, z)`.
 
+## The airport
+
+The Pan has a runway, four stands, hangars, a control tower and a hall to walk through. Airliners land, taxi to their gates, are pushed back and take off all day. They wait for whoever stands in their way, and go round again when somebody is on the runway. The island hopper flies between gate 1 and the grass strip on Gull Key, and a helicopter goes once round the island.
+
+Both take passengers. Walk up to the steps while the aircraft waits, or to the island hopper's desk in the hall, and press the action key:
+
+| In the seat | Player 1 | Player 2 | Gamepad | Touch |
+|---|---|---|---|---|
+| Look around | Mouse, Q and E, W A S D | `[` and `]`, arrow keys | Sticks | Drag |
+| From outside and back | C | `.` | Y | Cam |
+| Take the other window | X | `;` | B | Side |
+| Skip the rest of the flight | F | Enter | X | Use |
+| Get out while it is still at the gate | G | `\` | Hold X | Off |
+
+Your vehicle comes along and waits in the car park. Nell, who flies the hopper, stands at the kerb and has four jobs, one of them a race against a jet.
+
+| File | What it does |
+|---|---|
+| `src/world/airport.js` | The plan: pavement, hall, stands, tower, the strip on Gull Key, and everything solid |
+| `src/game/flights.js`, `src/data/planes.js` | Who flies when and where, keeping clear of cars and of each other, and `stage()`, which makes the airfield ready for a job |
+| `src/game/aboard.js`, `src/ui/ride.js` | Riding along: the steps, the seats, what the captain points out, the keys and the two cameras |
+| `src/render/airport.js`, `planes.js`, `cabin.js` | Draws the buildings, the aircraft, and their cabins from inside |
+
+The ground is levelled by `tools/world/under.py`, which holds the same numbers as the plan.
+
 ## Common changes
 
 - Add a race: one entry in `src/data/events.js`, then run `node tools/test/events.test.mjs 0/1`.
@@ -174,6 +199,8 @@ Two things can now lie above each other. Whoever asks the world what is at a pla
     node tools/test/scope.mjs             # the same with real key presses, mouse and wheel, alone and with two players
     node tools/test/tunnels.test.mjs      # "shape" or "drive": room, light, walls and benches below; every kind of vehicle through every tunnel
     node tools/test/tunnel.mjs            # the same in the real game with real keys, alone and with two players
+    node tools/test/airport.test.mjs      # "ground", "fly", "cars", "ride" or "jobs": the buildings, the planes, cars in their way, passengers, and the airfield's part in Nell's jobs
+    node tools/test/ride.mjs              # riding along and Nell's jobs in the real game: keys, two players, fingers
     node tools/test/foot.test.mjs         # the player on foot everywhere on the island, in and out of every vehicle, on every seat
     node tools/test/foot.mjs              # the same in the real game: keys, gamepad, fingers, two players, saving
 

@@ -65,6 +65,9 @@ export function plan(kind, from, { ground = () => 0, out = null } = {}) {
   return { kind, ways, up: null, down: film({ x: from.x, z: from.z, yaw: wrap(from.yaw) }), more() { const w = ways.find(w => !w.d); if (w) w.d = still(K, posture(w)); else if (!this.up) this.up = film(out || to); else return false; return true; } };
 }
 
+/** One of the postures by itself, for somebody who never does anything else: numbers for act 'rig' in people.js, and where the hips and the eyes are, counted from the seat. */
+export function posture(kind, n, change = p => p) { const s = SEATS[kind], K = { D: { sx: -99 }, at: p => p, local: p => p, g: () => 0, roof: null, rest: 0 }, d = still(K, change(POSE[n](s, () => 0), s)); return { rig: d.slice(PRE, PRE + RIG_.size), x: d[0], z: d[1], yaw: d[3], eye: [d[6], d[7], d[8]] }; }
+
 /** Somebody sitting: between posture a and posture b, k from 0 to 1, breathing. e: the seat as board.js wants it, w: the walker. */
 export function rest(q, a, b, k, time, e, w) {
   const A = q.ways[a].d, B = q.ways[b].d, u = S(0, 1, k), hop = a === b ? 0 : sin(PI * u), br = sin(time * 1.35) * .010, sway = sin(time * .31) * .012, F = PRE + RIG_.foot, H = PRE + RIG_.hand, far = o => hypot(B[o] - A[o], B[o + 1] - A[o + 1], B[o + 2] - A[o + 2]); show(j => { let v = A[j] + (B[j] - A[j]) * u; if (j === PRE + 3) v += br; else if (j === PRE + 5) v += sway; else if (hop) { /* feet and hands are lifted on their way */ if (j === F + 1 || j === F + 7) v += hop * min(.05, far(j - 1) * .25); else if (j === H + 1 || j === H + 10) v += hop * min(.09, far(j - 1) * .3); } return v; }, 1, e, w);

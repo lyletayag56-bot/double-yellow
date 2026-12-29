@@ -5,6 +5,7 @@ import { GLSL_GROUND } from './terrain.js';
 import { lerp, hypot2 } from '../core/math.js';
 import { cityY, citySlope, inCity } from '../world/hill.js';
 import { styleOf } from './tubes.js';
+import { TAXI } from '../world/airport.js';
 const TYPE = { highway: 0, main: 1, pass: 1, dirt: 2, street: 3, circuit: 4, runway: 5 };
 
 /** Twice the cross-sections, placed on a Catmull-Rom curve through the simulation's points. */
@@ -20,6 +21,7 @@ export function buildRoads(world, tex) {
     const r = refine(r0), n = r.closed ? r.n : r.n - 1, T = TYPE[r.type], open = new Float32Array(r.n * 2).fill(1), cut = new Uint8Array(r.n);
     // edge lines stop where a side road joins
     for (const nd of world.nodes) for (const o of nd.on) if (o.r === r0 && nd.on.length > 1 && !nd.city) for (const m of nd.on) if (m.r !== r0 && nd.major === r0) { const k = m.i < 3 ? Math.min(8, m.r.n - 1) : Math.max(0, m.r.n - 9), side = (m.r.x[k] - r0.x[o.i]) * r0.tz[o.i] - (m.r.z[k] - r0.z[o.i]) * r0.tx[o.i] > 0 ? 0 : 1; for (let q = -5; q <= 5; q++) { const oi = o.i * 2, i = r.closed ? (oi + q + r.n) % r.n : Math.min(r.n - 1, Math.max(0, oi + q)); open[i * 2 + side] = 0; } }
+    if (T === 5 && world.airport) for (let i = 0; i < r.n; i++) if (TAXI.links.some(x => Math.abs(r.x[i] - x) < 12)) open[i * 2 + (r.tx[i] > 0 ? 1 : 0)] = 0; // where the ways to the apron leave the runway
     if (r.type === 'street' || r.name === 'coast') for (let i = 0; i < r.n; i++) { if (r.name !== 'coast' || (r.x[i] > city.xs[0] - 20 && r.x[i] < city.xs.at(-1) + 20 && Math.abs(r.z[i] - 1560) < 4)) { const alongX = Math.abs(r.tx[i]) > .5; if (alongX ? city.xs.some(x => Math.abs(x - r.x[i]) < city.hs + 3) : city.zs.some(z => Math.abs(z - r.z[i]) < (z === 1560 ? city.hb : city.hs) + 3)) cut[i] = 1; } }
     if (world.summit?.road === r0) for (let i = world.summit.end * 2 + 1; i < r.n; i++) cut[i] = 1; // paved from here on
     const minor = !r.closed && r.type !== 'street' && r.type !== 'runway', ends = {}; if (minor) for (const e of [0, r.n - 1]) { const nd = world.nodes.find(q => q.on.some(o => o.r === r0 && o.i * 2 === e) && q.major && q.major !== r0); if (nd) ends[e] = nd; }
