@@ -3,12 +3,12 @@
 // A person is a plain object: x, y, z (between the feet, on the ground), yaw, seed and role (they decide the looks), act and t (seconds since it
 // began), v (m/s) and d (metres walked: it drives the feet), look [x, y, z] (where the head turns), hold, seat (height), indoor (no umbrella).
 // Sitting: x, z is between the feet, the seat .40 m behind. Leaning: the wall is .36 m behind. 'phone' and 'sweep' bring their own phone and broom.
-// Jumping: air, vy (m/s) and land (seconds of give in the knees left) shape the pose; the height is in y. The players on foot are in guests.
+// Jumping: air, vy (m/s) and land (seconds of give in the knees left) shape the pose; the height is in y. The players on foot are in guests. car: the vehicle they sit in; only: the one view that sees them.
 // 'rig': hips, trunk, feet and hands are given in p.rig, laid out as in src/game/board.js: that is how somebody climbs into a vehicle.
 // frame: nine numbers, the directions of left, up and ahead, for somebody in a seat that tilts; yaw no longer matters then, and gaze [yaw, pitch] says where they look.
 // within: the aircraft they sit in. Only whoever sits in there as well can see them.
 // Umbrellas come out by themselves when U.uWet rises. Fields starting with _ belong to this file. Models: tools/people/build.mjs.
-import * as THREE from 'three'; import { U, mat } from './shared.js'; import { loadPack } from '../core/pack.js'; import { RIG_ } from '../game/board.js';
+import * as THREE from 'three'; import { U, mat } from './shared.js'; import { loadPack } from '../core/pack.js'; import { SQUEEZE } from './cockpit.js'; import { RIG_ } from '../game/board.js';
 
 export const ACTS = ['stand', 'walk', 'run', 'sit', 'phone', 'talk', 'listen', 'lean', 'wave', 'serve', 'cheer', 'leap', 'eat', 'push', 'sweep', 'shout', 'jump', 'rig'];
 const { sin, cos, abs, min, max, hypot, sqrt, floor, exp, PI } = Math, TAU = PI * 2, clamp = (x, a, b) => x < a ? a : x > b ? b : x, lerp = (a, b, t) => a + (b - a) * t, S = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
@@ -228,7 +228,7 @@ const float PS = ${P.ps.toFixed(12)}, DS = ${(P.ds * 127).toFixed(8)};
 #define T(i) texelFetch(uP, ivec2(i, row), 0)
 vec3 octa(vec2 e){ vec3 n = vec3(e, 1.0 - abs(e.x) - abs(e.y)); if (n.z < 0.0) n.xy = (1.0 - abs(n.yx)) * vec2(n.x < 0.0 ? -1.0 : 1.0, n.y < 0.0 ? -1.0 : 1.0); return normalize(n); }
 void main(){
-  bool with_ = iA.y > 5.0; float ia = with_ ? iA.y - 10.0 : iA.y; int row = int(iA.x + .5), part = int(aB.w + .5); vec4 m = T(60); uint bits = uint(part < 24 ? m.x : part < 48 ? m.y : m.z); if (((bits >> uint(part % 24)) & 1u) == 0u${sh ? '' : ` || (ia > 1.5 && (part == ${P.i.head} || part == ${P.i.helmet}))`}) { gl_Position = vec4(2, 2, 2, 1); return; } // not worn, or seen through their own eyes
+  bool deep = iA.y > 15.0, with_ = iA.y > 5.0 && !deep; float ia = deep ? iA.y - 20.0 : with_ ? iA.y - 10.0 : iA.y; int row = int(iA.x + .5), part = int(aB.w + .5); vec4 m = T(60); uint bits = uint(part < 24 ? m.x : part < 48 ? m.y : m.z); if (((bits >> uint(part % 24)) & 1u) == 0u${sh ? '' : ` || (ia > 1.5 && (part == ${P.i.head} || part == ${P.i.helmet}))`}) { gl_Position = vec4(2, 2, 2, 1); return; } // not worn, or seen through their own eyes
   vec4 q = T(61), len = T(74); vec3 p = position * PS, d = aD.xyz * DS, b = p; float fem = part == ${P.i.hands} ? 0.0 : q.x; vec3 n = normalize(mix(octa(aN.xy), octa(aN.zw), fem)); float heavy = aD.w * q.y * .06, puff = part == ${P.i.vest} ? .007 : 0.0; if (part == ${P.i.pack} || part == ${P.i.sling}) { float k = T(66).w; puff = k > 4.5 && k < 5.5 ? .020 : k > 2.5 ? .009 : -.005; } vec3 out_ = normalize(vec3(p.x, 0.0, p.z + .015) + 1e-5); float lim = part == ${P.i.head} || part == ${P.i.beard} || part == ${P.i.arms} ? 1.0 : smoothstep(-.024, .022, (abs(p.x) - .168) * .924 + (p.y - 1.322) * .383) * step(.98, p.y);
   if (part == ${P.i.hands}) { bool r = p.x < 0.0; vec3 wm = vec3(r ? ${-P.wm[0]} : ${P.wm[0]}, ${P.wm[1]}, ${P.wm[2]}), wf = vec3(r ? ${-P.wf[0]} : ${P.wf[0]}, ${P.wf[1]}, ${P.wf[2]}); p += d * (r ? q.z : q.w); p = mix(wm, wf, q.x) + (p - wm) * (1.0 - .1 * q.x); } else p += d * fem;
   bool tuck = len.z > .5; if (part >= ${P.i.tee} && part <= ${P.i.puffer} && tuck) puff -= .040 * smoothstep(1.165, 1.060, p.y) * smoothstep(.30, .24, abs(p.x)); // shirt worn inside
@@ -238,7 +238,7 @@ void main(){
   ${sh ? `p -= n * (part == ${P.i.hands} || part >= ${P.i.phone} ? .002 : .013); // a slightly slimmer shadow model never shades its own skin` : ''}
   vec3 w = vec3(aW.xy, 1.0 - aW.x - aW.y); ivec3 k = ivec3(aB.xyz + .5) * 3; vec4 P4 = vec4(p, 1.0), r0 = T(k.x) * w.x + T(k.y) * w.y + T(k.z) * w.z, r1 = T(k.x + 1) * w.x + T(k.y + 1) * w.y + T(k.z + 1) * w.z, r2 = T(k.x + 2) * w.x + T(k.y + 2) * w.y + T(k.z + 2) * w.z; vec3 o = vec3(dot(r0, P4), dot(r1, P4), dot(r2, P4));
   ${sh ? '' : 'vW = o; vN = vec3(dot(r0.xyz, n), dot(r1.xyz, n), dot(r2.xyz, n)); vB = b; vA = aW.z; vI = ivec3(int(aW.w * 255.0 + .5), part, row); vF = ia; if (with_ && uMine.w > 0.0) o = uCam + (o - uCam) * uMine.w; /* like everything else of the aircraft around the camera */'}
-  gl_Position = projectionMatrix * viewMatrix * vec4(o, 1.0);
+  gl_Position = projectionMatrix * viewMatrix * vec4(o, 1.0); if (deep) { ${SQUEEZE} } // in the car around the camera
 }`);
 const FS = P => own(/* glsl */`
 in vec3 vW, vN, vB; in float vA; flat in ivec3 vI; flat in float vF; uniform highp sampler2D uP;
@@ -376,9 +376,9 @@ export class People {
     const sun = U.uSunDir.value, sh = U.uShadowOn.value > .5, sl = min(14, 2 * hypot(sun.x, sun.z) / max(.12, sun.y)), hx = hypot(sun.x, sun.z) || 1, ox = -sun.x / hx * sl * .5, oz = -sun.z / hx * sl * .5, f = ctx.v?.focus || cp, F = ctx.fwd, fx = F?.x || 0, fz = F?.z || 0;
     const add = (m, r, a) => { const u = m.userData; u.ia.array[u.n * 2] = r; u.ia.array[u.n * 2 + 1] = a; u.n++; }, seen = (x, y, z, r) => { for (let j = 0; j < 6; j++) { const q = pl[j], n = q.normal; if (n.x * x + n.y * y + n.z * z + q.constant < -r) return false; } return true; };
     const G = this.riders.length ? [...this.guests, ...this.riders] : this.guests, off = ctx.v?.hide, mine = this.e.planes?.inside[i]; for (let q = -G.length; q < this.list.length; q++) {
-      const p = q < 0 ? G[q + G.length] : this.list[q]; if (p.within && p.within !== mine) continue; const dx = p.x - cp.x, dy = p.y + 1 - cp.y, dz = p.z - cp.z, d2 = dx * dx + dy * dy + dz * dz; if (d2 > far * far) continue; const d = sqrt(d2), me = p === off, vis = me ? p.act === 'rig' || !!p.within : seen(p.x, p.y + 1, p.z, 1.25), c = sh && d < 95 * Z && (vis || seen(p.x + ox, p.y + .4, p.z + oz, sl * .5 + 1)); if (!vis && !c) continue; const r = this._row(p); if (r < 0) break;
-      if (vis) { if (p.within) add(this.meshes[0], r, me ? 12 : 11); else if (me) add(this.meshes[0], r, 2); /* somebody looking down at their own hands */ else if (d / k < 14) near.push(d, r); else if (d / k < 40) add(this.meshes[1], r, 1); else add(this.meshes[2], r, clamp((far - d) / 22 / Z, 0, 1)); }
-      if (c) { const a = hypot(p.x - f.x - fx * 6, p.z - f.z - fz * 6); if (a < 31 + sl) add(this.casts[0], r, 1); if (a > 14 && a < 118) add(this.casts[1], r, 1); }
+      const p = q < 0 ? G[q + G.length] : this.list[q]; if ((p.within && p.within !== mine) || (p.only !== undefined && p.only !== i)) continue; const cab = ctx.v?.cockpit && p.car && p.car === ctx.v.own /* in the seat beside the camera, or behind the wheel */, dx = p.x - cp.x, dy = p.y + 1 - cp.y, dz = p.z - cp.z, d2 = dx * dx + dy * dy + dz * dz; if (d2 > far * far) continue; const d = sqrt(d2), me = p === off, vis = me ? p.act === 'rig' || !!p.within : seen(p.x, p.y + 1, p.z, 1.25), c = sh && d < 95 * Z && (vis || seen(p.x + ox, p.y + .4, p.z + oz, sl * .5 + 1)); if (!vis && !c) continue; const r = this._row(p); if (r < 0) break;
+      if (vis) { if (p.within) add(this.meshes[0], r, me ? 12 : 11); else if (cab) add(this.meshes[0], r, me ? 22 : 21); else if (me) add(this.meshes[0], r, 2); /* somebody looking down at their own hands */ else if (d / k < 14) near.push(d, r); else if (d / k < 40) add(this.meshes[1], r, 1); else add(this.meshes[2], r, clamp((far - d) / 22 / Z, 0, 1)); }
+      if (c && p.only === undefined) { const a = hypot(p.x - f.x - fx * 6, p.z - f.z - fz * 6); if (a < 31 + sl) add(this.casts[0], r, 1); if (a > 14 && a < 118) add(this.casts[1], r, 1); }
     }
     if (near.length > CAP0 * 2) { const o = []; for (let j = 0; j < near.length; j += 2) o.push(j); o.sort((a, b) => near[a] - near[b]); o.forEach((j, q) => add(this.meshes[q < CAP0 ? 0 : 1], near[j + 1], 1)); } else for (let j = 0; j < near.length; j += 2) add(this.meshes[0], near[j + 1], 1);
     for (const m of this.meshes) this._send(m); for (const m of this.casts) this._send(m); if (this.n > this.sent) { this.tex.needsUpdate = true; this.sent = this.n; } this.stat.drawn = this.meshes.map(m => m.userData.n); this.stat.cast = this.casts.map(m => m.userData.n); this.stat.ms += performance.now() - t0;

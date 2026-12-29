@@ -96,7 +96,7 @@ export class Rides {
   }
   /** Their vehicle has come along: it waits in the car park. Gives the words for it. */
   _car(p, at) {
-    const g = this.g, e = p.e, A = g.world.airport, P = at === 'gull' ? A.park : A.kerb, c = e.car.p, n = what(e); if (hypot2(c[0] - P.x, c[2] - P.z) < 240) return `Your ${n} is where you left it`; const L = e.car.k.hz, long = L > 4.2, free = (x, z) => !g.lot.taken(x, z, 1.2) && !g.sim.cars.some(o => o !== e && hypot2(o.car.p[0] - x, o.car.p[2] - z) < 2.5 + Math.max(0, o.car.k.hz - 2.4));
+    const g = this.g, e = p.e, A = g.world.airport, P = at === 'gull' ? A.park : A.kerb, c = e.car.p, n = what(e); if (hypot2(c[0] - P.x, c[2] - P.z) < 240) return `Your ${n} is where you left it`; if (g.guest.of(p)) return `Your ${n} is still at the other airfield`; /* somebody sits in it */ const L = e.car.k.hz, long = L > 4.2, free = (x, z) => !g.lot.taken(x, z, 1.2) && !g.sim.cars.some(o => o !== e && hypot2(o.car.p[0] - x, o.car.p[2] - z) < 2.5 + Math.max(0, o.car.k.hz - 2.4));
     if (!e.trailer && !long) for (const u of at === 'gull' ? g.players.length > 1 ? [-1.5, 1.6] : [0, -1.5, 1.6] : g.players.length > 1 ? [-2.7, 2.7, 0] : [0, -2.7, 2.7]) { if (!free(P.x + u, P.z)) continue; g.sim.place(e, P.x + u, P.z, P.yaw, 1e9); e.empty?.wake(); return `Your ${n} is waiting in the car park`; }
     const m = g.afoot.fetch(p); return Number.isNaN(m) ? `Your ${n} is still at the other airfield` : `Your ${n} is waiting on the road, ${g.afoot.far(m)} away`;
   }

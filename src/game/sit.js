@@ -1,7 +1,7 @@
 // Sitting down and getting up again, on benches, chairs and the ground: worked out beforehand like the way into a vehicle (board.js), then kept alive
 // by small changes of posture. Everything is planned in the frame of the seat: x to the left of whoever sits there, y up from the ground, z ahead.
 // Walker in walk.js plays it, src/render/people.js draws it. No DOM, no three.js.
-import { Take, show, still, FOOT, PRE, RIG_ } from './board.js';
+import { Take, show, still, kneeOf, FOOT, PRE, RIG_ } from './board.js';
 
 const { sin, cos, abs, min, max, hypot, sqrt, ceil, PI } = Math, clamp = (x, a, b) => x < a ? a : x > b ? b : x, lerp = (a, b, t) => a + (b - a) * t, S = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }, wrap = a => a - 2 * PI * Math.round(a / (2 * PI));
 /** What there is to sit on: h the top of the seat, edge how far it reaches forward, hip where the hips come to rest, stand where somebody stands before sitting down; ahead: how far forward the feet of a passer-by are from the middle of the seat. */
@@ -19,14 +19,10 @@ function shuffle(t, g, a, b, t0, feet, keys) {
   const T = t0 + P * n; for (let k = 1; k < n; k++) { const u = clamp((k + .35) / n, 0, 1), m = mix(a, b, S(0, 1, u) * .4 + u * .6); for (const q of ['x', 'z', 'yaw']) keys[q].push([t0 + P * k, m[q]]); } for (const k of ['x', 'z', 'yaw']) keys[k].push([T - .02, b[k]]); return T - .16;
 }
 
-const PALM = { grip: .22, turn: 1.15, bend: .05, elbow: .55 }, THIGH = .425, SHIN = .419;
+const PALM = { grip: .22, turn: 1.15, bend: .05, elbow: .55 };
 /** Both soles flat on the ground in front of a seat. */
 const plant = (g, s, w, z, apart, knee) => [0, 1].map(i => { const x = (i ? -1 : 1) * w, q = s.stand - .02 + z * .5 + (i ? -apart : apart); return { p: [x, g(x, q) + FOOT, q], yaw: (i ? -1 : 1) * .13, toe: 0, knee }; });
 const feet = (g, L) => L.map(([x, z, up, yaw, toe, knee]) => ({ p: [x, g(x, z) + FOOT + up, z], yaw, toe, knee }));
-/** Where the knee of a leg ends up, the way people.js bends it. t: the trunk, i 0 left, 1 right, f: the foot. */
-function kneeOf(t, i, f) {
-  const s = i ? -1 : 1, c = cos(f.toe), n = sin(f.toe), r = .079 * (c - 1) - FOOT * n, d = [s * (f.p[0] + sin(f.yaw) * r) - .09, f.p[1] + .079 * n + FOOT * (c - 1) - t.h, f.p[2] + cos(f.yaw) * r - t.z], l = hypot(...d), D = clamp(l, .04, .8435), u = d.map(v => v / l), m = hypot(d[1], d[2]), k = s * f.yaw * .7 + f.knee, q = [sin(k) / max(.5, -d[1] / m), cos(k) * d[2] / m, -cos(k) * d[1] / m], e = q[0] * u[0] + q[1] * u[1] + q[2] * u[2], o = q.map((v, j) => v - u[j] * e), w = hypot(...o), a = (THIGH * THIGH + D * D - SHIN * SHIN) / (2 * THIGH * D), b = sqrt(max(0, 1 - a * a)), p = u.map((v, j) => THIGH * (v * a + o[j] / w * b)); return [s * (.09 + p[0]), t.h + p[1], t.z + p[2]];
-}
 /** The postures: keys for the trunk, feet { p, yaw, toe, knee } and hands { p, … }, left before right. s: the seat, g: height of the ground at x, z. */
 const POSE = {
   easy: (s, g) => ({ trunk: { h: s.h + .094, z: s.hip, pit: -.13, spit: .12, hpit: .02 }, feet: plant(g, s, .115, .075, 0, .16), hands: [[.105, s.h + .205, s.hip + .335], [-.105, s.h + .205, s.hip + .315]].map(p => ({ p, ...PALM })) }),

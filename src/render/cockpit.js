@@ -35,7 +35,7 @@ vec3 envCube(vec3 R, float rough){ if (gDug < .001) return envOut(R, rough); vec
 #endif
 vec3 behind(vec3 R){ vec3 l = uCarInv * R; vec3 c = envCube(R, .01); if (uRearP.z < .5 || l.z > -.05) return c; vec2 q = vec2(l.x / -l.z / uRearP.x, (l.y / -l.z + .06) / uRearP.y); float e = max(abs(q.x), abs(q.y)); return e > 1.0 ? c : mix(textureLod(uRear, q * .5 + .5, 0.0).rgb, c, smoothstep(.92, 1.0, e)); }
 `;
-const SQUEEZE = `float d = gl_Position.w; gl_Position.z = ((1.0 - .025 / max(d, 1e-4)) * .06 * 2.0 - 1.0) * d;`; // the cabin always sits in front of the world, with a depth range of its own
+export const SQUEEZE = `float d = gl_Position.w; gl_Position.z = ((1.0 - .025 / max(d, 1e-4)) * .06 * 2.0 - 1.0) * d;`; // the cabin always sits in front of the world, with a depth range of its own
 const VS = /* glsl */`in float aMat, aAO; in vec3 aP2, aN2; uniform float uOpenH; out vec3 vW, vP, vN, vO, vNo; out vec2 vU; out float vA; flat out float vM; void main(){ vec4 m = modelViewMatrix * vec4(mix(position, aP2, uOpenH), 1.0); vP = transpose(mat3(viewMatrix)) * m.xyz; vW = uCam + vP; vN = mat3(modelMatrix) * mix(normal, aN2, uOpenH); vO = position; vNo = normal; vU = uv; vA = aAO; vM = aMat; gl_Position = projectionMatrix * m; ${SQUEEZE} }`;
 const FS = /* glsl */`in vec3 vW, vP, vN, vO, vNo; in vec2 vU; in float vA; flat in float vM; ${GLSL}
 uniform sampler2D uClu, uScr, uBtn; uniform vec3 uTr[7]; uniform float uKind, uOpen, uPart; uniform vec3 uSlv; uniform vec3 uUp, uDashP; uniform vec4 uDay;
@@ -221,8 +221,10 @@ export class Cockpit {
   ready(i, vis) { const s = this.seats[i]; return !!s && s.vis === vis && s.ready && !!vis.G; }
   /** How far below eye level the instruments sit, so the driver's gaze can take them in. */
   sill(i) { const m = this.seats[i]?.m; return m ? Math.atan2(m.dash[1] - m.eye[1], m.dash[2] - m.eye[2]) : -.4; }
+  update() { for (const s of this.seats) s.posed = false; }
+  /** v.seat: whose cockpit it is, when a passenger looks round in it. They see the whole driver (src/ui/guest.js) instead of a pair of hands. */
   view(i, cam, fr, ctx) {
-    const v = ctx.v, R = this.e.cars; for (const c of R.list) c.u.uIn.value.x = 0; this.seats.forEach(s => s.root.visible = false); const s = this.seats[i]; if (!v.cockpit || !s || !this.ready(i, v.own)) return; const own = v.own; s.aim(own); s.st = v.dash; s.pose(ctx.dt); if (v.dash) s.dash.draw(v.dash, ctx.dt); own.u.uRear.value = null; this._rear(s, i, ctx); s.root.visible = true; const b = s.m.box, e = s.m.eye; own.u.uIn.value.set(s.m.bike ? 3 : s.m.open ? 2 : 1, b[0], e[1], e[2]); own.u.uRear.value = s.rt.texture; own.u.uRearP.value.copy(s.u.uRearP.value); if (!s.m.bike) own.glass.forEach(o => o && (o.visible = false)); else for (const o of [...own.moto.torso, ...own.moto.glove, ...own.moto.arms]) o.visible = false;
+    const v = ctx.v, R = this.e.cars; for (const c of R.list) c.u.uIn.value.x = 0; this.seats.forEach(s => s.root.visible = false); const n = v.seat ?? i, s = this.seats[n]; if (!v.cockpit || !s || !this.ready(n, v.own)) return; const own = v.own; s.aim(own); if (!s.posed) { s.posed = true; s.st = v.dash; s.pose(ctx.dt); if (v.dash) s.dash.draw(v.dash, ctx.dt); own.u.uRear.value = null; this._rear(s, n, ctx); } for (const o of s.hands) o.visible = v.seat === undefined; for (const o of s.arms) o.visible = v.seat === undefined; s.root.visible = true; const b = s.m.box, e = s.m.eye; own.u.uIn.value.set(s.m.bike ? 3 : s.m.open ? 2 : 1, b[0], e[1], e[2]); own.u.uRear.value = s.rt.texture; own.u.uRearP.value.copy(s.u.uRearP.value); if (!s.m.bike) own.glass.forEach(o => o && (o.visible = false)); else for (const o of [...own.moto.torso, ...own.moto.glove, ...own.moto.arms]) o.visible = false;
   }
   /** What the mirrors show: the road behind, drawn small, a couple of frames apart. */
   _rear(s, i, ctx) {

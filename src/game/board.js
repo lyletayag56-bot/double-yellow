@@ -12,7 +12,7 @@ export const FOOT = .082; export const LEG = .836, REACH = .605; const HIP = .92
 /** What people.js reads from p.rig. 0 height of the hip joints, 1 pelvis forward, 2 and to the right, 3 spine forward, 4 turned, 5 to the right, 6 head down, 7 turned, 8 to the right;
  *  from foot on, for left and right: out, up, forward, toes up, toes out, knee out; from hand on: x, y, z of the palm, how firmly it holds, elbow, turn, bend, tilt, grip. */
 export const RIG_ = { foot: 9, hand: 21, size: 39 };
-export const PRE = 9, WIDE = PRE + RIG_.size; // a frame: x, z, y of the ground it counts from, yaw, door, lean, eyes x, y, z; then the rig
+export const PRE = 9, WIDE = PRE + RIG_.size, THIGH = .425, SHIN = .419; // a frame: x, z, y of the ground it counts from, yaw, door, lean, eyes x, y, z; then the rig
 
 // ---------------------------------------------------------------- the body
 const M = new Float64Array(9), turn = (y, p, r) => { let s = sin(y), c = cos(y); for (let i = 0; i < 9; i += 3) { const x = M[i], z = M[i + 2]; M[i] = x * c - z * s; M[i + 2] = x * s + z * c; } s = sin(p); c = cos(p); for (let i = 0; i < 9; i += 3) { const a = M[i + 1], z = M[i + 2]; M[i + 1] = a * c + z * s; M[i + 2] = z * c - a * s; } if (r) { s = sin(r); c = cos(r); for (let i = 0; i < 9; i += 3) { const x = M[i], a = M[i + 1]; M[i] = x * c + a * s; M[i + 1] = a * c - x * s; } } };
@@ -23,6 +23,11 @@ export function joints(f) {
   M.fill(0); M[0] = M[4] = M[8] = 1; turn(f.yaw, f.pit, f.roll); X[0] = f.x + sin(f.yaw) * bj.hips[1]; X[1] = f.h + bj.hips[0] - HIP; X[2] = f.z + cos(f.yaw) * bj.hips[1]; for (const i of [0, 1]) put(P_.thigh[i], X, i ? -bj.thigh[0] : bj.thigh[0], bj.thigh[1] - bj.hips[0], bj.thigh[2] - bj.hips[1]);
   put(X, X, 0, bj.spine[0] - bj.hips[0], bj.spine[1] - bj.hips[1]); turn(f.syaw * .45, f.spit * .5, f.sroll * .5); put(X, X, 0, bj.chest[0] - bj.spine[0], bj.chest[1] - bj.spine[1]); turn(f.syaw * .55, f.spit * .5, f.sroll * .5); for (const i of [0, 1]) put(P_.arm[i], X, i ? -bj.arm[0] : bj.arm[0], bj.arm[1] - bj.chest[0], bj.arm[2] - bj.chest[1]);
   put(X, X, 0, bj.neck[0] - bj.chest[0], bj.neck[1] - bj.chest[1]); const hp = f.hpit - f.gaze * (f.pit + f.spit); turn(f.hyaw * .42, hp * .42, f.hroll * .5); put(X, X, 0, bj.head[0] - bj.neck[0], bj.head[1] - bj.neck[1]); turn(f.hyaw * .58, hp * .58, f.hroll * .5); put(P_.head, X, 0, .075, .015); put(P_.eye, X, 0, .045, .09); return P_;
+}
+
+/** Where the knee of a leg ends up, the way people.js bends it. t: the trunk, i 0 left, 1 right, f: the foot. */
+export function kneeOf(t, i, f) {
+  const s = i ? -1 : 1, c = cos(f.toe), n = sin(f.toe), r = .079 * (c - 1) - FOOT * n, d = [s * (f.p[0] + sin(f.yaw) * r) - .09, f.p[1] + .079 * n + FOOT * (c - 1) - t.h, f.p[2] + cos(f.yaw) * r - t.z], l = hypot(...d), D = clamp(l, .04, .8435), u = d.map(v => v / l), m = hypot(d[1], d[2]), k = s * f.yaw * .7 + f.knee, q = [sin(k) / max(.5, -d[1] / m), cos(k) * d[2] / m, -cos(k) * d[1] / m], e = q[0] * u[0] + q[1] * u[1] + q[2] * u[2], o = q.map((v, j) => v - u[j] * e), w = hypot(...o), a = (THIGH * THIGH + D * D - SHIN * SHIN) / (2 * THIGH * D), b = sqrt(max(0, 1 - a * a)), p = u.map((v, j) => THIGH * (v * a + o[j] / w * b)); return [s * (.09 + p[0]), t.h + p[1], t.z + p[2]];
 }
 
 // ---------------------------------------------------------------- the timeline
@@ -111,8 +116,8 @@ function blur(a, r) { const n = a.length, o = a.slice(); for (let i = 0; i < n; 
 const add = (a, x, y, z) => [a[0] + x, a[1] + y, a[2] + z], NEXT = {};
 /** How high the inside of the roof is above the driver, at z. */
 const over = (D, z) => { const c = D.c; if (!c) return D.y[1] + .05; const u = clamp((z - c[0]) / (c[1] - c[0]), 0, 1) * 5, i = min(4, u | 0); return lerp(c[2 + i], c[3 + i], u - i); };
-/** Where the feet of somebody in the driver's seat are. */
-const pedals = (hip, D) => { const y = D.f + FOOT, dy = hip[1] - y, z = min(D.dz - .10, hip[2] + sqrt(max(.1, .60 - dy * dy))); return [[hip[0] + .10, y, z - .05], [hip[0] - .08, y, z]]; };
+/** Where the feet of somebody in the driver's seat are. A passenger has no pedals to reach for. */
+const pedals = (hip, D) => { const y = D.f + FOOT, dy = hip[1] - y, z = min(D.dz - .10, hip[2] + sqrt(max(.1, (D.guest ? .53 : .60) - dy * dy))); return D.guest ? [[hip[0] + .115, y, z], [hip[0] - .115, y, z - .035]] : [[hip[0] + .10, y, z - .05], [hip[0] - .08, y, z]]; };
 /** Ordinary doors on hinges: cars, vans and everything the driver steps into from the ground. */
 NEXT.swing = K => {
   if (K.D.st) return NEXT.climb(K); const { D, at, G, eye } = K, open = min(.78, K.open), [px, py, pz] = D.p, s = D.s, hip = [s[0], s[1] + .10, s[2] - .05], tall = S(.55, .95, s[1]), rc = lerp(.34, .08, S(.25, .9, s[1])), T = 2.34, t = new Take(K, T);
@@ -139,6 +144,14 @@ function across(t, K) {
   const { at, wheel, D } = K, s = D.s, hip = [s[0], s[1] + .10, s[2] - .05], feet = pedals(hip, D), low = K.low(hip), T0 = t.T, T = T0 + .30 + .46 * abs(hip[0]) / .5, o = t.f, x = o.x, h = o.h, w = -2 * hip[0], over = S; t.T = T; t.f.x = s => x(s) + w * over(T0 - .02, T - .04, s); t.f.h = s => h(s) + (.13 - .09 * low) * sin(PI * clamp((s - T0) / (T - T0 - .04), 0, 1)); const p = o.spit, r = o.sroll, q = o.pit; t.f.spit = s => p(s) + (.34 + .30 * low) * sin(PI * clamp((s - T0 + .05) / (T - T0), 0, 1)); t.f.pit = s => q(s) - .30 * low * sin(PI * clamp((s - T0 + .05) / (T - T0), 0, 1)); t.f.sroll = s => r(s) + .22 * sin(PI * clamp((s - T0) / (T - T0), 0, 1));
   t.step(1, T0, T0 + .34, at(add(feet[1], w, 0, 0)), 0, { lift: .16, toe: .35, knee: .05 }).step(0, T0 + .24, T - .02, at(add(feet[0], w, 0, 0)), 0, { lift: .16, toe: .30, knee: .15 }); for (const g of t.grips[1]) if (g.d >= T0) { g.c = T0 - .10; g.d = T0 + .08; } for (const g of t.grips[0]) if (g.d >= T0) { g.c = T0 - .02; g.d = T0 + .14; } t.hold(1, T0 + .10, T0 + .34, T, T, () => at(add(rim(wheel, -1, low), w, 0, 0)), RIM).hold(0, T0 + .26, T - .06, T, T, () => at(add(rim(wheel, 1, low), w, 0, 0)), RIM); return t;
 }
+/** A passenger has nothing to steer: with the door shut they lay both hands on their legs. */
+function lap(t, K) {
+  const { at, D, eye } = K, s = D.s, hip = [s[0], s[1] + .10, s[2] - .05], F = pedals(hip, D), T0 = t.T, pull = t.grips[0].some(g => g.pull), T = t.T = T0 + (pull ? .44 : 0), O = { grip: .22, turn: 1.15, bend: .05, elbow: .55 };
+  const palm = i => { const q = i ? -1 : 1, f = F[i], j = [q * .09, hip[1], hip[2]], k = kneeOf({ h: hip[1], z: hip[2] }, i, { p: [f[0] - hip[0], f[1], f[2]], yaw: 0, toe: 0, knee: KNEES }), v = k.map((a, n) => a - j[n]), l = hypot(v[1], v[2]) || 1, a = [q * .176, eye[1] - .217, eye[2] - .10]; /* the shoulder */ for (let u = .66; ; u -= .03) { const p = [j[0] + v[0] * u - q * .012, j[1] + v[1] * u + v[2] / l * .104, j[2] + v[2] * u - v[1] / l * .104]; if (u < .34 || hypot(p[0] - a[0], p[1] - a[1], p[2] - a[2]) < .545) return at([hip[0] + p[0], p[1], p[2]]); } }, P = [palm(0), palm(1)];
+  for (const L of t.steps) { const f = L[L.length - 1]; f.toe = 0; f.knee = KNEES; } for (const L of t.grips) { const g = L[L.length - 1]; if (g?.pull) { g.c = T0 - .01; g.d = T0 + .16; } else if (g && g.d >= T0) L.pop(); }
+  return t.hold(1, T0 - .56, T0 - .14, T, T, () => P[1], O).hold(0, pull ? T0 + .02 : T0 - .50, pull ? T - .02 : T0 - .08, T, T, () => P[0], O);
+}
+const KNEES = .12;
 /** Lorries: the door swings over the steps, then it is up the steps with a hand on the door, and into the seat backwards. */
 NEXT.climb = K => {
   const { D, at, G, eye, door, wheel, edge } = K, open = K.open, [px, py, pz] = D.p, s = D.s, st = D.st, n = st.length, hip = [s[0], s[1] + .10, s[2] - .05], c0 = 1.12, dc = .38, tf = c0 + dc * n, T = tf + 1.20, t = new Take(K, T), feet = pedals(hip, D);
@@ -170,6 +183,13 @@ NEXT.fold = K => {
   t.keys({ x: [[0, ax], [.46, ax - .04], [.84, D.sx + .10], [1.14, st[1][0] + .24], [1.44, .16], [1.80, -.22], [2.28, hip[0]], [T, hip[0]]], z: [[0, az], [1.44, az + .02], [1.80, s[2] + .30], [2.28, hip[2]], [T, hip[2]]], h: [[0, .915], [.50, .90], [.84, .94], [1.10, 1.24], [1.44, 1.26], [1.80, 1.36], [2.28, hip[1]], [T, hip[1]]], yaw: [[0, ya], [1.05, ya], [1.44, -64 * D2R], [1.84, -8 * D2R], [2.10, 6 * D2R], [2.40, 0], [T, 0]], pit: [[0, .02], [1.6, .06], [1.95, .22], [2.3, -.02], [T, -.08]], spit: [[0, .02], [1.6, .06], [1.95, .18], [2.3, .06], [T, .05]], hpit: .06, out: [[.60, 1], [1.02, 0]], gaze: .6, firm: [[1.9, 0], [2.3, 1]], door: [[0, 0], [.06, 0], [.62, 1], [T - .86, 1], [T - .12, 0], [T, 0]] });
   t.hold(1, 1.70, 1.98, T, T, () => at(add(wheel, -.170, .090, .035)), RIM).hold(0, 2.20, 2.46, T, T, () => at(add(wheel, .170, .090, .035)), RIM); t.free = .5; return t;
 };
+/** The bus for somebody who only rides along: up the step, down the aisle to the first double seat, a turn towards its window, and down. */
+NEXT.saloon = K => {
+  const { D, at } = K, s = D.s, hip = [s[0], s[1] + .10, s[2] - .05], st = D.st, T = 4.05, t = new Take(K, T), y = st[0][1] + FOOT, F = pedals(hip, D), R = D2R, ya = -88 * R, ax = D.x + .78, az = st[0][2], c = .06; t.stand(ax, az, ya); const P = (x, z) => at([x, y, z]);
+  t.step(1, .50, .84, P(st[0][0], az - .06), ya, { via: at([D.sx + .20, y + .12, az - .06]), dip: .4 }).step(0, .82, 1.18, P(st[1][0] + .02, az + .02), -96 * R, { lift: .07 }).step(1, 1.16, 1.54, P(.20, az - .30), -140 * R, { lift: .07 }).step(0, 1.52, 1.90, P(c - .09, az - .94), -172 * R, { lift: .07 }).step(1, 1.88, 2.26, P(c + .10, az - 1.54), -182 * R, { lift: .07 }).step(0, 2.24, 2.64, P(c - .04, az - 2.06), -196 * R, { lift: .07 }).step(1, 2.60, 2.98, P(F[1][0] - .04, F[1][2] + .13), -268 * R, { lift: .06 }).step(0, 2.94, 3.42, at(F[0]), -360 * R, { via: at([lerp(c, F[0][0], .55), y + .10, F[0][2] + .22]), dip: .3, knee: KNEES }).step(1, 3.38, 3.66, at(F[1]), -360 * R, { lift: .05, knee: KNEES });
+  t.keys({ x: [[0, ax], [.46, ax - .04], [.84, D.sx + .06], [1.18, st[1][0] + .30], [1.54, .24], [1.90, c + .02], [2.64, c + .04], [2.98, .26], [3.42, s[0] - .04], [3.72, s[0]], [T, s[0]]], z: [[0, az], [.84, az - .02], [1.18, az - .06], [1.54, az - .34], [1.90, az - .82], [2.26, az - 1.40], [2.64, az - 1.92], [2.98, F[1][2] + .16], [3.42, F[1][2] - .10], [3.78, hip[2]], [T, hip[2]]], h: [[0, .915], [.50, .90], [.84, .94], [1.14, D.f + .895], [2.90, D.f + .895], [3.36, D.f + .80], [3.80, hip[1]], [T, hip[1]]], yaw: [[0, ya], [1.0, ya], [1.54, -140 * R], [1.92, -176 * R], [2.40, -186 * R], [2.98, -262 * R], [3.42, -350 * R], [3.66, -360 * R], [T, -360 * R]], pit: [[0, .02], [2.9, .05], [3.36, .24], [3.80, -.02], [T, -.08]], spit: [[0, .02], [2.9, .05], [3.36, .20], [3.80, .06], [T, .05]], hpit: .04, out: [[.60, 1], [1.02, 0]], gaze: .6, firm: [[3.3, 0], [3.7, 1]], door: [[0, 0], [.06, 0], [.62, 1], [T - .86, 1], [T - .12, 0], [T, 0]] });
+  t.free = .5; return t;
+};
 /** The long-distance racer: its flank goes up like a wing, then it is over the sill, one leg after the other, and down into the seat. */
 NEXT.lift = K => {
   const { D, at, G, door, wheel } = K, open = min(.92, K.open), s = D.s, hip = [s[0], s[1] + .10, s[2] - .05], T = 2.60, t = new Take(K, T), feet = pedals(hip, D), ya = -80 * D2R, ax = D.x + .44, az = D.p[2] - .08, over = D.sy + FOOT + .13, gx = D.sx + .20, gz = az - .02; t.stand(ax, az, ya);
@@ -200,18 +220,42 @@ NEXT.ride = K => {
   t.keys({ x: [[0, ax], [.34, .44], [.62, .36], [.98, seat[0] + .06], [1.12, seat[0] + (tall ? .03 : 0)], [1.50, 0], [T, 0]], z: [[0, az], [.4, az + .03], [1.0, hz], [T, hz]], h: [[0, .915], [.38, .90], [.72, max(.93, hy + .03)], [1.02, max(hy + .02, .90)], [1.16, hy], [T, hy]], yaw: [[0, ya], [.4, ya], [.7, -4 * D2R], [1.0, 0], [T, 0]], pit: [[0, 0], [.40, .20], [.70, .30], [1.1, P * .35], [T, P * .35]], spit: [[0, 0], [.40, .20], [.70, .24], [1.1, P * .60], [T, P * .65]], roll: tall ? [[.40, 0], [.70, -.16], [1.10, -.12], [1.45, 0]] : [[.40, 0], [.70, -.14], [1.0, 0]], hpit: [[0, .1], [.4, .25], [1.1, .1], [T, 0]], out: [[.6, 1], [1.02, .4], [1.4, 0]], gaze: [[0, .3], [1.1, .8], [T, .85]], firm: [[1.0, 0], [1.4, .6]], lean: L });
   const o = { grip: .95, turn: 1.1, bend: .1, elbow: .6 }; t.hold(0, .02, .30, T, T, grip(1), o).hold(1, away ? .44 : .06, away ? .80 : .38, T, T, grip(-1), o); t.free = .3; return t;
 };
+/** Behind somebody who sits on a motorcycle already: a hand on their shoulder, a foot on the peg, the other leg over the tail, and then hold on to them. */
+NEXT.pillion = K => {
+  const { D, at, G } = K, R = D.ride, B = D.back, [hy, hz] = B.hip, P = atan2(R.chest[1] - R.hip[1], R.chest[0] - R.hip[0]), L = apart(clamp(.08 + P * .5, .06, .46), hy, hz, R.head), T = 2.10, t = new Take(K, T), ya = -26 * D2R, ax = .56, az = hz + .06, top = hy + .19, rise = B.peg[1] + FOOT + .80;
+  const peg = s => at([s * B.peg[0], B.peg[1] + FOOT, B.peg[2]]), high = at([.150, R.chest[0] + .245 * cos(P), R.chest[1] + .245 * sin(P) - .02]), waist = s => at([s * .158, lerp(R.hip[0], R.chest[0], .34), lerp(R.hip[1], R.chest[1], .34) + .045]); t.stand(ax, az, ya);
+  t.step(0, .16, .58, peg(1), 0, { lift: .10, knee: .34, toe: .02 }).step(1, .72, 1.36, peg(-1), 0, { via: [at([ax - .16, B.peg[1] + .34, hz - .40]), at([.14, top, hz - .56]), at([-.17, top - .03, hz - .42])], dip: .7, knee: .34, toe: .02 });
+  t.keys({ x: [[0, ax], [.18, ax - .02], [.62, .30], [.98, .10], [1.36, 0], [T, 0]], z: [[0, az], [.60, hz + .06], [1.36, hz], [T, hz]], h: [[0, .915], [.18, .90], [.64, max(.94, min(rise, hy + .10))], [1.0, max(hy + .13, min(rise, hy + .20))], [1.44, hy], [T, hy]], yaw: [[0, ya], [.35, ya], [.85, -8 * D2R], [1.3, 0], [T, 0]], pit: [[0, 0], [.35, .16], [.85, .24], [1.42, L * .45], [T, L * .45]], spit: [[0, 0], [.35, .16], [.85, .20], [1.42, L * .55], [T, L * .55]], roll: [[.55, 0], [.95, -.14], [1.35, 0]], hpit: [[0, .1], [.45, .25], [1.3, .1], [T, 0]], out: [[.20, 1], [.66, 0]], gaze: [[0, .4], [1.2, .8], [T, .85]], firm: [[1.2, 0], [1.5, .6]] });
+  const o = { grip: .45, turn: .35, bend: .05, elbow: .75 }; t.hold(1, .06, .36, 1.24, 1.44, () => high, { grip: .45, turn: 1.05, bend: -.10, elbow: .6 }).hold(1, 1.42, 1.80, T, T, () => waist(-1), o).hold(0, 1.34, 1.74, T, T, () => waist(1), o); t.free = .3; return t;
+};
+/** How far the one behind may lean forward before the two helmets touch. */
+const apart = (L, h, z, head) => { for (; L > -.12; L -= .02) { const p = joints({ x: 0, h, z, yaw: 0, pit: L * .45, roll: 0, spit: L * .55, syaw: 0, sroll: 0, hpit: 0, hyaw: 0, hroll: 0, gaze: .85 }).head; if (hypot(p[1] - head[0], p[2] - head[1]) > .33) break; } return L; };
+/** The place behind the rider: hips y, z, and the pegs. */
+const BACK = { moucheron: { hip: [.925, -.625], peg: [.205, .370, -.300] }, magpie: { hip: [1.030, -.640], peg: [.195, .455, -.520] }, criquet: { hip: [1.115, -.600], peg: [.190, .490, -.450] }, deacon: { hip: [.895, -.735], peg: [.225, .400, -.420] }, hibari: { hip: [1.050, -.690], peg: [.185, .545, -.600] } };
+/** Where somebody who rides along sits when that is not simply the other front seat: seat, floor, what is in front of the feet, how much higher the eyes are. */
+const BENCH = { citybus: { k: 'saloon', s: [.545, .80, 1.55], f: .361, dz: 1.99, eye: .80 } };
+/** Made for one: there is no second seat in these. */
+const ALONE = new Set(['arrow', 'lm1']);
 /** What the vehicles without doors look like to somebody who climbs into them. */
 const BARE = {
   arrow: { k: 'tub', x: .72, s: [0, .075, -.03], f: .10, dz: 1.36, pod: [.50, .515, -.06], rim: [.285, .68, -.18], b: .68 },
   sandflea: { k: 'cage', x: .58, s: [.255, .42, -.25], f: .40, dz: .74, rail: [.50, 1.545, -.14], bar: 1.09, b: 1.09 },
 };
 
-/** Plan the way into a vehicle. e: the vehicle. side: 1 on its left, -1 on its right. o: { open: how far the door may go, 1 for as far as it likes; ground: height at x, z in the world; lean: how far a motorcycle leans on its stand }. null when nobody gets in there. */
-export function take(e, side, { open = 1, ground = () => 0, lean = .15 } = {}) {
-  const c = e.car, k = c.k, id = c.spec.id, E = c.spec.cams.driver, bike = SADDLE[id], D = bike ? { k: 'ride', ride: bike, x: k.hx, b: 1, z: [-.6, .4] } : DOOR[id] || BARE[id]; if (!D || !NEXT[D.k] || (D.one && D.one !== side)) return null; const A = axes(c), O = origin(c), far = !D.one && !bike && abs(E[0]) > .1 && (E[0] > 0 ? 1 : -1) !== side;
+/** Plan the way into a vehicle. e: the vehicle. side: 1 on its left, -1 on its right. o: { open: how far the door may go, 1 for as far as it likes; ground: height at x, z in the world; lean: how far a motorcycle leans on its stand; guest: to the seat beside or behind the driver }. null when nobody gets in there. */
+export function take(e, side, { open = 1, ground = () => 0, lean = .15, guest = false } = {}) {
+  const c = e.car, k = c.k, id = c.spec.id, E = c.spec.cams.driver, bike = SADDLE[id], D0 = bike ? { k: guest ? 'pillion' : 'ride', ride: bike, back: BACK[id], x: k.hx, b: 1, z: [-.6, .4] } : DOOR[id] || BARE[id], D = guest && D0 ? { ...D0, ...BENCH[id], guest } : D0; if (!D || !NEXT[D.k] || (D.one && D.one !== side) || (guest && ALONE.has(id))) return null; const A = axes(c), O = origin(c), other = !D.one && !bike && abs(E[0]) > .1 && (E[0] > 0 ? 1 : -1) !== side, far = other && !guest; if (guest && !other && !bike && !D.one) return null; /* the driver sits there */
   const tilt = (p, th = 0) => { let a = side * p[0], b = p[1]; if (th) { const s = sin(th), q = cos(th); [a, b] = [a * q + b * s, b * q - a * s]; } const w = [0, 1, 2].map(i => c.l[i] * a + c.u[i] * b + c.f[i] * p[2]); return [side * (w[0] * A.lx + w[2] * A.lz), w[1], w[0] * A.fx + w[2] * A.fz]; };
   const local = p => { const x = side * p[0], w = [A.lx * x + A.fx * p[2], p[1], A.lz * x + A.fz * p[2]]; return [side * (w[0] * c.l[0] + w[1] * c.l[1] + w[2] * c.l[2]), w[0] * c.u[0] + w[1] * c.u[1] + w[2] * c.u[2], w[0] * c.f[0] + w[1] * c.f[1] + w[2] * c.f[2]]; }, g = (x, z) => ground(O[0] + A.lx * side * x + A.fx * z, O[2] + A.lz * side * x + A.fz * z) - O[1];
-  const steep = D.b > 1.45 || D.k !== 'swing' ? .10 : .50, eye = [D.one ? -abs(E[0]) : abs(E[0]), E[1], E[2]], K = { D, at: tilt, local, g, G: (x, z) => [x, g(x, z) + FOOT, z], open, far, rest: lean, side, eye, wheel: D.w ? [eye[0], D.w[1], D.w[2]] : add(eye, 0, -.33, D.k === 'tub' ? .60 : .42), door: p => d => tilt(carry(motion(D, d, 1), p)), edge: [D.x - .02, clamp(D.b + .02, .72, 1.40), D.z ? D.z[0] + .02 : 0], low: hip => D.c ? S(-.05, .05, hip[1] + .74 + HEAD + .02 - over(D, hip[2] + .05)) : 0, end: bike ? { bike: true, p: tilt([0, bike.head[0], bike.head[1]]) } : { p: tilt([far ? -eye[0] : eye[0], eye[1], eye[2]]) }, roof: D.open || !D.t ? null : { x: D.x - max(0, D.y[1] - D.b) * steep } }, t = NEXT[D.k](K), d = (far ? across(t, K) : t).bake(); return { side, T: t.T, n: t.n, d, free: t.free, D, bike: !!bike, tall: D.b > 1.45, steps: t.beats, deep: p => t._roof(p) }; // deep: how far somebody's head at p would be inside the roof
+  const steep = D.b > 1.45 || D.k !== 'swing' ? .10 : .50, eye = D.eye ? add(D.s, 0, D.eye, .03) : [D.one ? -abs(E[0]) : abs(E[0]), E[1], E[2]], K = { D, at: tilt, local, g, G: (x, z) => [x, g(x, z) + FOOT, z], open, far, rest: lean, side, eye, wheel: D.w ? [eye[0], D.w[1], D.w[2]] : add(eye, 0, -.33, D.k === 'tub' ? .60 : .42), door: p => d => tilt(carry(motion(D, d, 1), p)), edge: [D.x - .02, clamp(D.b + .02, .72, 1.40), D.z ? D.z[0] + .02 : 0], low: hip => D.c ? S(-.05, .05, hip[1] + .74 + HEAD + .02 - over(D, hip[2] + .05)) : 0, end: bike ? guest ? null : { bike: true, p: tilt([0, bike.head[0], bike.head[1]]) } : { p: tilt([far ? -eye[0] : eye[0], eye[1], eye[2]]) }, roof: D.open || !D.t ? null : { x: D.x - max(0, D.y[1] - D.b) * steep } }, t = NEXT[D.k](K), d = (guest && !bike ? lap(t, K) : far ? across(t, K) : t).bake(); return { side, T: t.T, n: t.n, d, free: t.free, D, bike: !!bike, tall: D.b > 1.45, steps: t.beats, deep: p => t._roof(p) }; // deep: how far somebody's head at p would be inside the roof
+}
+const sitting = new Map();
+/** How a passenger sits in a vehicle, in its own frame (left, up, ahead, from the ground under its middle): { rig, at: the body, eye, side: 1 left, -1 right }. null where there is only one seat. */
+export const guest = spec => sits(spec, true);
+/** The same for whoever drives. */
+export const seated = spec => sits(spec, false);
+function sits(spec, guest) {
+  const id = spec.id, key = id + guest; if (sitting.has(key)) return sitting.get(key); const bike = spec.kind === 'bike', D = DOOR[id], own = bike || spec.cams.driver[0] > -.05 ? 1 : -1, side = D?.one || (guest && !bike ? -own : own), e = { spec, car: { spec, k: { h: 0, cgz: 0, hx: .4, bike }, p: [0, 0, 0], l: [1, 0, 0], u: [0, 1, 0], f: [0, 0, 1] } }, q = take(e, side, { guest }), w = {}; let r = null; if (q) { play(q, q.T, e, w); r = { rig: w.rig, at: [w.x, w.y, w.z], yaw: w.yaw, eye: [w.x + w.ex, w.y + 1.65 - w.low, w.z + w.ez], side }; } sitting.set(key, r); return r;
 }
 /** One posture that is held: { trunk: keys, feet: [{ p, yaw, toe, knee }], hands: [{ p, … }] } with the ankles and palms of left and right. Gives one frame for show(). */
 export function still(K, { trunk, feet, hands }) { const t = new Take(K, .1); t.from = feet.map(f => ({ ...f })); t.keys({ out: 0, gaze: .5, firm: .7, ...trunk }); hands.forEach((h, i) => t.hold(i, -2, -1, 99, 99, () => h.p, h)); t.free = 0; return t.bake().slice(0, WIDE); }

@@ -104,11 +104,11 @@ export class AudioEngine {
   _applyVolumes(tau) { if (!this.bus) return; const t = this.ctx.currentTime, put = (p, g) => (tau ? p.setTargetAtTime(g, t, tau) : (p.value = g)); put(this.master.gain, this._gainOf('master')); for (const k in this.bus) put(this.bus[k].gain, this._gainOf(k)); this.music._level(); }
   /** One listener per viewport. layout 'v' is side by side, 'h' is top and bottom. shut: how much wall there is between this one and the sky, 0..1. */
   setListeners(list, opt = {}) {
-    if (!Array.isArray(list) || !list.length) return; if (opt.layout) this.split = opt.layout === 'h' ? 'h' : 'v';
+    if (!Array.isArray(list) || !list.length) return; if (opt.layout) this.split = opt.layout === 'h' ? 'h' : 'v'; this.together = !!opt.together; /* both sit in the same car */
     this.listeners = list.slice(0, 2).map(l => { const pos = v3(l && l.pos), fwd = v3(l && l.fwd, [0, 0, -1]), up = v3(l && l.up, [0, 1, 0]), r = cross(fwd, up), m = Math.hypot(...r) || 1; return { pos, fwd, up, vel: v3(l && l.vel), right: [r[0] / m, r[1] / m, r[2] / m], shut: clamp(+(l && l.shut) || 0, 0, 1) }; });
   }
   /** Where a player's own car sits in the stereo picture. */
-  _side(owner) { return this.listeners.length < 2 || this.split === 'h' || owner < 0 ? 0 : owner === 0 ? -0.42 : 0.42; }
+  _side(owner) { return this.listeners.length < 2 || this.together || this.split === 'h' || owner < 0 ? 0 : owner === 0 ? -0.42 : 0.42; }
   /** Level, pan, Doppler and dulling of something in the world, as heard by whichever listener is nearest. */
   _place(pos, vel, near = 7, far = 340) {
     pos = v3(pos); vel = v3(vel); let best = null, bd = Infinity, who = 0; this.listeners.forEach((l, i) => { const d = Math.hypot(pos[0] - l.pos[0], pos[1] - l.pos[1], pos[2] - l.pos[2]); if (d < bd) { bd = d; best = l; who = i; } });

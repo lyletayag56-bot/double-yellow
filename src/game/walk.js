@@ -5,7 +5,7 @@ import { SMASH } from '../world/props.js';
 import { ROUND } from './people.js';
 import { DOORS } from './buses.js';
 import { doorOf, motion, carry } from './door.js';
-import { take, play, RIG_ } from './board.js';
+import { take, play, guest as seatOf, RIG_ } from './board.js';
 import { plan, rest, frame, kindOf, SEATS } from './sit.js';
 
 export const BODY = .30, TALL = 1.78; // half a person across, and a whole one in height
@@ -21,8 +21,8 @@ const O = {}, O2 = {}, S1 = (a, b, x) => { const t = clamp((x - a) / (b - a), 0,
 export function* cells(map, x, z, g, m) { const i0 = Math.floor((x - m) / g), i1 = Math.floor((x + m) / g), j0 = Math.floor((z - m) / g), j1 = Math.floor((z + m) / g); for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) { const l = map.get(i * 4096 + j); if (l) yield* l; } }
 /** A vehicle seen from above: where a place is in its own frame, a to its left and b to its front, and how far outside its body. */
 export function reach(e, x, z) { const c = e.car, k = c.k, l = hypot2(c.f[0], c.f[2]) || 1, fx = c.f[0] / l, fz = c.f[2] / l, dx = x - c.p[0], dz = z - c.p[2], a = dx * fz - dz * fx, b = dx * fx + dz * fz; return { d: hypot2(Math.max(0, Math.abs(a) - k.hx), Math.max(0, Math.abs(b) - k.hz)), a, b, fx, fz }; }
-/** Which sides have a door the driver uses, the best one first, and how far along the body it is. */
-export function doors(e) { const c = e.car, E = c.spec.cams.driver, first = E[0] < -.05 ? -1 : 1; return c.spec.id === 'citybus' ? { sides: [-1], b: DOORS.front - c.k.cgz } : { sides: [first, -first], b: clamp(E[2] - c.k.cgz + (c.k.bike ? .1 : .12), -c.k.hz + .3, c.k.hz - .3) }; }
+/** Which sides have a door the driver uses, the best one first, and how far along the body it is. guest: the same for somebody who only rides along. */
+export function doors(e, guest = false) { const c = e.car, E = c.spec.cams.driver, first = E[0] < -.05 ? -1 : 1; return c.spec.id === 'citybus' ? { sides: [-1], b: DOORS.front - c.k.cgz } : guest && c.k.bike ? { sides: [1, -1], b: -.58 - c.k.cgz } : { sides: guest ? [-first] : [first, -first], b: clamp(E[2] - c.k.cgz + (c.k.bike ? .1 : .12), -c.k.hz + .3, c.k.hz - .3) }; }
 
 export class Walker {
   /** lot: the parked cars. cars: () => everything the simulation moves. folk: () => other people. seats: (x, z, r, who) => the free seats around a place. */
@@ -70,37 +70,37 @@ export class Walker {
   }
 
   // ---- getting in and out
-  /** A place to stand beside a vehicle, by the driver's door if there is room: { x, y, z, yaw, side } with side 1 left, -1 right, 0 front or back. null when it is boxed in. */
-  beside(e) {
-    const c = e.car, k = c.k, { fx, fz } = reach(e, 0, 0), y = c.p[1] - k.h, D = doors(e), at = (a, b) => [c.p[0] + fz * a + fx * b, c.p[2] - fx * a + fz * b], T = []; for (const s of D.sides) T.push([(k.hx + GAP) * s, D.b, s]); for (const gap of [GAP, .9, 1.6]) for (const s of [D.sides[0], -D.sides[0]]) for (const b of [0, .7, -.8, 1.5, -1.8, -3]) T.push([(k.hx + gap) * s, clamp(D.b + b, -k.hz, k.hz), s]); for (const gap of [.5, 1.2]) for (const s of [-1, 1]) for (const a of [0, .7, -.7]) T.push([a, (k.hz + gap) * s, 0]);
+  /** A place to stand beside a vehicle, by the driver's door, or the passenger's, if there is room: { x, y, z, yaw, side } with side 1 left, -1 right, 0 front or back. null when it is boxed in. */
+  beside(e, guest = false) {
+    const c = e.car, k = c.k, { fx, fz } = reach(e, 0, 0), y = c.p[1] - k.h, D = doors(e, guest), at = (a, b) => [c.p[0] + fz * a + fx * b, c.p[2] - fx * a + fz * b], T = []; for (const s of D.sides) T.push([(k.hx + GAP) * s, D.b, s]); for (const gap of [GAP, .9, 1.6]) for (const s of [D.sides[0], -D.sides[0]]) for (const b of [0, .7, -.8, 1.5, -1.8, -3]) T.push([(k.hx + gap) * s, clamp(D.b + b, -k.hz, k.hz), s]); for (const gap of [.5, 1.2]) for (const s of [-1, 1]) for (const a of [0, .7, -.7]) T.push([a, (k.hz + gap) * s, 0]);
     for (const [a, b, side] of T) { const [x, z] = at(a, b), g = this.fits(x, z, y); if (Number.isNaN(g)) continue; const [x0, z0] = side ? at(k.hx * .3 * side, b) : at(0, b * .8); if (this.apart(x0, z0, x, z, y + .3)) continue; return { x, y: g, z, side, yaw: Math.atan2(fx, fz) + (side ? side * .55 : 0) }; } return null;
   }
   /** Getting in on one side, planned like a film: { q, x, y, z, yaw, side } with the place beside the door where it begins. null when the door cannot open far enough or nobody can stand there. */
-  _plan(e, side) {
+  _plan(e, side, guest = false) {
     const c = e.car, k = c.k, y = c.p[1] - k.h, D = doorOf(c.spec.id), P = { x: 0, y: 0, z: 0 }, w = this._w ||= { x: 0, y: 0, z: 0 }; if (c.u[1] < .8 || (D?.one && D.one !== side)) return null; let open = 1;
     if (D && D.k !== 'fold') { const O = [0, 1, 2].map(i => c.p[i] - c.u[i] * k.h - c.f[i] * k.cgz), hy = lerp(D.y[0], D.b, .5), z1 = D.k === 'swing' ? D.h[1] : D.z[1], m = new Float64Array(12); open = 0; for (const t of [.2, .35, .5, .62, .74, .86, 1]) { let hit = false; for (const f of [1, .6]) { const p = carry(motion(D, t, 1, 0, m), [D.x, hy, lerp(z1, D.z[0], f)]); P.x = O[0] + c.l[0] * p[0] * side + c.f[0] * p[2]; P.z = O[2] + c.l[2] * p[0] * side + c.f[2] * p[2]; P.y = y; if (this.out(P, e, .04)) hit = true; } if (hit) break; open = t; } if (open < .5) return null; }
-    const C = this._takes ||= new Map(), was = C.get(side), at = [...c.p, ...c.f, ...c.u], same = was && was.e === e && was.open === open && was.at.every((v, i) => Math.abs(v - at[i]) < (i < 3 ? .03 : .012)), q = same ? was.q : take(e, side, { open, ground: (x, z) => this.floor(x, z, O2, y).y }); if (!same) C.set(side, { e, at, open, q }); if (!q) return null;
+    const C = this._takes ||= new Map(), id = guest ? side * 3 : side, was = C.get(id), at = [...c.p, ...c.f, ...c.u], same = was && was.e === e && was.open === open && was.at.every((v, i) => Math.abs(v - at[i]) < (i < 3 ? .03 : .012)), q = same ? was.q : take(e, side, { open, guest, ground: (x, z) => this.floor(x, z, O2, y).y }); if (!same) C.set(id, { e, at, open, q }); if (!q) return null;
     play(q, 0, e, w); const far = side * Math.max(0, BODY - reach(e, w.x, w.z).d) /* the step away from it afterwards */, g = this.fits(w.x + c.l[0] * far, w.z + c.l[2] * far, y, e), a = k.hx * .3 * side; return Number.isNaN(g) || this.apart(c.p[0] + c.l[0] * a, c.p[2] + c.l[2] * a, w.x, w.z, y + .3) ? null : { q, x: w.x, y: g, z: w.z, yaw: w.yaw, side };
   }
-  /** The way out of a vehicle: by the driver's door, by the other one, or wherever there is room. null when it is boxed in. */
-  exit(e) { for (const s of doors(e).sides) { const f = this._plan(e, s); if (f) return f; } return this.beside(e); }
+  /** The way out of a vehicle: by the driver's door, by the other one, or wherever there is room; for a passenger by their own. null when it is boxed in. */
+  exit(e, guest = false) { for (const s of doors(e, guest).sides) { const f = this._plan(e, s, guest); if (f) return f; } return this.beside(e, guest); }
   /** What the camera should know about somebody at a door. */
   _scene(e, f) { const c = e.car; return { at: [f.x, f.z], turn: Math.atan2(c.f[0], c.f[2]) - f.side * .80, tall: f.q ? f.q.tall : doorOf(c.spec.id)?.b > 1.45 }; }
-  /** Where the feet of somebody in the driver's seat are. */
-  _seat(e) { const c = e.car, k = c.k, E = c.spec.cams.driver, y = k.bike ? -k.h : E[1] - k.h - 1.09, z = E[2] - k.cgz + (k.bike ? .1 : .36), at = i => c.p[i] + c.l[i] * E[0] + c.u[i] * y + c.f[i] * z; return { x: at(0), y: at(1), z: at(2), yaw: Math.atan2(c.f[0], c.f[2]) }; }
+  /** Where the feet of somebody in the driver's seat are, or in the passenger's. */
+  _seat(e, guest = false) { const c = e.car, k = c.k, E = guest && seatOf(c.spec)?.eye || c.spec.cams.driver, y = k.bike ? -k.h : E[1] - k.h - 1.09, z = E[2] - k.cgz + (k.bike ? .1 : .36), at = i => c.p[i] + c.l[i] * E[0] + c.u[i] * y + c.f[i] * z; return { x: at(0), y: at(1), z: at(2), yaw: Math.atan2(c.f[0], c.f[2]) }; }
   /** Climb out the way that exit() found. */
-  leave(e, s) {
-    if (s.q) { this.place(s.x, s.z, s.yaw, s.y); this.seq = { out: true, e, film: s.q, t: s.q.T, side: s.side, off: null, cam: this._scene(e, s) }; this._film(0); return; }
-    const from = this._seat(e); this.place(s.x, s.z, s.yaw, s.y); this.seq = { out: true, e, t: 0, T: from.y > s.y + .7 ? 1.0 : .72, from, to: { x: s.x, y: this.y, z: s.z, yaw: s.yaw }, side: s.side, sit: !e.car.k.bike, cam: this._scene(e, s) }; Object.assign(this, from); this.act = this.seq.sit ? 'sit' : 'stand'; this.t = 0;
+  leave(e, s, guest = false) {
+    if (s.q) { this.place(s.x, s.z, s.yaw, s.y); this.seq = { out: true, e, guest, film: s.q, t: s.q.T, side: s.side, off: null, cam: this._scene(e, s) }; this._film(0); return; }
+    const from = this._seat(e, guest); this.place(s.x, s.z, s.yaw, s.y); this.seq = { out: true, e, guest, t: 0, T: from.y > s.y + .7 ? 1.0 : .72, from, to: { x: s.x, y: this.y, z: s.z, yaw: s.yaw }, side: s.side, sit: !e.car.k.bike, cam: this._scene(e, s) }; Object.assign(this, from); this.act = this.seq.sit ? 'sit' : 'stand'; this.t = 0;
   }
   /** Is this vehicle near enough to get into? Further than one step away, there must be nothing in between. */
   near(e, d = 1.6) { const r = reach(e, this.x, this.z), c = e.car, y = c.p[1] - c.k.h; return r.d < d && Math.abs(this.y - y) < 1.6 && (r.d < 1.6 || !this.apart(this.x, this.z, c.p[0], c.p[2], y + .3)); }
   /** The way round a vehicle to its nearest door: { P: places to walk through, l: how long that is, film: how to get in there }. */
-  _way(e, r = reach(e, this.x, this.z)) {
-    const c = e.car, k = c.k, D = doors(e), A = k.hx + GAP, B = k.hz + GAP, at = ([a, b]) => [c.p[0] + r.fz * a + r.fx * b, c.p[2] - r.fx * a + r.fz * b]; let best = null; for (const s of D.sides) { const F = this._plan(e, s), g = F && reach(e, F.x, F.z), to = F ? [g.a, g.b] : [A * s, D.b], P = [], beside = Math.abs(r.a) > k.hx - .05 && Math.sign(r.a) === s; if (!beside) { const q = Math.abs(r.b) > k.hz - .3 ? Math.sign(r.b) : Math.sign(D.b) || 1; if (Math.abs(r.a) > k.hx - .05) P.push([-A * s, B * q]); P.push([A * s, B * q]); } P.push(to); let l = 0, x = r.a, z = r.b; for (const p of P) { l += hypot2(p[0] - x, p[1] - z); [x, z] = p; } const cost = l + (s === D.sides[0] ? 0 : k.bike ? 3 : 2) + (F ? 0 : 9) + (!F && Number.isNaN(this.fits(...at(to), c.p[1] - k.h)) ? 6 : 0); if (!best || cost < best.cost) best = { P: P.map(at), l, cost, side: s, film: F }; } return best;
+  _way(e, r = reach(e, this.x, this.z), guest = false) {
+    const c = e.car, k = c.k, D = doors(e, guest), A = k.hx + GAP, B = k.hz + GAP, at = ([a, b]) => [c.p[0] + r.fz * a + r.fx * b, c.p[2] - r.fx * a + r.fz * b]; let best = null; for (const s of D.sides) { const F = this._plan(e, s, guest), g = F && reach(e, F.x, F.z), to = F ? [g.a, g.b] : [A * s, D.b], P = [], beside = Math.abs(r.a) > k.hx - .05 && Math.sign(r.a) === s; if (!beside) { const q = Math.abs(r.b) > k.hz - .3 ? Math.sign(r.b) : Math.sign(D.b) || 1; if (Math.abs(r.a) > k.hx - .05) P.push([-A * s, B * q]); P.push([A * s, B * q]); } P.push(to); let l = 0, x = r.a, z = r.b; for (const p of P) { l += hypot2(p[0] - x, p[1] - z); [x, z] = p; } const cost = l + (s === D.sides[0] ? 0 : k.bike ? 3 : 2) + (F ? 0 : 9) + (!F && Number.isNaN(this.fits(...at(to), c.p[1] - k.h)) ? 6 : 0); if (!best || cost < best.cost) best = { P: P.map(at), l, cost, side: s, film: F }; } return best;
   }
-  /** Walk round to the door, open it, climb in and shut it; done is called once seated. */
-  enter(e, done) { const w = this._way(e), F = w.film, [x, z] = w.P[w.P.length - 1]; this.lh = 0; this.look = undefined; this.air = false; this.vy = 0; this.seq = { out: false, way: w.P, v: clamp(w.l / 1.7, 3.4, 5.6), e, t: -1, T: .55, wait: 0, side: w.side, sit: !e.car.k.bike, film: F?.q, from: F, done, cam: this._scene(e, F || { x, z, side: w.side }) }; }
+  /** Walk round to the door, open it, climb in and shut it; done is called once seated. guest: to the seat beside or behind the driver. */
+  enter(e, done, guest = false) { const w = this._way(e, undefined, guest), F = w.film, [x, z] = w.P[w.P.length - 1]; this.lh = 0; this.look = undefined; this.air = false; this.vy = 0; this.seq = { out: false, guest, way: w.P, v: clamp(w.l / 1.7, 3.4, 5.6), e, t: -1, T: .55, wait: 0, side: w.side, sit: !e.car.k.bike, film: F?.q, from: F, done, cam: this._scene(e, F || { x, z, side: w.side }) }; }
   /** One moment of the film: forwards to get in, backwards to get out. */
   _film(dt, want) {
     const q = this.seq, f = q.film, was = q.t; q.t += dt * (q.out ? -1.12 : 1) * (q.fast ? 1.8 : 1); const t = clamp(q.t, 0, f.T), k = q.off ? 1 - S1(0, .26, t) : 0, o = q.off; this.door = play(f, t, q.e, this, k > 0 ? { x: o.x * k, z: o.z * k, yaw: o.yaw * k } : null); this.v = this.vx = this.vz = 0; this._act('rig'); for (const [a, b] of f.steps) if (dt && (q.out ? was > a && q.t <= a : was < b && q.t >= b)) this.onStep?.(1.3);
@@ -110,7 +110,7 @@ export class Walker {
     const q = this.seq; if (q.film && (q.out || q.t >= 0)) { this._film(dt, want); return; } if (!q.out && q.t < 0) { // on the way to the door
       if (!this._along(dt, q)) return; q.t = 0; if (q.film) { const f = q.from; q.off = { x: this.x - f.x, z: this.z - f.z, yaw: wrapPi(this.yaw - f.yaw) }; this._film(0); return; } q.from = { x: this.x, y: this.y, z: this.z, yaw: this.yaw }; return;
     }
-    q.t += dt; const u = Math.min(1, q.t / q.T), a = q.out ? q.from : this._seat(q.e), b = q.out ? q.to : q.from, k = q.out ? S1(0, 1, u) : 1 - S1(0, 1, u), x = this.x, z = this.z; this.x = lerp(a.x, b.x, k); this.z = lerp(a.z, b.z, k); this.y = lerp(a.y, b.y, S1(.25, .95, k)) + (q.sit ? 0 : Math.sin(Math.PI * k) * .16); const out = b.yaw + (q.out ? q.side * .7 : 0); this.yaw = a.yaw + wrapPi(out - a.yaw) * S1(0, .55, k); if (q.out && u > .6) this.yaw = lerp(this.yaw, a.yaw + wrapPi(b.yaw - a.yaw), S1(.6, 1, u)); this.v = hypot2(this.x - x, this.z - z) / Math.max(dt, 1e-3) * .8; this.d += hypot2(this.x - x, this.z - z); this.vx = this.vz = 0; this.low = q.sit ? .56 * (1 - k) : 0;
+    q.t += dt; const u = Math.min(1, q.t / q.T), a = q.out ? q.from : this._seat(q.e, q.guest), b = q.out ? q.to : q.from, k = q.out ? S1(0, 1, u) : 1 - S1(0, 1, u), x = this.x, z = this.z; this.x = lerp(a.x, b.x, k); this.z = lerp(a.z, b.z, k); this.y = lerp(a.y, b.y, S1(.25, .95, k)) + (q.sit ? 0 : Math.sin(Math.PI * k) * .16); const out = b.yaw + (q.out ? q.side * .7 : 0); this.yaw = a.yaw + wrapPi(out - a.yaw) * S1(0, .55, k); if (q.out && u > .6) this.yaw = lerp(this.yaw, a.yaw + wrapPi(b.yaw - a.yaw), S1(.6, 1, u)); this.v = hypot2(this.x - x, this.z - z) / Math.max(dt, 1e-3) * .8; this.d += hypot2(this.x - x, this.z - z); this.vx = this.vz = 0; this.low = q.sit ? .56 * (1 - k) : 0;
     this._act(q.sit && k < .42 ? 'sit' : 'walk'); if (u >= 1) { this.seq = null; this.v = 0; this._act('stand'); if (!q.out) q.done?.(); }
   }
 

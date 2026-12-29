@@ -17,7 +17,7 @@ export class Lookout {
     const g = this.g, T = this._of(p), c = g.at(p), free = g.mode === 'roam' && !g.race && !g.mission && !g.versus, here = free && this._here(p), now = g.engine.time; if (T.fly && (!here || now - T.stamp > .5)) this._stop(p); if (T.dip && now - T.stamp > .5) T.dip = null;
     if (here && !T.seen) { T.seen = true; this._greet(p); } else if (T.seen && !this.M.near(c[0], c[2], 260)) T.seen = false;
     const quiet = still(I); if (T.fly || T.dip) { if (T.fly && !quiet && !T.dip) this._dip(p, () => { this._stop(p); (p.foot || p).cam.first = true; T.left = [c[0], c[2]]; }); I.steer = I.throttle = I.brake = I.hand = I.look = I.glance = I.lx = I.ly = I.mx = I.my = I.run = 0; I.turn = null; I.hit = {}; I.horn = I.resetHeld = false; return; }
-    if (T.left && hypot2(c[0] - T.left[0], c[2] - T.left[1]) > 4) T.left = null; T.idle = here && quiet && g.pace(p) < .4 && !p.exit && !p.scope && !T.left ? T.idle + dt : 0; if (T.idle > IDLE) this.start(p);
+    if (T.left && hypot2(c[0] - T.left[0], c[2] - T.left[1]) > 4) T.left = null; T.idle = here && quiet && g.pace(p) < .4 && !p.exit && !p.scope && !p.ride && !T.left ? T.idle + dt : 0; if (T.idle > IDLE) this.start(p);
   }
   _greet(p) {
     const g = this.g, d = g.pf.d, first = !d.top; if (first) { d.top = 1; d.stripes += REWARD.stripes; g.pf.pay(REWARD.cr); g.refreshMarkers(); }

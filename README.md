@@ -69,12 +69,34 @@ Nobody on foot gets hurt: they jump clear of cars like everybody else on the isl
 
 ## Two players
 
+Player 1 pauses with Esc, player 2 with Backspace (or minus on the number pad), and a gamepad with its Menu button. The pause menu has a car button for each player: both share one garage, and `game.bench` is the car being worked on. If both pick the same car, player 2 gets a copy in another colour (`carFor()` in `src/main.js`).
+
+### Riding along
+
+In free driving one of you can get in with the other. Walk up to their car and press the use key, or take "Ride with Player 1" or "Pick up Player 2" in the pause menu, which works from anywhere. Your own vehicle waits where you left it.
+
+| | Player 1 | Player 2 | Gamepad |
+|---|---|---|---|
+| Get in with the other player | F or G beside their car | Enter or `\` | X |
+| Look around in there | Q and E, or the mouse | `[` and `]` | Right stick |
+| From your seat, from outside, from further away | C | Full stop | Y |
+| Get out | G | `\` | Hold X |
+
+Every car, van and lorry has a door and a seat on the right for the passenger. On a motorbike they climb on behind the rider, and in the city bus they sit among the seats at the back. Only the Arrow and the LM-1 are built for one. The driver sees who sits beside them, and the car stands still while a door is open. Asking to get out on the move tells the driver, and it happens at the next stop.
+
+| File | What it does |
+|---|---|
+| `src/game/board.js` | Works out the second seat of each vehicle and the way into it, together with the driver's |
+| `src/game/lift.js` | How a passenger sits, sways with the car and looks around, without any drawing |
+| `src/ui/guest.js` | Who rides with whom: keys, prompts, getting in and out, the two views |
+
+`node tools/test/lift.test.mjs` throws every vehicle about with somebody in the second seat, and `node tools/test/foot.mjs along` and `both` play it with real keys.
+
+## Motorbikes and trailers
 
 **Motorbikes** are `tools/cars/moto/*.mjs`, built with `node tools/cars/bikes.mjs [bike ...]`, which also writes `src/data/bikes.js`. They run on the same physics as the cars, on four hidden contact points, so they cannot fall over; the lean, the wheelies and the rider's arms are worked out from what the bike is doing. The view from the saddle shows the machine itself and adds clocks, hands and sleeves.
 
 **Trailers** come from `node tools/cars/trailers.mjs` (`src/data/trailers.js`). `src/vehicles/trailer.js` pulls them: the nose rides on the truck's hitch and the wheels can only roll, so a trailer cuts corners, folds when pushed back and passes knocks on to the truck. Trailers come along in free driving and are left behind for races. Run `node tools/test/trailer.test.mjs` after changing them.
-
-Player 1 pauses with Esc, player 2 with Backspace (or minus on the number pad), and a gamepad with its Menu button. The pause menu has a car button for each player: both share one garage, and `game.bench` is the car being worked on. If both pick the same car, player 2 gets a copy in another colour (`carFor()` in `src/main.js`).
 
 ## Life in the city
 
