@@ -2,7 +2,6 @@
 // wheel; otherwise it holds the walker, their camera and the blue sign that points at the vehicle. Rules of walking: src/game/walk.js.
 import { Walker, FootCam, Empty } from '../game/walk.js';
 import { CAMS } from '../game/camera.js';
-import { racer } from '../render/people.js';
 import { icon } from './icons.js';
 import { h } from './hud.js';
 import { clamp, damp, smooth, hypot2, wrapPi } from '../core/math.js';
@@ -12,8 +11,6 @@ const STEP = ['hard', 'dirt', 'dirt', 'grass', 'dirt', 'snow', 'hard', 'water', 
 const GLIDE = .72; // seconds between the camera of the car and that of the walker
 const REST_ = .15; // how far a motorcycle leans on its stand
 export const what = e => e.car.k.bike ? 'bike' : e.spec.id === 'citybus' ? 'bus' : e.spec.kind === 'truck' ? 'truck' : 'car';
-/** Give a figure the suit and the helmet that the driver of this vehicle wears in it. */
-export function dress(w, e) { const U = e.vis.u, rgb = c => [c.r, c.g, c.b], S = U.uSuit.value, shell = rgb(U.uPaint.value).map(v => .396 + v * .45), stripe = rgb(U.uPaint2.value); racer(w, e.car.k.bike ? { shell, stripe, suit: rgb(S[0]), trim: rgb(S[1]), legs: rgb(S[2]) } : { shell, stripe }); return w; }
 
 export class Afoot {
   constructor(game) { this.g = game; this.all = []; this.view = [0, 0]; this.told = [0, 0]; this.lock = false; this.drag = false; this.lost = -1e9; this._mouse(); }
@@ -41,7 +38,7 @@ export class Afoot {
   empty(p) { const g = this.g, e = p.e; if (!e.empty) new Empty(e); e.vis.rider = false; g.sim.hist = []; p.flow.reset(); p.zone = p.ramp = p.exit = null; }
   /** From here on this player walks. */
   on(p, w) {
-    const g = this.g, e = p.e; dress(w, e);
+    const g = this.g; g.crew.dress(w, p.i, w.seq ? p.e : null);
     const mark = h('div', { class: 'mine' }, h('i'), icon('park', 42), h('b')), f = p.foot = { w, cam: new FootCam(), at: [w.x, w.y + .5, w.z], eye: [0, 0, 0], want: {}, t: 0, run: false, near: false, mark, no: mark.lastChild, mx: null, cars: [], still: 0 }; f.cam.mode = this.view[p.i]; p.hud.el.prepend(mark); /* under any message */ p.hud.el.classList.add('foot');
     w.onStep = v => this._step(p, v); w.onJump = () => g.audio.play('step_grass', { pos: [w.x, w.y, w.z], gain: .5, rate: .8 }); w.onLand = v => { this._step(p, 4 + v); if (v > 6) { g.input.rumble(p.i, .3, .3, 90); g.audio.play('impact_light', { pos: [w.x, w.y, w.z], gain: clamp(v / 22, .1, .5), rate: .7 }); } }; w.onLeap = () => g.input.rumble(p.i, .5, .5, 160); w.onSit = k => { g.audio.play(k === 'ground' ? 'step_dirt' : 'step_hard', { pos: [w.x, w.y, w.z], gain: .5, rate: k === 'ground' ? .62 : .55 }); g.input.rumble(p.i, .04, .12, 60); }; this.guests(); return f;
   }
@@ -81,7 +78,7 @@ export class Afoot {
   /** After the cars have moved. */
   walk(dt) {
     const P = this.g.players; if (!P.some(p => p.foot)) return; const A = this.all; A.length = 0; for (const p of this.g.folk.list) A.push(p); for (const p of P) if (p.foot && !this.g.guest.seated(p)) A.push(p.foot.w);
-    for (const p of P) { const f = p.foot; if (!f || p.trip || this.g.guest.seated(p)) continue; /* src/ui/ride.js moves whoever flies, src/ui/guest.js whoever rides along */ const w = f.w, W = f.cam.want(p.inp, f.want); W.run = f.run; w.update(dt, W); if (p.foot !== f) continue; /* in the seat */ this._door(p, dt); f.at[0] = w.x; f.at[1] = w.y + .5; f.at[2] = w.z; if (w.sat && w.sat.k !== 'rest') w.look = undefined; if (w.lh > 0 || w.seq || (w.sat && w.sat.k !== 'rest')) continue; const a = f.cam.yaw, E = f.eye; /* the head follows the camera */ E[0] = w.x + Math.sin(a) * 9; E[1] = w.y + 1.62 + Math.tan(clamp(f.cam.pitch + .14, -.7, .7)) * 9; E[2] = w.z + Math.cos(a) * 9; w.look = Math.abs(wrapPi(a - w.yaw)) < 1.9 ? E : undefined; }
+    for (const p of P) { const f = p.foot; if (!f || p.trip || this.g.guest.seated(p)) continue; /* src/ui/ride.js moves whoever flies, src/ui/guest.js whoever rides along */ const w = f.w, W = f.cam.want(p.inp, f.want); W.run = f.run; w.update(dt, W); if (p.foot !== f) continue; /* in the seat */ this._door(p, dt); f.at[0] = w.x; f.at[1] = w.y + .5; f.at[2] = w.z; if (w.sat && w.sat.k !== 'rest') w.look = undefined; if (w.lh > 0 || w.seq || (w.sat && w.sat.k !== 'rest')) continue; const a = f.cam.yaw, E = f.eye; /* the head follows the camera */ E[0] = w.x + Math.sin(a) * 9; E[1] = w.y + 1.62 * w.size + Math.tan(clamp(f.cam.pitch + .14, -.7, .7)) * 9; E[2] = w.z + Math.cos(a) * 9; w.look = Math.abs(wrapPi(a - w.yaw)) < 1.9 ? E : undefined; }
   }
   _step(p, v) { const g = this.g, w = p.foot?.w; if (!w) return; const k = w.wet > .04 ? 'water' : g.wx.white > .35 ? 'snow' : STEP[w.surface] || 'hard'; g.audio.play('step_' + k, { pos: [w.x, w.y, w.z], gain: clamp(.26 + v * .07, .3, .85), rate: .92 + Math.random() * .16 }); if (k === 'water') g.engine.fx.puff?.(w.x, w.y + w.wet + .03, w.z, 0, .8 + v * .1, 0, .07, .9, .4, [.85, .92, .95], .16); }
 
@@ -143,7 +140,7 @@ export class Afoot {
   // ---- every frame, whatever is on the screen
   frame(live) {
     const g = this.g, P = g.players; if (live && P.length) g.audio.music.setAway(P.every(p => !g.guest.car(p))); // the radio is in the car, and goes with the engine
-    if (this.lock && (!live || g.ui.open || !P[g.input.mouse.who]?.foot)) this._release(); const T = g.touchUI, on = !!P[0]?.foot; if (T && T.classList.contains('foot') !== on) { T.classList.toggle('foot', on); const I = g.input.touch; I.steer = I.gas = I.brake = I.hand = I.mx = I.my = I.run = 0; I.turn = null; I.resetHeld = false; for (const e of T.querySelectorAll('.hit')) e.classList.remove('hit'); } T?.classList.toggle('lens', !!P[0]?.scope?.lens); T?.classList.toggle('trip', !!P[0]?.trip || g.guest.seated(P[0])); T?.classList.toggle('sky', !!P[0]?.trip?.q.flying); const w = P[0]?.foot?.w, st = P[0]?.trip ? 'Side' : w?.sat ? 'Stand' : 'Sit'; if (T && this.seatKey && this.seatKey.textContent !== st) this.seatKey.textContent = st; const E = g.engine.people; if (E) E.guests = live ? g.guest.figures([...g.folk.guests]) : [];
+    if (this.lock && (!live || g.ui.open || !P[g.input.mouse.who]?.foot)) this._release(); const T = g.touchUI, on = !!P[0]?.foot; if (T && T.classList.contains('foot') !== on) { T.classList.toggle('foot', on); const I = g.input.touch; I.steer = I.gas = I.brake = I.hand = I.mx = I.my = I.run = 0; I.turn = null; I.resetHeld = false; for (const e of T.querySelectorAll('.hit')) e.classList.remove('hit'); } T?.classList.toggle('lens', !!P[0]?.scope?.lens); T?.classList.toggle('trip', !!P[0]?.trip || g.guest.seated(P[0])); T?.classList.toggle('sky', !!P[0]?.trip?.q.flying); const w = P[0]?.foot?.w, st = P[0]?.trip ? 'Side' : w?.sat ? 'Stand' : 'Sit'; if (T && this.seatKey && this.seatKey.textContent !== st) this.seatKey.textContent = st; const E = g.engine.people; if (E) E.guests = live ? g.crew.figures(g.guest.figures([...g.folk.guests])) : g.wardrobe?.figures() || [];
   }
 
   // ---- fingers: a round stick that runs when it is pushed past its edge; anywhere else turns the camera

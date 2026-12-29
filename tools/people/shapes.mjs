@@ -110,3 +110,5 @@ export const slingStrap = n => strap(BODY_, [[-.080, 1.51, -.040], [-.035, 1.42,
 export const bibStraps = n => [1, -1].map(s => { const P = [[.092, 1.305, .140], [.086, 1.38, .120], [.078, 1.45, .080], [.074, 1.50, .005], [.060, 1.50, -.070], [.020, 1.475, -.118], [0, 1.47, -.122]]; return strap(BODY_, s > 0 ? P : MIRROR(P), .022, .002, n); });
 export const slingBag = (x, y, z) => box([.238 + (y - .9) * .02, .895, .006], [.045, .105, .135], .030)(x, y, z);
 export const wrap = (x, y, z) => { const Y = y - 1.500 - (z + .03) * -.34, r = H((H(x / .080, (z + .026) / .086) - 1) * .080, Y * .74) - .027, end = cap([.040, 1.470, .075], [.060, 1.270, .150], .030, .034)(x, y, z), e2 = smax(end, Math.abs(z - .118 - (1.40 - y) * .25) - .012, .008); return smin(r, e2, .012) - .0026 * Math.sin((y + Math.atan2(x, z) * .030) * 210) * S(1.40, 1.46, y); };
+// what tools/people/more.mjs builds on
+export { trunk, sleeve, ring, above, below, sym, scalp, away, brow, locks, TEE, HOOD, yoke, neckline, leaf, C, NZ, TILT };

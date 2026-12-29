@@ -1,17 +1,17 @@
 // Riding along: with two players, one can get in with the other, sit beside the driver, on the back of the motorcycle or in the bus, and look round while they drive.
 // p.ride holds who drives and how far they have got: 'go' (waiting for the door), 'in', 'sit', 'out'. p.foot stays, it is the walker who sits there, and their own vehicle waits where
 // they left it. The seats and the way into them are in src/game/board.js, how somebody sits and what they see in src/game/lift.js.
-import { Lift, driver, free } from '../game/lift.js';
+import { Lift, free } from '../game/lift.js';
 import { guest as seatOf } from '../game/board.js';
 import { ChaseCam } from '../game/camera.js';
-import { dress, what } from './afoot.js';
+import { what } from './afoot.js';
 import { clamp, hypot2 } from '../core/math.js';
 
 const STILL = .7, REACH = 1.6, NONE = {}, VIEW = ['From outside', 'From further away', 'Back to the seat'];
 const name = p => `Player ${p.i + 1}`;
 
 export class Guests {
-  constructor(game) { this.g = game; this.outside = [0, 0]; /* the view each player had the last time */ this.told = [0, 0]; this.heads = [null, null]; /* the drivers, as the one beside them sees them */ }
+  constructor(game) { this.g = game; this.outside = [0, 0]; /* the view each player had the last time */ this.told = [0, 0]; }
   /** Whoever drives the vehicle that this player sits in, or is climbing into or out of. */
   host(p) { return p?.ride ? this.g.players[p.ride.h] || null : null; }
   /** In the seat, wherever their camera is. */
@@ -104,16 +104,13 @@ export class Guests {
   settle(dt) {
     const g = this.g; for (const p of g.players) {
       if (!this.seated(p)) continue; const r = p.ride, q = this.host(p), e = q?.e, V = e?.vis; if (!V || !p.foot) continue; const w = p.foot.w; if (r.at && hypot2(V.p[0] - r.at[0], V.p[2] - r.at[2]) > 14) { p.cut = true; if (r.cam) r.cam.first = true; } r.at = [...V.p]; r.L.out = this._outside(p, q); r.L.ride(w, e, V.p, V.q, dt); w.car = V;
-      if (!q.foot && this._cabin(q)) { // the driver, seen from the next seat
-        const H = this.heads[q.i]?.e === e ? this.heads[q.i] : this.heads[q.i] = { e, w: dress(g.afoot.walker(q), e), gaze: [0, 0] }, I = q.inp || NONE, look = clamp((I.glance || 0) + (I.lx || 0), -1, 1), G = H.gaze, k = 1 - Math.exp(-7 * dt); G[0] += (clamp((e.car.steer || 0) * .55 - look * 1.15, -1.2, 1.2) - G[0]) * k; G[1] += (-.06 - G[1]) * k; H.w.car = V; H.w.only = p.i; driver(H.w, r.L.H, e.spec, g.engine.cockpit.seats[q.i].act, G, r.L.side, r.L.ahead);
-      }
     }
   }
   /** Is there a detailed cabin to look around in? Motorcycles and the back of the bus need none. */
   _cabin(q) { const e = q.e; return !e.car.k.bike && e.spec.id !== 'citybus' && this.g.engine.cockpit.ready(q.i, e.vis); }
   _outside(p, q) { return p.ride.out || (!this._cabin(q) && !q.e.car.k.bike && q.e.spec.id !== 'citybus' ? 1 : 0); }
   /** Everybody who sits in a car with a player, for the renderer. */
-  figures(L) { for (const p of this.g.players) { if (!this.seated(p)) continue; const q = this.host(p), H = q && this.heads[q.i]; L.push(p.foot.w); if (H && H.e === q.e && !q.foot && !this._outside(p, q) && this._cabin(q)) L.push(H.w); } return L; }
+  figures(L) { for (const p of this.g.players) if (this.seated(p)) L.push(p.foot.w); return L; }
   /** Point the camera of somebody in the seat. */
   aim(p, dt, aspect) {
     const g = this.g, r = p.ride, q = this.host(p), e = q.e, v = p.v, out = this._outside(p, q); if (out) { const C = r.cam ||= new ChaseCam(); C.mode = out === 2 ? 2 : 0; C.free = r.L.free; C.update(dt, e, e.vis.p, e.vis.q, NONE, g.world, aspect, v); return; }

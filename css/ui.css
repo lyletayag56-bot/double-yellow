@@ -108,3 +108,6 @@ input[type=text]{background:var(--paint);color:var(--ink);border:0;border-radius
 /* F3: how smoothly the game runs */
 .perf{position:fixed;left:16px;top:16px;z-index:35;pointer-events:none;background:#1f2023e6;border-radius:12px;padding:11px 16px 8px;font-size:15px;line-height:1.35;font-weight:600;font-variant-numeric:tabular-nums;max-width:calc(100vw - 32px)}.perf b{display:block;font-size:21px;font-weight:800;line-height:1.2}.perf p:empty{display:none}.perf small{display:block;font-size:13px;color:#f5f2e7b8;margin-top:3px}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+/* the wardrobe: the one who is being dressed stands on the right, or above the panel on a narrow screen */
+.booth .head{font-size:18px;margin-top:8px}.booth .tight{gap:6px}.booth .tight .sw{width:38px;height:38px}.booth .chip{min-height:40px;padding:9px 13px 7px}.booth .tabs{gap:6px}.booth .opt .v{min-width:104px}.booth .chip:disabled{opacity:.4}
+@media(max-width:800px){.screen.booth{justify-content:flex-end;overflow:hidden;background:linear-gradient(0deg,#15161af0 48%,#15161a00 66%)}.booth .col.wide{max-height:56%}.booth .tabs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.booth .tabs .chip{flex:none}}

@@ -1,5 +1,5 @@
 // The list of parts. Each has one bit in a person's mask; pieces of a part may take different paint.
-import * as X from './shapes.mjs'; import { headShape, EY } from './head.mjs'; import { Geo, tube, lathe, rbox, loft, outward, V } from '../cars/lib/geo.mjs'; import { helmet } from '../cars/lib/helmet.mjs'; import { lerp, smooth as S } from '../cars/lib/math.mjs';
+import * as X from './shapes.mjs'; import * as Y from './more.mjs'; import { headShape, EY } from './head.mjs'; import { Geo, tube, lathe, rbox, loft, outward, V } from '../cars/lib/geo.mjs'; import { helmet } from '../cars/lib/helmet.mjs'; import { lerp, smooth as S } from '../cars/lib/math.mjs';
 const { M } = X, PI = Math.PI, BODY = [0, .82, -.24, .34, 1.58, .22], ARM = [0, .82, -.24, .62, 1.58, .22], LEGS = [0, 0, -.22, .30, 1.10, .22];
 /** soft piece: field, box, paint, weights, triangles for near / middle / far, cell size */
 const s = (f, box, mat, skin, n, o = {}) => ({ f, box, mat, skin, n, h: .0085, half: true, crease: 70, ...o });
@@ -69,4 +69,23 @@ export const PARTS = {
   specs: [mesh(specs, 'skull', [1, 1, 0])],
   phone: [mesh(phone, 'prop', [1, 1, 0])], cup: [mesh(cup, 'prop', [1, 1, 0])], umbrella: [mesh(umbrella, 'prop', [1, 1, 1])], icecream: [mesh(icecream, 'prop', [1, 1, 0])], flowers: [mesh(flowers, 'prop', [1, 1, 1])], shopping: [mesh(shopping, 'prop', [1, 1, 1])], bag: [mesh(bag, 'prop', [1, 1, 1])], broom: [mesh(broom, 'prop', [1, 1, 1])],
   helmet: [mesh(crash, 'skull', [1, 1, 1])],
+  // from here on: only for the players. Pedestrians never wear these, and src/render/people.js leaves them out of what it draws for them
+  slick: [s(Y.slick, WHOLE, M.hair, 'skull', [400, 104, 24], { half: false, h: .0056, with: ['head'] })],
+  side: [s(Y.side, WHOLE, M.hair, 'skull', [440, 110, 26], { half: false, h: .0056, with: ['head'] })],
+  hawk: [s(Y.hawk, [0, EY - .08, -.21, .05, EY + .23, .19], M.hair, 'skull', [380, 90, 22], { h: .0048, with: ['head'] })],
+  curls: [s(Y.curls, [-.16, EY - .13, -.17, .16, EY + .18, .16], M.hair, 'skull', [760, 130, 28], { half: false, h: .0054, with: ['head'] })],
+  locs: [s(Y.locs, [-.16, EY - .30, -.18, .16, EY + .15, .15], M.hair, 'long', [1500, 260, 46], { half: false, h: .0046, wn: .5, with: ['head', 'tee'] })],
+  braids: [s(Y.braids, [-.16, EY - .37, -.17, .16, EY + .16, .18], M.hair, 'long', [900, 180, 36], { half: false, h: .0050, wn: .5, with: ['head', 'tee'] })],
+  buns: [s(Y.buns, HEAD, M.hair, 'skull', [420, 104, 26], { h: .0052, with: ['head'] })],
+  waves: [s(Y.waves, [-.20, EY - .42, -.24, .20, EY + .20, .16], M.hair, 'long', [800, 170, 34], { half: false, h: .0066, with: ['head', 'tee'] })],
+  fringe: [s(Y.fringe, WHOLE, M.hair, 'skull', [480, 116, 26], { half: false, h: .0056, with: ['head', 'tee'] })],
+  tache: [s(Y.tache, [0, EY - .10, .04, .06, EY - .02, .15], M.hair, 'head', [120, 30, 0], { h: .0032, with: ['head'] })],
+  goatee: [s(Y.goatee, [0, EY - .17, .02, .06, EY - .02, .15], M.hair, 'head', [240, 56, 10], { h: .0036, with: ['head'] })],
+  cowboy: [s(Y.cowboy, [0, EY - .02, -.23, .21, EY + .21, .22], M.cloth, 'skull', [420, 116, 32], { h: .0056, crease: 50, with: ['head'] })],
+  bucket: [s(Y.bucket, [0, EY - .03, -.19, .18, EY + .17, .18], M.cloth, 'skull', [380, 104, 28], { h: .0052, crease: 50, with: ['head'] })],
+  beret: [s(Y.beret, WHOLE, M.cloth, 'skull', [380, 100, 26], { half: false, h: .0056, with: ['head'] })],
+  phones: [s(Y.phones, [0, EY - .07, -.07, .14, EY + .17, .06], M.cloth, 'skull', [240, 70, 16], { h: .0046, crease: 50, with: ['head'] }), s(Y.pads, [0, EY - .07, -.07, .12, EY + .06, .06], M.dark, 'skull', [90, 24, 0], { h: .0046, with: ['head'] })],
+  jacket: [s(Y.jacket, ARM, M.top, 'top', [820, 236, 60], { with: ['head', 'pants', 'hands'] }), s(Y.points, [0, 1.40, -.16, .14, 1.60, .13], M.top, 'collar', [240, 52, 8], { h: .0040, crease: 45, with: ['head', 'jacket'] }), s(Y.waist, [0, .84, -.20, .26, .96, .18], M.trim, 'top', [150, 40, 12], { h: .0060, with: ['pants'] }), s(Y.cuffs, [.44, .98, -.08, .62, 1.18, .08], M.trim, 'arms', [80, 20, 0], { h: .006, with: ['hands'] })],
+  tank: [s(Y.tank, BODY, M.top, 'top', [460, 140, 36], { with: ['head', 'pants', 'bare'] })],
+  bare: [s(Y.bare, ARM, M.skin, 'top', [560, 160, 40], { crease: 180, with: ['head'] })],
 };

@@ -13,10 +13,10 @@ export function at(H, x, y, z, r = [0, 0, 0]) { const { M, o } = H; for (let i =
 
 /** Put a figure into its seat S (from board.js), swaying along: side is how far the head goes to the left, ahead how far forwards, in metres. */
 export function settle(w, H, S, side = 0, ahead = 0) {
-  const r = w.own ||= new Float32Array(S.rig.length), P = w._sp ||= [0, 0, 0]; r.set(S.rig); r[1] += ahead * .7; r[3] += ahead * .8; r[2] -= side * .7; r[5] -= side * .8; at(H, ...S.at, P); w.x = P[0]; w.y = P[1]; w.z = P[2]; w.yaw = Math.atan2(H.M[6], H.M[8]); w.act = 'rig'; w.rig = r; w.frame = H.M; w.indoor = true; w.look = undefined; w.v = w.vx = w.vz = 0; w.low = w.ex = w.ez = 0; return w;
+  const r = w.own ||= new Float32Array(S.rig.length), P = w._sp ||= [0, 0, 0]; r.set(S.rig); r[1] += ahead * .7; r[3] += ahead * .8; r[2] -= side * .7; r[5] -= side * .8; at(H, ...S.at, P); w.x = P[0]; w.y = P[1]; w.z = P[2]; w.yaw = Math.atan2(H.M[6], H.M[8]); w.act = 'rig'; w.rig = r; w.frame = H.M; w.indoor = true; w.look = undefined; w.v = w.vx = w.vz = 0; w.low = w.ex = w.ez = 0; w.fit = 1; /* the seat decides */ return w;
 }
 /** And out of it again. */
-export function free(w) { w.frame = w.gaze = w.car = null; w.rig = null; w.act = 'stand'; w.indoor = false; w.vx = w.vz = 0; }
+export function free(w) { w.frame = w.gaze = w.car = null; w.fit = 0; w.rig = null; w.act = 'stand'; w.indoor = false; w.vx = w.vz = 0; }
 
 const YAW = 2.6, DOWN = -1.15, UP = .95;
 export class Lift {

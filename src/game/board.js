@@ -116,6 +116,8 @@ function blur(a, r) { const n = a.length, o = a.slice(); for (let i = 0; i < n; 
 const add = (a, x, y, z) => [a[0] + x, a[1] + y, a[2] + z], NEXT = {};
 /** How high the inside of the roof is above the driver, at z. */
 const over = (D, z) => { const c = D.c; if (!c) return D.y[1] + .05; const u = clamp((z - c[0]) / (c[1] - c[0]), 0, 1) * 5, i = min(4, u | 0); return lerp(c[2 + i], c[3 + i], u - i); };
+/** How much room there is between the eyes in a front seat and the roof over the head behind them, in metres; 0 where there is no roof. */
+export const headroom = spec => { const D = DOOR[spec.id], E = spec.cams?.driver; return !E || !D?.c || D.open ? 0 : min(...[-.2, -.1, 0].map(d => over(D, E[2] + d))) - E[1] - .012; };
 /** Where the feet of somebody in the driver's seat are. A passenger has no pedals to reach for. */
 const pedals = (hip, D) => { const y = D.f + FOOT, dy = hip[1] - y, z = min(D.dz - .10, hip[2] + sqrt(max(.1, (D.guest ? .53 : .60) - dy * dy))); return D.guest ? [[hip[0] + .115, y, z], [hip[0] - .115, y, z - .035]] : [[hip[0] + .10, y, z - .05], [hip[0] - .08, y, z]]; };
 /** Ordinary doors on hinges: cars, vans and everything the driver steps into from the ground. */
@@ -255,8 +257,10 @@ export const guest = spec => sits(spec, true);
 /** The same for whoever drives. */
 export const seated = spec => sits(spec, false);
 function sits(spec, guest) {
-  const id = spec.id, key = id + guest; if (sitting.has(key)) return sitting.get(key); const bike = spec.kind === 'bike', D = DOOR[id], own = bike || spec.cams.driver[0] > -.05 ? 1 : -1, side = D?.one || (guest && !bike ? -own : own), e = { spec, car: { spec, k: { h: 0, cgz: 0, hx: .4, bike }, p: [0, 0, 0], l: [1, 0, 0], u: [0, 1, 0], f: [0, 0, 1] } }, q = take(e, side, { guest }), w = {}; let r = null; if (q) { play(q, q.T, e, w); r = { rig: w.rig, at: [w.x, w.y, w.z], yaw: w.yaw, eye: [w.x + w.ex, w.y + 1.65 - w.low, w.z + w.ez], side }; } sitting.set(key, r); return r;
+  const id = spec.id, key = id + guest; if (sitting.has(key)) return sitting.get(key); const bike = spec.kind === 'bike', D = DOOR[id], own = bike || spec.cams.driver[0] > -.05 ? 1 : -1, side = D?.one || (guest && !bike ? -own : own), e = { spec, car: { spec, k: { h: 0, cgz: 0, hx: .4, bike }, p: [0, 0, 0], l: [1, 0, 0], u: [0, 1, 0], f: [0, 0, 1] } }, q = take(e, side, { guest }), w = {}; let r = null; if (q) { play(q, q.T, e, w); r = { rig: w.rig, at: [w.x, w.y, w.z], yaw: w.yaw, eye: [w.x + w.ex, w.y + 1.65 - w.low, w.z + w.ez], side }; if (!guest && !bike) atWheel(r, spec.cams.driver, q.D); const up = headroom(spec), dy = r.sunk = up ? max(0, .135 - up) : 0; /* where the roof is very low they slide down a little; hands and feet stay */ if (dy) { r.at[1] -= dy; for (const o of [RIG_.foot + 1, RIG_.foot + 7, RIG_.hand + 1, RIG_.hand + 10]) r.rig[o] += dy; } } sitting.set(key, r); return r;
 }
+/** The hand that has just pulled the door shut goes to the wheel as well. */
+function atWheel(r, E, D) { const c = D.w ? [E[0], D.w[1], D.w[2]] : [E[0], E[1] - .33, E[2] + (D.k === 'tub' ? .60 : .42)], H = RIG_.hand, g = r.rig, far = o => hypot(g[o] + r.at[0] - c[0], g[o + 1] + r.at[1] - c[1], g[o + 2] + r.at[2] - c[2]); r.wheel = c; const a = far(H) < .26 && g[H + 3] > .5, b = far(H + 9) < .26 && g[H + 12] > .5; if (a === b) return; const from = a ? H : H + 9, to = a ? H + 9 : H; r.pull = { o: to, v: g.slice(to, to + 9) }; /* where it comes from */ for (let j = 0; j < 9; j++) g[to + j] = g[from + j]; g[to] = 2 * (c[0] - r.at[0]) - g[from]; }
 /** One posture that is held: { trunk: keys, feet: [{ p, yaw, toe, knee }], hands: [{ p, … }] } with the ankles and palms of left and right. Gives one frame for show(). */
 export function still(K, { trunk, feet, hands }) { const t = new Take(K, .1); t.from = feet.map(f => ({ ...f })); t.keys({ out: 0, gaze: .5, firm: .7, ...trunk }); hands.forEach((h, i) => t.hold(i, -2, -1, 99, 99, () => h.p, h)); t.free = 0; return t.bake().slice(0, WIDE); }
 const axes = c => { const l = hypot(c.f[0], c.f[2]) || 1, fx = c.f[0] / l, fz = c.f[2] / l; return { fx, fz, lx: fz, lz: -fx }; };

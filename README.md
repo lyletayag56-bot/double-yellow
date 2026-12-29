@@ -36,6 +36,22 @@ The driver's hands act out what you do: the left presses the horn or flicks the 
 
 Interiors are built by `node tools/cars/cabin.mjs [car ...]` from each car's own body shape, and drawn by `src/render/cockpit.js`. Trim colours are the `TRIMS` table there. Rerun the builder after changing a car's body.
 
+## Characters
+
+Every player has a character of their own: gender, height, body type, skin, face, hair, beard, clothes in any colour, hats, helmet, bags. "Your character" on the title screen, "Character" in the pause menu and "Driver" in the garage open the wardrobe. They wear it on foot, at the wheel, on a motorcycle, as a passenger, and one sees one's own sleeves, skin or gloves on the steering wheel.
+
+| File | What it does |
+| --- | --- |
+| `src/game/look.js` | Everything that can be chosen, the ready-made outfits, a character out of a hat, and tidying up what was saved |
+| `src/ui/wardrobe.js` | The screen: tabs, colours, sliders, and the camera that moves to whatever is being changed |
+| `src/ui/crew.js` | Who wears what just now (helmet, hat, coat), and the figure that sits at the wheel in place of the driver built into every car |
+| `src/render/people.js` | `wear()` turns the choices into parts, colours and proportions. `Star` draws one player's figure from its own, finer model |
+| `tools/people/more.mjs` | The shapes only players wear: hairstyles, beards, hats, jacket, vest top |
+
+To add a piece of clothing or a hairstyle: a shape in `more.mjs`, a line in `parts.mjs` (at the end, part numbers are counted), `node tools/people/build.mjs NAME`, an entry in `LISTS` in `look.js`, and what it consists of in `wear()`. If it needs a cloth of its own, give it a number in `KIND` and paint it in the shader under `#ifdef STAR`.
+
+The way into every vehicle is planned for somebody of 1.78 m. `fitted()` in `people.js` puts other bodies into the same plan: hands and feet stay where they are, everything between them adapts. In the seat tall people make themselves small, whoever cannot reach the wheel leans forward, and hair and hats stay below the roof (`headroom()` in `src/game/board.js`).
+
 ## On foot
 
 Stop anywhere, get out, walk or run where you like, and come back: the car, truck or motorbike stays exactly where you left it. A blue parking sign points to it from anywhere on the island and says how far away it is, the map shows it, and the pause menu takes you back to it or brings it to the nearest road.
@@ -108,7 +124,7 @@ Every car, van and lorry has a door and a seat on the right for the passenger. O
 | `src/game/people.js`, `src/render/people.js` | Everybody on foot: pavements, crossings, queues, benches, stallholders, spectators. Nobody can be run over: they jump clear. |
 | `src/game/parked.js`, `src/render/parked.js` | Parked cars. They are cheap until something touches them, then they turn into real ones and go home later. |
 
-The people come from `node tools/people/build.mjs all`. Settings > Graphics > People sets how many there are.
+The people come from `node tools/people/build.mjs all`: `assets/people.png` for everybody, `assets/figure.png` with the same parts in two and a half times the detail for the players. Settings > Graphics > People sets how many there are.
 
 ## Time and weather
 
@@ -235,6 +251,8 @@ Everything in the scene is put in its place once a frame, right after the system
     node tools/test/tunnel.mjs            # the same in the real game with real keys, alone and with two players
     node tools/test/airport.test.mjs      # "ground", "fly", "cars", "ride" or "jobs": the buildings, the planes, cars in their way, passengers, and the airfield's part in Nell's jobs
     node tools/test/ride.mjs              # riding along and Nell's jobs in the real game: keys, two players, fingers
+    node tools/test/figure.test.mjs       # characters: every choice, old and broken saves, all body sizes in every seat and on the way into it
+    node tools/test/wardrobe.mjs          # the wardrobe in the real game: keys, mouse, gamepad, fingers, two players
     node tools/test/foot.test.mjs         # the player on foot everywhere on the island, in and out of every vehicle, on every seat
     node tools/test/foot.mjs              # the same in the real game: keys, gamepad, fingers, two players, saving
     node tools/test/occlude.test.mjs 260 7         # cameras, seed: is everything that is left out really hidden?

@@ -23,9 +23,9 @@ export const VIEWS = [
 
 let SIT = null; const chair = () => SIT ||= { easy: posture('chair', 'easy'), yoke: posture('chair', 'table') };
 /** Somebody in a seat, as people.js draws them: w gets the place, the tilt and the posture. */
-export function seat(w, f, M, u, a, how = 'easy') { const C = CRAFT[f.t], S = chair()[how], o = spot(f, M, u + S.x, C.floor, a + S.z, w._sp ||= [0, 0, 0]); w.x = o[0]; w.y = o[1]; w.z = o[2]; w.yaw = f.yaw; w.act = 'rig'; w.rig = S.rig; w.frame = M; w.within = f; w.indoor = true; w.v = 0; w.look = undefined; return w; }
+export function seat(w, f, M, u, a, how = 'easy') { const C = CRAFT[f.t], S = chair()[how], o = spot(f, M, u + S.x, C.floor, a + S.z, w._sp ||= [0, 0, 0]); w.x = o[0]; w.y = o[1]; w.z = o[2]; w.yaw = f.yaw; w.act = 'rig'; w.rig = S.rig; w.fit = 1; w.frame = M; w.within = f; w.indoor = true; w.v = 0; w.look = undefined; return w; }
 /** And out of it again. */
-export function free(w) { w.frame = w.within = w.gaze = null; w.rig = null; w.act = 'stand'; w.indoor = false; w.vx = w.vz = 0; }
+export function free(w) { w.frame = w.within = w.gaze = null; w.fit = 0; w.rig = null; w.act = 'stand'; w.indoor = false; w.vx = w.vz = 0; }
 
 const P = [0, 0, 0];
 /** One player's flight, from the bottom of the steps on one airfield to the bottom of the steps on the other. */
