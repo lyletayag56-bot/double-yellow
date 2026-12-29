@@ -37,17 +37,17 @@ export class Engine {
   add(sys) { this.systems.push(sys); if (sys.group) this.scene.add(sys.group); if (sys.shadow) this.shadows.scene.add(sys.shadow); return sys; }
   setTime(o) { this.sky.set(o); this.sky.flush(); this.tshadow.flush(); }
   resize(w, h, dpr = 1) { this.dpr = dpr; this.r.setPixelRatio(1); this.r.setSize(Math.round(w * dpr), Math.round(h * dpr), false); this.W = Math.round(w * dpr); this.H = Math.round(h * dpr); }
-  /** views: [{pos, target | quat, up, fov, near, rect:[x,y,w,h] 0..1 from top-left, focus, blur, fade}] */
+  /** views: [{pos, target | quat, up, fov, near, rect:[x,y,w,h] 0..1 from top-left, focus, blur, fade, lens: { at, zoom, glass }}] */
   frame(list, dt) {
     const r = this.r; this.time += dt; U.uTime.value = this.time; U.uGust.value += dt * U.uWind.value.z; r.info.reset(); if (!this.hold) { this.sky.update(dt); this.tshadow.update(this.sky.rush > 1 ? 4 : 1); } const ctx = { dt, time: this.time, q: this.q, engine: this, n: list.length }; for (const s of this.systems) s.update?.(ctx);
     this.scene.updateMatrixWorld(); this.shadows.scene.updateMatrixWorld();
     list.forEach((v, i) => {
       const V = this.views[i], c = V.cam, R = v.rect || [0, 0, 1, 1], w = Math.round(this.W * R[2]), h = Math.round(this.H * R[3]), sc = this.q.scale * this.res; c.fov = v.fov || 62; c.near = v.near || .4; c.aspect = w / h; c.position.copy(v.pos); if (v.quat) c.quaternion.copy(v.quat); else { c.up.copy(v.up || THREE.Object3D.DEFAULT_UP); c.lookAt(v.target); } c.updateProjectionMatrix(); c.updateMatrixWorld(); V.frustum.setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse));
-      U.uCam.value.copy(c.position); U.uSSRp.value.x = 0; const fwd = c.getWorldDirection(new THREE.Vector3()), split = list.length > 1 ? .8 : 1; ctx.view = i; ctx.cam = c; ctx.frustum = V.frustum; ctx.fwd = fwd; ctx.v = v; for (const s of this.systems) s.view?.(i, c, V.frustum, ctx);
+      U.uCam.value.copy(c.position); U.uSSRp.value.x = 0; const lens = v.lens; ctx.zoom = U.uZoom.value = lens ? lens.zoom : 1; ctx.eye = lens ? lens.at : c.position; U.uEye.value.copy(ctx.eye); const fwd = c.getWorldDirection(new THREE.Vector3()), split = list.length > 1 ? .8 : 1; ctx.view = i; ctx.cam = c; ctx.frustum = V.frustum; ctx.fwd = fwd; ctx.v = v; for (const s of this.systems) s.view?.(i, c, V.frustum, ctx);
       const near = this.terrain.meshes.map(m => m.visible); this.shadows.render(v.focus || c.position, fwd, v.radii || [20, 72, 300], (k, sc, R) => { for (const s of this.systems) s.cascade?.(k, sc, R, ctx); }, list.length === 1 && !v.cut && this.shared); this.shared = list.length === 1;
-      this.terrain.select(i, c.position, V.frustum, this.q.lod * split); this.roads.look(c.position, 130 * split); this.post.size(Math.max(8, Math.round(w * sc)), Math.max(8, Math.round(h * sc)), this.q); for (const s of this.systems) s.main?.(i, ctx);
+      this.terrain.select(i, c.position, V.frustum, this.q.lod * split * ctx.zoom); this.roads.look(c.position, 130 * split * ctx.zoom); this.post.size(Math.max(8, Math.round(w * sc)), Math.max(8, Math.round(h * sc)), this.q); for (const s of this.systems) s.main?.(i, ctx);
       this._mirror(V, v, c); r.setRenderTarget(this.post.hdr); r.clear(true, true, false); r.render(this.scene, c); this._keep(V, c, w, h); const fps = dt > 0 ? Math.min(1.6, .0135 / dt) : 0;
-      V.prev = this.post.finish(c, v.cut ? null : V.prev, [Math.round(this.W * R[0]), this.H - Math.round(this.H * R[1]) - h, w, h], { quality: this.q, exposure: this.sky.exposure * (v.exposure || 1) * this.sky.glare(c.position.y), blur: (v.blur ?? 1) * this.blurAmt * fps, bloom: .045 + .02 * U.uNight.value, vignette: v.vignette, fade: v.fade, grain: .35 });
+      V.prev = this.post.finish(c, v.cut ? null : V.prev, [Math.round(this.W * R[0]), this.H - Math.round(this.H * R[1]) - h, w, h], { quality: this.q, exposure: this.sky.exposure * (v.exposure || 1) * this.sky.glare(c.position.y), blur: (v.blur ?? 1) * this.blurAmt * fps, bloom: .045 + .02 * U.uNight.value, vignette: v.vignette, fade: v.fade, glass: lens?.glass, grain: .35 });
     });
     r.setRenderTarget(null);
   }

@@ -106,7 +106,8 @@ export class Folk {
     // walkers drift out of range: let a few new ones in at the edge
     if (!now && this.list.length < this.cap * .8 && this.eyes.length) { const free = this.awake.filter(s => s.k === 'slot' && !s.ppl.length && this._far(s.x, s.z) > R * .72 && hash2(s.id, s.n, 5) >= s.e * f); if (free.length && this.rnd() < .5 && this.walkers < this.awake.filter(s => s.k === 'slot').reduce((a, s) => a + s.e * f, 0) * .85) { const s = free[this.rnd() * free.length | 0]; this._walker(s.E, s.s); } }
   }
-  fill(at, o = {}) { this._zone(at, o); this.n++; this._scan(true); for (let k = 0; k < 40; k++) this._step(.1, true); }
+  /** Behind a dark screen: everybody in place at once. one: only around this player; nobody else skips a beat. */
+  fill(at, o = {}, one = null) { this._zone(at, o); this.n++; const L = this.list, was = one && at.length > 1 ? new Set(L) : null; this._scan(true); const keep = was ? L.filter(p => was.has(p)) : []; if (was) { const now = L.filter(p => !was.has(p)); L.length = 0; L.push(...now); } for (let k = 0; k < 40; k++) this._step(.1, true); L.push(...keep); }
   update(dt, at, o = {}) { this._zone(at, o); this.n++; if ((this.next -= dt) <= 0) { this.next = .25; this._scan(false); } else { const E = this.todo.shift(); if (E && !E.f) E.plan(e => this._near(e)); } this._step(dt); }
   _step(dt, blind) {
     this.walkers = 0; for (const p of this.list) if (p.mode === 'walk' || p.mode === 'cross' || p.mode === 'wait') this.walkers++; if (!blind) { this._danger(dt); this._stops(dt); } for (let i = 0; i < this.list.length; i++) { const p = this.list[i]; p.t += dt; const x = p.x, z = p.z; this[DO[p.mode]](p, dt); if (p.v > .02 || p.x !== x || p.z !== z) this._foot(p, dt); } if (!blind) this._bodies(dt);

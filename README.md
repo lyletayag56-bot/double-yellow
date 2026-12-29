@@ -124,6 +124,10 @@ Summit Road climbs to a terrace 603 m up. `tools/world/summit.py` shapes the roa
 | `src/world/summit.js` | The plan: terrace, parapets, deck, hut, observatory, parking, solid parts |
 | `src/render/summit.js`, `src/render/vista.js` | Draws it, and what there is to see from up there: the mainland, balloons, paragliders, sails, the ferry, mist at dawn |
 | `src/game/view.js`, `src/ui/lookout.js` | The slow flight round the top with place names, the greeting and its reward |
+| `src/game/scope.js`, `src/ui/scope.js` | The telescopes: where they point, how far away that is, the picture through the eyepieces, keys and names |
+| `src/game/sights.js`, `src/game/afar.js` | What there is to spot with them, and where sails, balloons and the ferry are at any moment |
+
+Walk up to a telescope and press the action key. Aim with the walking keys, the mouse or a stick, zoom with Q and E (`[` and `]` for player 2, LT and RT on a gamepad, + and − on a touch screen) or the mouse wheel. Whatever is held in the middle for a moment counts as spotted. People and traffic follow the lens (`_eyes()` in `main.js`), and so do detail and shadows: a view with a `lens` is sharp around the place it looks at (`uEye`, `uZoom` in `src/render/shared.js`).
 
 Brown signs on the quickest way up are placed by `src/world/props.js` from the road graph, so they follow when roads change.
 
@@ -154,6 +158,8 @@ Brown signs on the quickest way up are placed by `src/world/props.js` from the r
     node tools/audio/test.mjs             # everything that makes a sound, and every song
     node tools/test/input.mjs             # real key presses through the menus and two-player driving
     node tools/test/lookout.mjs           # real key presses at the lookout, alone and with two players
+    node tools/test/scope.test.mjs        # every telescope, every sight, and life in the street that is looked at
+    node tools/test/scope.mjs             # the same with real key presses, mouse and wheel, alone and with two players
     node tools/test/foot.test.mjs         # the player on foot everywhere on the island, in and out of every vehicle, on every seat
     node tools/test/foot.mjs              # the same in the real game: keys, gamepad, fingers, two players, saving
 

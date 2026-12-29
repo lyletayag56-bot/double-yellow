@@ -249,7 +249,7 @@ void main(){
 #if LOD == 2
   if (vF < .99 && fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))) > vF) discard;
 #endif
-  vec3 b = vB, N = normalize(vN), V = uCam - vW; float dist = length(V); V /= dist; int slot = vI.x, part = vI.y; float x = abs(b.x), sd = T(60).w, y = b.y - 1.662, h = 0.0, near = smoothstep(16.0, 7.0, dist);
+  vec3 b = vB, N = normalize(vN), V = uCam - vW; float dist = length(V); V /= dist; dist /= uZoom; int slot = vI.x, part = vI.y; float x = abs(b.x), sd = T(60).w, y = b.y - 1.662, h = 0.0, near = smoothstep(16.0, 7.0, dist);
   vec4 hang = T(74); float topK = T(66).w, hem = topK > 5.5 && topK < 6.5 ? .47 : topK > 2.5 && topK < 3.5 ? .80 : .872; bool tuck = hang.z > .5;
   vec3 a = vec3(.5); float rough = .9, spec = .35, ao = mix(1.0, vA, .92), sss = 0.0, sheen = 0.0; vec3 emi = vec3(0);
   // place on the clothes: v along the body or down the sleeve, u around it
@@ -369,12 +369,12 @@ export class People {
   update(ctx) { this.frame++; this.n = 0; this.sent = 0; this.rain = Math.max(U.uFall.value.x, U.uFall.value.y * .2); /* few people mind the snow */ this.time = ctx.time; this.dt = ctx.dt; this.stat.posed = 0; this.stat.ms = 0; }
   _row(p) { const s = p._ps; if (s && s.fr === this.frame) return s.row; if (this.n >= ROWS) return -1; const r = this.n++; pose(p, this.data, r * WT * 4, this.time, this.dt, p.indoor ? 0 : this.rain); p._ps.fr = this.frame; p._ps.row = r; this.stat.posed++; return r; }
   view(i, cam, frustum, ctx) {
-    if (!this.meshes.length) return; const t0 = performance.now(), cp = cam.position, pl = frustum.planes, k = clamp((this.e.q?.lod ?? 230) / 230, .7, 1.2) * Math.tan(31 * PI / 180) / Math.tan(cam.fov * PI / 360), near = this.near; near.length = 0; for (const m of this.meshes) m.userData.n = 0; for (const m of this.casts) m.userData.n = 0;
+    if (!this.meshes.length) return; const t0 = performance.now(), cp = cam.position, pl = frustum.planes, k = clamp((this.e.q?.lod ?? 230) / 230, .7, 1.2) * Math.tan(31 * PI / 180) / Math.tan(cam.fov * PI / 360), near = this.near, Z = ctx.zoom || 1, far = FAR * Z; near.length = 0; for (const m of this.meshes) m.userData.n = 0; for (const m of this.casts) m.userData.n = 0;
     const sun = U.uSunDir.value, sh = U.uShadowOn.value > .5, sl = min(14, 2 * hypot(sun.x, sun.z) / max(.12, sun.y)), hx = hypot(sun.x, sun.z) || 1, ox = -sun.x / hx * sl * .5, oz = -sun.z / hx * sl * .5, f = ctx.v?.focus || cp, F = ctx.fwd, fx = F?.x || 0, fz = F?.z || 0;
     const add = (m, r, a) => { const u = m.userData; u.ia.array[u.n * 2] = r; u.ia.array[u.n * 2 + 1] = a; u.n++; }, seen = (x, y, z, r) => { for (let j = 0; j < 6; j++) { const q = pl[j], n = q.normal; if (n.x * x + n.y * y + n.z * z + q.constant < -r) return false; } return true; };
     const G = this.guests, off = ctx.v?.hide; for (let q = -G.length; q < this.list.length; q++) {
-      const p = q < 0 ? G[q + G.length] : this.list[q], dx = p.x - cp.x, dy = p.y + 1 - cp.y, dz = p.z - cp.z, d2 = dx * dx + dy * dy + dz * dz; if (d2 > FAR * FAR) continue; const d = sqrt(d2), me = p === off, vis = me ? p.act === 'rig' : seen(p.x, p.y + 1, p.z, 1.25), c = sh && d < 95 && (vis || seen(p.x + ox, p.y + .4, p.z + oz, sl * .5 + 1)); if (!vis && !c) continue; const r = this._row(p); if (r < 0) break;
-      if (vis) { if (me) add(this.meshes[0], r, 2); /* somebody looking down at their own hands */ else if (d / k < 14) near.push(d, r); else if (d / k < 40) add(this.meshes[1], r, 1); else add(this.meshes[2], r, clamp((FAR - d) / 22, 0, 1)); }
+      const p = q < 0 ? G[q + G.length] : this.list[q], dx = p.x - cp.x, dy = p.y + 1 - cp.y, dz = p.z - cp.z, d2 = dx * dx + dy * dy + dz * dz; if (d2 > far * far) continue; const d = sqrt(d2), me = p === off, vis = me ? p.act === 'rig' : seen(p.x, p.y + 1, p.z, 1.25), c = sh && d < 95 * Z && (vis || seen(p.x + ox, p.y + .4, p.z + oz, sl * .5 + 1)); if (!vis && !c) continue; const r = this._row(p); if (r < 0) break;
+      if (vis) { if (me) add(this.meshes[0], r, 2); /* somebody looking down at their own hands */ else if (d / k < 14) near.push(d, r); else if (d / k < 40) add(this.meshes[1], r, 1); else add(this.meshes[2], r, clamp((far - d) / 22 / Z, 0, 1)); }
       if (c) { const a = hypot(p.x - f.x - fx * 6, p.z - f.z - fz * 6); if (a < 31 + sl) add(this.casts[0], r, 1); if (a > 14 && a < 118) add(this.casts[1], r, 1); }
     }
     if (near.length > CAP0 * 2) { const o = []; for (let j = 0; j < near.length; j += 2) o.push(j); o.sort((a, b) => near[a] - near[b]); o.forEach((j, q) => add(this.meshes[q < CAP0 ? 0 : 1], near[j + 1], 1)); } else for (let j = 0; j < near.length; j += 2) add(this.meshes[0], near[j + 1], 1);

@@ -18,7 +18,7 @@ const HIGH = { bench: .55, hedge: .95, picket: .9, fence: 1.0, hydrant: .7, cone
 const SLIM = { guide: [[-.7, 0, .1], [.7, 0, .1]], chair: [[0, 0, .24]], post: [[0, 0, .1]], parasol: [[0, 0, .5]], chev: [[0, 0, .12]], pole: [[0, 0, .18]], board: [[0, 0, .22]] };
 const O = {}, O2 = {}, S1 = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 /** Everything registered in the grid cells a small circle touches. */
-function* cells(map, x, z, g, m) { const i0 = Math.floor((x - m) / g), i1 = Math.floor((x + m) / g), j0 = Math.floor((z - m) / g), j1 = Math.floor((z + m) / g); for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) { const l = map.get(i * 4096 + j); if (l) yield* l; } }
+export function* cells(map, x, z, g, m) { const i0 = Math.floor((x - m) / g), i1 = Math.floor((x + m) / g), j0 = Math.floor((z - m) / g), j1 = Math.floor((z + m) / g); for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) { const l = map.get(i * 4096 + j); if (l) yield* l; } }
 /** A vehicle seen from above: where a place is in its own frame, a to its left and b to its front, and how far outside its body. */
 export function reach(e, x, z) { const c = e.car, k = c.k, l = hypot2(c.f[0], c.f[2]) || 1, fx = c.f[0] / l, fz = c.f[2] / l, dx = x - c.p[0], dz = z - c.p[2], a = dx * fz - dz * fx, b = dx * fx + dz * fz; return { d: hypot2(Math.max(0, Math.abs(a) - k.hx), Math.max(0, Math.abs(b) - k.hz)), a, b, fx, fz }; }
 /** Which sides have a door the driver uses, the best one first, and how far along the body it is. */
@@ -119,6 +119,18 @@ export class Walker {
     this.v += clamp((last ? clamp(d * 5, 1.2, q.v) : q.v) - this.v, -18 * dt, 12 * dt); const s = Math.min(d, this.v * dt); this.x += dx / d * s; this.z += dz / d * s; this.vx = dx / d * this.v; this.vz = dz / d * this.v; this.d += s; this._feet(s); this.y = lerp(this.y, this.floor(this.x, this.z, O).y, Math.min(1, dt * 16)); if (d > .12) { const a = wrapPi(Math.atan2(dx, dz) - this.yaw); this.yaw += clamp(a, -13 * dt, 13 * dt); } this._act(this.v > 2.6 ? 'run' : 'walk'); return false;
   }
 
+  // ---- telescopes
+  /** The telescope somebody could look through from here: { o, yaw, x, y, z, P, l }, P is the place behind it to go to first. null when there is none within reach, or it is taken. */
+  findScope(r = 1.75) {
+    const P = this.w.props; if (this.seq || this.sat || this.air || this.lh > 0 || !P?.smashCells) return null; let best = null, bd = r; for (const id of cells(P.smashCells, this.x, this.z, 16, 3)) {
+      const o = P.smash[id]; if (o.t !== 'scope' || o.dead || Math.abs(o.y - this.y) > .7 || (o.by && o.by !== this && o.by.sat?.o?.seat.o === o)) continue; const yaw = P.inst.scope[o.i][3], s = SEATS.scope.stand, x = o.x + Math.sin(yaw) * s, z = o.z + Math.cos(yaw) * s, d = hypot2(x - this.x, z - this.z), c = d + .3 * Math.abs(wrapPi(Math.atan2(o.x - this.x, o.z - this.z) - this.yaw)); if (d > r || c > bd + .9) continue; const y = this.fits(x, z, o.y, null, .12); if (Number.isNaN(y) || this.apart(this.x, this.z, x, z, o.y + .3)) continue; bd = Math.min(bd, c); if (!best || c < best.c) best = { o, yaw, x: o.x, y: o.y, z: o.z, P: d < .3 ? [] : [[x, z]], l: d, c };
+    } return best;
+  }
+  /** Step up to it and lean over the eyepieces. True when that works. */
+  peek(f = this.findScope()) {
+    if (!f || this.seq || this.sat || this.air || this.lh > 0) return false; f.o.by = this; this.site = { seat: { o: f.o } }; this.sat = { kind: 'scope', x: f.x, y: f.y, z: f.z, yaw: f.yaw, o: this.site, way: f.P.slice(), v: clamp(f.l / .7, 1.6, 3), e: frame(f.x, f.y, f.z, f.yaw), k: 'go', t: 0, wait: 0, armed: false, off: false, plan: null }; this.look = undefined; this.push = 0; if (!f.P.length) this._settle(); return true;
+  }
+
   // ---- sitting
   /** The free seat somebody would take from here: { o: the seat, kind, P: places to walk through first, l: how far that is }. null when there is none within reach. */
   findSeat() {
@@ -172,7 +184,7 @@ export class Walker {
     const W = q.plan.ways, free = s => { const n = Math.sin(q.yaw), c = Math.cos(q.yaw); return this.seats(q.x, q.z, .85, this).some(o => o !== q.o && Math.abs(wrapPi(o.seat.yaw - q.yaw)) < .1 && ((o.x - q.x) * c - (o.z - q.z) * n) * s > .3); }, ok = w => (!w.arm || free(w.arm)) && (!w.ahead || q.long), now = W[q.a]; if (now.arm && (q.look = (q.look || 0) + 1) % 30 === 0 && !free(now.arm)) { q.b = 0; q.u = 0; return; } if (q.time < q.next) return; q.next = q.time + 9 + Math.random() * 11; const L = W.map((w, i) => i).filter(i => i !== q.a && i !== q.was && ok(W[i])); if (!L.length) return; q.was = q.a; q.b = L[Math.random() * L.length | 0]; q.u = 0;
   }
   /** Where they stand, or would if they got up, as [x, z, yaw, y]. */
-  stands() { const q = this.sat; if (!q || q.k === 'go') return [this.x, this.z, this.yaw, this.y]; const n = Math.sin(q.yaw), c = Math.cos(q.yaw), [u, v] = q.kind === 'chair' ? [.62, .14] : [0, q.kind === 'ground' ? 0 : .78]; return [q.x + c * u + n * v, q.z - n * u + c * v, q.yaw, q.y]; }
+  stands() { const q = this.sat; if (!q || q.k === 'go') return [this.x, this.z, this.yaw, this.y]; const n = Math.sin(q.yaw), c = Math.cos(q.yaw), [u, v] = q.kind === 'chair' ? [.62, .14] : [0, q.kind === 'ground' ? 0 : q.kind === 'scope' ? SEATS.scope.stand : .78]; return [q.x + c * u + n * v, q.z - n * u + c * v, q.yaw, q.y]; }
 
   // ---- moving
   /** Feet on the ground: one step after the other, at the pace the drawing uses. */
@@ -280,7 +292,7 @@ export class FootCam {
   _green(w, p) { const P = w.plants, L = []; if (!P) return L; const R = P.species.map(s => ({ bush: 1.2, shrub: .85, juniper: 1.6, spruce: 2, rockA: 1.2, rockB: 1.1, rockC: 1.3 })[s] || .45); for (let i = 0; i < P.n; i++) { const x = P.x[i] - p.x, z = P.z[i] - p.z; if (x < 8 && x > -8 && z < 8 && z > -8 && P.scale[i] > .02) L.push([x, z, R[P.sp[i]] * P.scale[i] + .15]); } return L; }
   /** Somebody sits down: the picture goes to where nothing is in the way, and once they sit it moves round to their side, to show them and what they look at. Whoever turns it by hand keeps it as it is. free: how far the camera could be away at an angle, from 0 to 1. */
   _seated(dt, p, world, free) {
-    const q = p.sat; if (!q || q.k === 'go') { this.seat = null; return; } const s = this.seat ||= { k: '', T: 0, t: 0, to: null, hand: false, green: this._green(world, p) }; if (q.k !== s.k) {
+    const q = p.sat; if (!q || q.k === 'go' || q.kind === 'scope') { this.seat = null; return; } const s = this.seat ||= { k: '', T: 0, t: 0, to: null, hand: false, green: this._green(world, p) }; if (q.k !== s.k) {
       const open = free; free = y => { const n = -Math.sin(y), c = -Math.cos(y); let f = open(y); for (const [x, z, r] of s.green) { const l = VIEWS[this.mode] === 'far' ? 6.2 : 3.4, t = clamp(x * n + z * c, 0, l); if (hypot2(x, z) > r && hypot2(n * t - x, c * t - z) < r) f = Math.min(f, Math.max(.2, (t - r) / l)); } return f; };
       s.k = q.k; s.t = 0; s.to = null; const best = (L, stay = 1e9) => { let b = null, m = stay + (1 - free(this.yaw)) * 12; for (const a of L) { const y = q.yaw + a, c = Math.abs(wrapPi(y - this.yaw)) + (1 - free(y)) * 12; if (c < m) { m = c; b = y; } } return b; };
       if (q.k === 'down' && free(this.yaw) < .95) s.to = best([0, .7, -.7, 1.2, -1.2, 1.7, -1.7, 2.2, -2.2, 2.7, -2.7, Math.PI].slice(q.kind === 'ground' ? 0 : 1)); else if (q.k === 'rest') s.to = best([.8, -.8, 1.15, -1.15, 1.5, -1.5, 1.9, -1.9], 4); /* unless it is better where it is */

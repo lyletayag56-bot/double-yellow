@@ -4,7 +4,7 @@ import * as THREE from 'three';
 
 const v = value => ({ value });
 export const U = {
-  uTime: v(0), uCam: v(new THREE.Vector3()), uSunDir: v(new THREE.Vector3(.4, .7, .3)), uSunCol: v(new THREE.Color(16, 15, 13)), uSH: v(Array.from({ length: 9 }, () => new THREE.Vector3())),
+  uTime: v(0), uCam: v(new THREE.Vector3()), uEye: v(new THREE.Vector3()), uZoom: v(1), /* through a telescope: where it is pointed at, and how many times nearer that seems. Otherwise the camera itself, and 1 */ uSunDir: v(new THREE.Vector3(.4, .7, .3)), uSunCol: v(new THREE.Color(16, 15, 13)), uSH: v(Array.from({ length: 9 }, () => new THREE.Vector3())),
   uSky: v(null), uSkyLod: v(9), uFog: v(new THREE.Vector4(0.00022, 0.0035, 0, 1)), uShadowMap: v(null), uShadowM: v([0, 1, 2].map(() => new THREE.Matrix4())), uShadowTexel: v(new THREE.Vector4(1 / 4096, 0, 0, 0)), uShadowOn: v(1),
   uTerrSh: v(null), uCloudTex: v(null), uCloud: v(new THREE.Vector4(0, 0, .4, 1)), uNightTex: v(null), uNight: v(0), uWet: v(0), uLamps: v(Array.from({ length: 8 }, () => new THREE.Vector4())), uLampDir: v(Array.from({ length: 8 }, () => new THREE.Vector4())), uLampN: v(0),
   uWind: v(new THREE.Vector3(1, 0.4, 1)), uCarBox: v(Array.from({ length: 12 }, () => new THREE.Vector4())), uCarBoxB: v(Array.from({ length: 12 }, () => new THREE.Vector4())), uCarN: v(0), uNeonP: v(Array.from({ length: 6 }, () => new THREE.Vector4())), uNeonL: v(Array.from({ length: 6 }, () => new THREE.Vector4())), uNeonF: v(Array.from({ length: 6 }, () => new THREE.Vector4())), uNeonC: v(Array.from({ length: 6 }, () => new THREE.Vector4())), uNeonN: v(0), uSnowCover: v(0), uEmi: v(1), uSSR: v(null), uSSRm: v(new THREE.Matrix4()), uSSRp: v(new THREE.Vector4()), uCityY: v(0), uSig: v(0),
@@ -16,7 +16,7 @@ export const GLSL_COMMON = /* glsl */`
 precision highp float; precision highp int; precision highp sampler2D; precision highp sampler2DShadow; precision highp sampler2DArray; precision highp sampler3D; precision highp samplerCube;
 #define PI 3.14159265
 #define saturate(x) clamp(x, 0.0, 1.0)
-uniform float uTime, uSig; uniform vec3 uCam;
+uniform float uTime, uSig, uZoom; uniform vec3 uCam, uEye;
 float hash12(vec2 p){ vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 vec2 hash22(vec2 p){ vec3 q = fract(vec3(p.xyx) * vec3(.1031, .1030, .0973)); q += dot(q, q.yzx + 33.33); return fract((q.xx + q.yz) * q.zy); }
 float hash13(vec3 p){ p = fract(p * .1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
@@ -132,7 +132,7 @@ vec3 fogged(vec3 col, vec3 p){
 // Rain: darker, glossier ground with puddles in the low spots.
 void wetten(inout Surf s, vec3 p, float porous, float flatness){
   if (uWet < .01) return; float pud = smoothstep(.52, .70, vnoise(p.xz * .23) * .6 + vnoise(p.xz * .9 + 7.0) * .25 + flatness * .25) * smoothstep(.93, .995, s.Ng.y) * uWet * flatness;
-  s.alb *= mix(1.0, .52, uWet * porous); s.rough = mix(s.rough, s.rough * .42, uWet * (.25 + .75 * flatness)); s.rough = mix(s.rough, .045, pud); vec2 rp = p.xz * 3.0; float rn = hash12(floor(rp)); float rt = fract(uTime * 1.3 + rn), rd = length(fract(rp) - .5); float ring = sin((rd - rt * .5) * 60.0) * smoothstep(.08, 0.0, abs(rd - rt * .5)) * (1.0 - rt); ring *= smoothstep(38.0, 9.0, distance(p, uCam)) * smoothstep(.02, .4, uFall.x); s.N = normalize(mix(s.N, vec3(ring * .10, 1.0, ring * .07), pud)); s.spec = mix(s.spec, 1.0, uWet * flatness);
+  s.alb *= mix(1.0, .52, uWet * porous); s.rough = mix(s.rough, s.rough * .42, uWet * (.25 + .75 * flatness)); s.rough = mix(s.rough, .045, pud); vec2 rp = p.xz * 3.0; float rn = hash12(floor(rp)); float rt = fract(uTime * 1.3 + rn), rd = length(fract(rp) - .5); float ring = sin((rd - rt * .5) * 60.0) * smoothstep(.08, 0.0, abs(rd - rt * .5)) * (1.0 - rt); ring *= smoothstep(38.0, 9.0, distance(p, uCam) / uZoom) * smoothstep(.02, .4, uFall.x); s.N = normalize(mix(s.N, vec3(ring * .10, 1.0, ring * .07), pud)); s.spec = mix(s.spec, 1.0, uWet * flatness);
 }
 // Snow: settles on what faces up, in patches first, then everywhere. hold: how well it stays on this (1 on the ground, less on leaves). Call it after wetten().
 float snowNoise(vec3 p, float d){ float n = d < 900.0 ? vnoise(p.xz * .42) * .45 + vnoise(p.xz * 1.9 + 5.0) * .33 + (d < 90.0 ? vnoise(p.xz * 9.0) : .5) * .22 : .5; return d > 200.0 ? mix(n, vnoise(p.xz * .020) * .6 + vnoise(p.xz * .071) * .4, smoothstep(200.0, 900.0, d)) : n; }
@@ -143,14 +143,14 @@ void snowSkin(inout Surf s, vec3 p, float a, float n, float d){
 }
 // Snow that has been driven or walked on. bare: 0 untouched .. 1 down to the ground.
 void snowWorn(inout Surf s, vec3 p, float bare){
-  if (uSnowCover < .01) return; float d = distance(p, uCam), n = snowNoise(p, d), a = snowLies(n) * smoothstep(0.0, .22, 1.0 - bare + (n - .5) * .55); snowSkin(s, p, a, n, d); gGlit = 0.0; s.alb *= 1.0 - (.08 + .22 * min(bare, 1.0)) * a;
+  if (uSnowCover < .01) return; float d = distance(p, uCam) / uZoom, n = snowNoise(p, d), a = snowLies(n) * smoothstep(0.0, .22, 1.0 - bare + (n - .5) * .55); snowSkin(s, p, a, n, d); gGlit = 0.0; s.alb *= 1.0 - (.08 + .22 * min(bare, 1.0)) * a;
 }
 // Leaves and needles: the white comes further down the crown, and what shows through is frosted.
 void snowLeaf(inout Surf s, vec3 p){
-  if (uSnowCover < .01) return; float d = distance(p, uCam), n = vnoise(p.xz * 1.3 + p.y * .9) * .6 + vnoise(p.xy * 3.1 + p.z * 1.7) * .4; s.alb = mix(s.alb, vec3(dot(s.alb, vec3(.3, .6, .1))) * 1.25 + .045, uSnowCover * .5); snowSkin(s, p, smoothstep(.10, .62, s.N.y * .75 + n * .55) * snowLies(n) * .95, n, d);
+  if (uSnowCover < .01) return; float d = distance(p, uCam) / uZoom, n = vnoise(p.xz * 1.3 + p.y * .9) * .6 + vnoise(p.xy * 3.1 + p.z * 1.7) * .4; s.alb = mix(s.alb, vec3(dot(s.alb, vec3(.3, .6, .1))) * 1.25 + .045, uSnowCover * .5); snowSkin(s, p, smoothstep(.10, .62, s.N.y * .75 + n * .55) * snowLies(n) * .95, n, d);
 }
 void snowOn(inout Surf s, vec3 p, float hold){
-  if (uSnowCover < .01 || hold <= 0.0) return; float d = distance(p, uCam), n = snowNoise(p, d); snowSkin(s, p, smoothstep(.40, .72, s.Ng.y * .6 + s.N.y * .4 + (n - .5) * .5) * snowLies(n) * hold, n, d);
+  if (uSnowCover < .01 || hold <= 0.0) return; float d = distance(p, uCam) / uZoom, n = snowNoise(p, d); snowSkin(s, p, smoothstep(.40, .72, s.Ng.y * .6 + s.N.y * .4 + (n - .5) * .5) * snowLies(n) * hold, n, d);
 }
 `;
 
