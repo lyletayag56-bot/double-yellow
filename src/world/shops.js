@@ -45,6 +45,8 @@ export class Shops {
       const S = q; if (S.y > hint + 2.6 || S.kind === 'hut') continue; const a = x - S.x, b = z - S.z, u = a * S.C - b * S.N, f = a * S.N + b * S.C; if (Math.abs(u) > S.W / 2 || f < -S.D || f > .9) continue; if (f > 0) { if (!S.lot || Math.abs(u - S.door) > 1.6) continue; y = Math.max(y, lerp(S.y, y, smooth(0, .9, f))); } else y = S.y; out.hard = true; out.in = f <= 0; hit = out;
     } if (hit) out.y = y; return hit;
   }
+  /** What keeps the rain off, see roofs.js: every shop with what its roof stands out over the pavement (as render/shops.js draws it), and the roofs over the petrol pumps. */
+  get roofs() { const L = []; for (const S of this.list) { if (!S.local) { const out = !S.lot ? 0 : S.kind === 'hut' ? 1.2 : S.kind === 'gable' ? .7 : S.kind === 'diner' ? 0 : 1.9, [x, z] = S.P(0, (out - S.D) / 2); L.push([x, z, S.yaw, (S.D + out) / 2, S.W / 2, S.y - 1, S.y + STOREY]); } const q = S.lot, c = q?.canopy; if (c) { const [x, z] = q.at(c.u, c.d); L.push([x, z, q.yaw, c.l / 2, c.w / 2, q.y - 1.5, q.y + c.h + 1.4, true]); } } return L; }
   /** The shop somebody is in at this place, or null. */
   /** Glass doors slide aside for whoever comes near. people: everybody on foot; opened: called with a shop whose doors have just begun to move. */
   stir(dt, at, people, opened) {

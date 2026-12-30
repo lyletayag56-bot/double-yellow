@@ -36,9 +36,14 @@ export class WeatherView {
     for (const s of L) { if (!this.seen.has(s)) { const slot = [0, 1, 2].find(i => ![...this.seen.values()].includes(i)); if (slot === undefined) continue; this.seen.set(s, slot); this._strike(slot, s); } G[this.seen.get(s)] = s.power * Math.max(Math.exp(-s.t / .11), s.two && s.t > s.two ? .8 * Math.exp(-(s.t - s.two) / .17) : 0); }
     this.glow.value.fromArray(G); this.bolt.visible = Math.max(...G) > .004; this.top = L.length ? L.reduce((a, b) => b.power * Math.exp(-b.t) > a.power * Math.exp(-a.t) ? b : a) : null;
   }
+  /** Under a roof it stays dry, though it can be seen coming down outside: the roofs around this eye (src/world/roofs.js), and the cabin of the cable car next to it. */
+  _roofs(p) {
+    const R = U.uRoof.value, L = this.w.roofs.near(p.x, p.y, p.z, this._near ||= []), put = (A, B, r) => { A.set(r.x, r.z, r.s, r.c); B.set(r.l, r.b, r.y0, r.y1); }, n = Math.min(L.length, R.length / 2); for (let k = 0; k < n; k++) put(R[k * 2], R[k * 2 + 1], L[k]); U.uRoofN.value = n;
+    const C = this.w.cable, lid = this.e.fx?.lid?.value; if (!lid) return; let f = null, m = 18; if (C) for (const q of C.cabins) { const d = Math.hypot(q.x - p.x, q.y + 1.3 - p.y, q.z - p.z); if (d < m) { m = d; f = q; } } if (f) put(...lid, C.constructor.lid(f, this._lid ||= {})); else lid[1].set(0, 0, 0, 0);
+  }
   view(i, cam, fr, ctx) {
     // up on the mountain the rain comes down as snow
-    const p = cam.position, A = this.now.air, high = smooth(360, 440, p.y), rain = A.rain * (1 - high), snow = Math.max(A.snow, A.rain * high); U.uFall.value.set(rain, snow, clamp(this.now.wet - .35 * this.now.white, 0, 1), A.storm); const T = ctx.tube, Z = ctx.zoom > 1.5 || this.e.planes?.inside[i] || this.e.shops?.w.shops.room(p.x, p.y, p.z) ? 0 : T?.in ? 1 - smooth(1, 7, T.a) : 1; this.e.fx?.fall(rain * Z, snow * Z); /* what falls right in front of a telescope is a blur, and in a tunnel or a cabin nothing falls */
+    const p = cam.position, A = this.now.air, high = smooth(360, 440, p.y), rain = A.rain * (1 - high), snow = Math.max(A.snow, A.rain * high); U.uFall.value.set(rain, snow, clamp(this.now.wet - .35 * this.now.white, 0, 1), A.storm); const T = ctx.tube, mine = this.e.planes?.inside[i], Z = ctx.zoom > 1.5 || (mine && mine.t !== 'cable') ? 0 : T?.in ? 1 - smooth(1, 7, T.a) : 1; U.uRoofN.value = 0; if (this.w.roofs && (rain + snow > .02 || U.uWet.value > .01 || U.uSnowCover.value > .01)) this._roofs(ctx.zoom > 1.5 ? ctx.eye : p); this.e.fx?.fall(rain * Z, snow * Z); /* what falls right in front of a telescope is a blur, and in a tunnel or an aircraft nothing falls */
     const F = U.uFlash.value, s = this.top, f = this.flashes ? this.now.flash : 0; if (s && f > 0) { const x = s.x - p.x, z = s.z - p.z, l = Math.hypot(x, z) || 1; F.set(x / l * .92, .39, z / l * .92, f * lerp(.60, .36, U.uNight.value) / this.e.sky.exposure); } else F.w = 0;
   }
 }

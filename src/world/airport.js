@@ -36,6 +36,8 @@ export class Airport {
   under(x, z) { return Math.min(Y, this.w.terrain(x, z)) - .01; }
   /** In the terminal or a hangar: the room, or null. */
   room(x, y, z, m = 0) { if (y > Y + 14 || y < Y - 2 || !this.near(x, z, 10)) return null; for (const R of this.rooms) if (x > R.x0 - m && x < R.x1 + m && z > R.z0 - m && z < R.z1 + m) return R; return null; }
+  /** What keeps the rain off here, see roofs.js. */
+  get roofs() { return this.rooms.map(R => R.hall ? [(R.x0 + R.x1) / 2, 1229.3, 0, 25.3, (R.x1 - R.x0) / 2 + 1.5, Y - 1, Y + 15, true] /* with the canopies on both sides */ : [(R.x0 + R.x1) / 2, (R.z0 + R.z1) / 2, 0, (R.z1 - R.z0) / 2, (R.x1 - R.x0) / 2, Y - 1, Y + R.h + 4, true]); }
   /** Keep a camera in the room of what it looks at. */
   hold(c, p, m = .5) { const R = this.room(p.x, p.y, p.z); if (!R) return false; c.x = clamp(c.x, R.x0 + m, R.x1 - m); c.z = clamp(c.z, R.z0 + (R.open ? -40 : m), R.z1 - m); if (c.z > R.z0) c.y = Math.min(c.y, Y + R.h - m); return true; }
   /** Is somebody at the airport, or at the strip on Gull Key? */

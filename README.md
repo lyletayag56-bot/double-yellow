@@ -163,9 +163,12 @@ Press T while driving (hold the D-pad up on a gamepad), or use the weather app o
 |---|---|
 | `src/game/weather.js` | The clock and the weather as plain numbers. `KINDS` says what each kind of weather is made of, `CLOCK` how fast time can run. Nothing is drawn here. |
 | `src/render/weather.js`, `src/render/sky.js` | Show it: sky, light, rain, snow on the ground, fog and lightning. The sky is painted a strip at a time, so it can change while you drive. |
+| `src/world/roofs.js` | Everything with a roof. Below it no rain and no snow falls, the ground stays dry, umbrellas are folded and the rain is quieter. |
 | `src/ui/sky.js` | The panel |
 
 Rain and snow take grip by type of tyre (`weatherGrip()` in `src/vehicles/physics.js`). Rivals brake earlier, everyday drivers slow down and switch their lights on, and people put up umbrellas. An event's `hour`, `cover` and `wet`, or `sky: 'storm'`, are its planned conditions.
+
+It does not rain indoors: a new building one can enter, or a new roof to stand under, belongs in `roofs.js` (a place with a `roofs` list of its own is asked by it). `node tools/test/roofs.test.mjs` goes through all of them.
 
 ## Radio
 
@@ -267,6 +270,8 @@ Everything in the scene is put in its place once a frame, right after the system
     node tools/test/people.test.mjs 1 3 life       # or "menace": pavements, crossings, getting clear of cars
     node tools/test/bus.test.mjs 1 3      # lines, stops, pulling out
     node tools/test/weather.test.mjs      # the clock, and how one kind of weather turns into another
+    node tools/test/roofs.test.mjs       # it must not rain indoors: every shop, hall, petrol station, bus shelter, stall and hallway
+    node tools/test/rain.mjs              # the same in the real picture: drops, wet ground, cars, two players, sound
     node tools/test/grip.test.mjs         # braking and cornering on dry, wet and snowy roads
     node tools/test/events.test.mjs 0/1 snow       # or "rain": every course again on slippery roads
     node tools/test/sky.mjs               # real keys, mouse and gamepad on the time and weather panel

@@ -7,6 +7,7 @@ import { Summit } from './summit.js';
 import { Airport } from './airport.js';
 import { Tunnels } from './tunnels.js';
 import { Shops } from './shops.js';
+import { Roofs } from './roofs.js';
 
 export const WORLD = 5120, HALF = WORLD / 2, N = 2048, PX = WORLD / N;
 export const SURF = { asphalt: 0, dirt: 1, gravel: 2, grass: 3, sand: 4, snow: 5, rock: 6, water: 7, salt: 8, concrete: 9 };
@@ -104,6 +105,8 @@ export class World {
   addRamp(r) { r.c = Math.cos(r.yaw); r.s = Math.sin(r.yaw); r.y = this.ground(r.x, r.z).y; if (r.clear) { const P = this.plants; for (let i = 0; i < P.n; i++) { const dx = P.x[i] - r.x, dz = P.z[i] - r.z, f = dx * r.s + dz * r.c, u = Math.abs(dx * r.c - dz * r.s); if (f > -75 && f < 120 && u < 8) P.scale[i] = 0; } } this.ramps.push(r); const R = Math.hypot(r.len, r.w) / 2 + 2; for (let i = Math.floor((r.x - R) / 32); i <= Math.floor((r.x + R) / 32); i++) for (let j = Math.floor((r.z - R) / 32); j <= Math.floor((r.z + R) / 32); j++) { const k = i * 4096 + j, l = this.rampCells.get(k); l ? l.push(r) : this.rampCells.set(k, [r]); } return r; }
   /** The jump ramp at a place, { y, dirt }, or null. */
   ramp(x, z) { const l = this.rampCells.get(Math.floor(x / 32) * 4096 + Math.floor(z / 32)); let o = null; if (l) for (const r of l) { const dx = x - r.x, dz = z - r.z, f = dx * r.s + dz * r.c, u = dx * r.c - dz * r.s; if (Math.abs(u) < r.w / 2 && Math.abs(f) < r.len / 2) { const t = f / r.len + .5, y = r.y - .1 + r.h * t * t * (1.6 - .6 * t); if (!o || y > o.y) { o = RAMP; o.y = y; o.dirt = !!r.dirt; } } } return o; }
+  /** Every roof on the island, see roofs.js. */
+  get roofs() { return this._roofs ||= new Roofs(this); }
   /** Keep a camera c inside the tunnel, hall or hangar that p, what it looks at, is in. */
   indoors(c, p, m = .4) { return !!this.tunnels?.hold(c, p, m) || !!this.airport?.hold(c, p, m) || !!this.shops?.hold(c, p, m); }
   ground(x, z, yHint = 1e9, out = {}) {

@@ -8,9 +8,9 @@ export const U = {
   uTime: v(0), uCam: v(new THREE.Vector3()), uEye: v(new THREE.Vector3()), uZoom: v(1), /* through a telescope: where it is pointed at, and how many times nearer that seems. Otherwise the camera itself, and 1 */ uSunDir: v(new THREE.Vector3(.4, .7, .3)), uSunCol: v(new THREE.Color(16, 15, 13)), uSH: v(Array.from({ length: 9 }, () => new THREE.Vector3())),
   uSky: v(null), uSkyLod: v(9), uFog: v(new THREE.Vector4(0.00022, 0.0035, 0, 1)), uShadowMap: v(null), uShadowM: v([0, 1, 2].map(() => new THREE.Matrix4())), uShadowTexel: v(new THREE.Vector4(1 / 4096, 0, 0, 0)), uShadowOn: v(1),
   uTerrSh: v(null), uCloudTex: v(null), uCloud: v(new THREE.Vector4(0, 0, .4, 1)), uNightTex: v(null), uNight: v(0), uWet: v(0), uLamps: v(Array.from({ length: 8 }, () => new THREE.Vector4())), uLampDir: v(Array.from({ length: 8 }, () => new THREE.Vector4())), uLampN: v(0),
-  uWind: v(new THREE.Vector3(1, 0.4, 1)), uCarBox: v(Array.from({ length: 12 }, () => new THREE.Vector4())), uCarBoxB: v(Array.from({ length: 12 }, () => new THREE.Vector4())), uCarN: v(0), uNeonP: v(Array.from({ length: 6 }, () => new THREE.Vector4())), uNeonL: v(Array.from({ length: 6 }, () => new THREE.Vector4())), uNeonF: v(Array.from({ length: 6 }, () => new THREE.Vector4())), uNeonC: v(Array.from({ length: 6 }, () => new THREE.Vector4())), uNeonN: v(0), uSnowCover: v(0), uEmi: v(1), uSSR: v(null), uSSRm: v(new THREE.Matrix4()), uSSRp: v(new THREE.Vector4()), uCityY: v(0), uSig: v(0),
-  // weather. uFall: rain, snow in the air, water left by rain, how much of a storm   uMist: fog density at sea level, how it thins out upwards, how brightly the sun lights it, lamps in it   uFlash: where lightning is, how bright right now
-  uFall: v(new THREE.Vector4()), uMist: v(new THREE.Vector4(0, .0118, .1, .05)), uMistCol: v(new THREE.Color(0, 0, 0)), uFlash: v(new THREE.Vector4(0, 1, 0, 0)), uSkyB: v(null), uSkyT: v(1), uGust: v(0), uDug: v(0), uSea: v(new THREE.Vector2(1, 1)), uHgt: v(null), uTubeO: v(new THREE.Vector4()), uTubeT: v(new THREE.Vector4()), uTubeA: v(new THREE.Vector4(10, 6, 10, 4)), uTubeC: v(new THREE.Vector4(1, 1, 1, 100)), uTubeE: v(new THREE.Vector4(1e6, 1e6, 1e6, 1e6)), uTubeG: v(new THREE.Vector4(1e6, 1e6, 0, 0)), uTubeH: v(new THREE.Vector4(.1, .1, .1, .002)), uTubeB: v(new THREE.Vector4(1e6, 1e6, 1, 0)), // uGust: time as the wind counts it, so that flags and rotors speed up without a jump
+  uWind: v(new THREE.Vector3(1, 0.4, 1)), uCarBox: v(Array.from({ length: 12 }, () => new THREE.Vector4())), uCarBoxB: v(Array.from({ length: 12 }, () => new THREE.Vector4())), uCarN: v(0), uCarTop: v(new Float32Array(12)), uNeonP: v(Array.from({ length: 6 }, () => new THREE.Vector4())), uNeonL: v(Array.from({ length: 6 }, () => new THREE.Vector4())), uNeonF: v(Array.from({ length: 6 }, () => new THREE.Vector4())), uNeonC: v(Array.from({ length: 6 }, () => new THREE.Vector4())), uNeonN: v(0), uSnowCover: v(0), uEmi: v(1), uSSR: v(null), uSSRm: v(new THREE.Matrix4()), uSSRp: v(new THREE.Vector4()), uCityY: v(0), uSig: v(0),
+  // weather. uRoof: the roofs around the eye, two vectors each: middle x, z and the way it runs; half its length and width, from and to which height it keeps dry   uFall: rain, snow in the air, water left by rain, how much of a storm   uMist: fog density at sea level, how it thins out upwards, how brightly the sun lights it, lamps in it   uFlash: where lightning is, how bright right now
+  uFall: v(new THREE.Vector4()), uRoof: v(Array.from({ length: 16 }, () => new THREE.Vector4())), uRoofN: v(0), uMist: v(new THREE.Vector4(0, .0118, .1, .05)), uMistCol: v(new THREE.Color(0, 0, 0)), uFlash: v(new THREE.Vector4(0, 1, 0, 0)), uSkyB: v(null), uSkyT: v(1), uGust: v(0), uDug: v(0), uSea: v(new THREE.Vector2(1, 1)), uHgt: v(null), uTubeO: v(new THREE.Vector4()), uTubeT: v(new THREE.Vector4()), uTubeA: v(new THREE.Vector4(10, 6, 10, 4)), uTubeC: v(new THREE.Vector4(1, 1, 1, 100)), uTubeE: v(new THREE.Vector4(1e6, 1e6, 1e6, 1e6)), uTubeG: v(new THREE.Vector4(1e6, 1e6, 0, 0)), uTubeH: v(new THREE.Vector4(.1, .1, .1, .002)), uTubeB: v(new THREE.Vector4(1e6, 1e6, 1, 0)), // uGust: time as the wind counts it, so that flags and rotors speed up without a jump
 };
 
 export const GLSL_COMMON = /* glsl */`
@@ -30,6 +30,7 @@ uniform vec3 uSunDir, uSunCol, uSH[9]; uniform sampler2D uSky; uniform float uSk
 uniform sampler2DShadow uShadowMap; uniform mat4 uShadowM[3]; uniform vec4 uShadowTexel; uniform float uShadowOn;
 uniform sampler2D uTerrSh, uCloudTex, uNightTex, uSkyB; uniform vec4 uCloud, uFall, uMist, uFlash; uniform vec3 uMistCol; uniform float uNight, uWet, uEmi, uSnowCover, uSkyT;
 uniform vec4 uLamps[8], uLampDir[8]; uniform int uLampN; uniform vec4 uCarBox[12], uCarBoxB[12]; uniform int uCarN; uniform vec4 uNeonP[6], uNeonL[6], uNeonF[6], uNeonC[6]; uniform int uNeonN; uniform sampler2D uSSR; uniform mat4 uSSRm; uniform vec4 uSSRp; uniform float uCityY;
+uniform vec4 uRoof[16]; uniform int uRoofN; float gRoof = 0.0; // how much this pixel is under a roof
 vec4 gRefl = vec4(0); float gHt = 0.0, gSnow = 0.0, gGlit = 0.0; // screen reflection for this pixel; height above the street for lamp light; how much of it lies under snow; a snow crystal catching the sun
 struct Surf { vec3 alb; vec3 N; vec3 Ng; float rough; float metal; float ao; vec3 emi; float trans; float spec; };
 Surf surf(vec3 alb, vec3 N, float rough){ Surf s; s.alb = alb; s.N = N; s.Ng = N; s.rough = rough; s.metal = 0.0; s.ao = 1.0; s.emi = vec3(0); s.trans = 0.0; s.spec = 1.0; return s; }
@@ -55,8 +56,8 @@ in vec2 vTube, vTT; in vec3 vTP; // how far underground, how much daylight reach
 uniform vec4 uTubeA, uTubeC, uTubeE, uTubeG, uTubeH, uTubeB; uniform float uDug; uniform vec2 uSea;
 // uTubeA: wall, height of the lamps, metres between them, how far off the centre   uTubeC: their colour, how strong   uTubeE: where the tunnel and its cave begin and end   uTubeG: the glass part, open side of the cave, style   uTubeH: haze   uTubeB: where the cave has room to stop, and how much wider it is there   uDug: the camera is inside   uSea: daylight under water, how much of it is direct sun
 #define gDug vTube.x
-#define kWet (uWet * (1.0 - gDug))
-#define kSnow (uSnowCover * (1.0 - gDug))
+#define kWet (uWet * (1.0 - gDug) * (1.0 - gRoof))
+#define kSnow (uSnowCover * (1.0 - gDug) * (1.0 - gRoof))
 vec3 toTube(vec3 v){ return vec3(v.x * vTT.y - v.z * vTT.x, v.y, v.x * vTT.x + v.z * vTT.y); }
 vec3 fromTube(vec3 v){ return vec3(v.x * vTT.y + v.z * vTT.x, v.y, v.z * vTT.y - v.x * vTT.x); }
 float span(float s, vec2 e, float k){ return smoothstep(e.x - k, e.x + k, s) * (1.0 - smoothstep(e.y - k, e.y + k, s)); }
@@ -82,8 +83,8 @@ vec3 tubeSky(vec3 R, float rough){
 }
 #else
 #define gDug 0.0
-#define kWet uWet
-#define kSnow uSnowCover
+#define kWet (uWet * (1.0 - gRoof))
+#define kSnow (uSnowCover * (1.0 - gRoof))
 #endif
 vec3 skyOut(vec3 d, float lod){ return mistSky(skyPano(d, lod), d); }
 vec3 skyAmb(vec3 n){
@@ -192,16 +193,18 @@ vec3 fogged(vec3 col, vec3 p){
     float lay = max(exp(-max(p.y, 0.0) * .019) - exp(-uCam.y * .019), 0.0) * 53.0 / max(-v.y, .055), pat = smoothstep(.34, .74, vnoise(p.xz * .0013 + uTime * .0021) * .62 + vnoise(p.xz * .0049 - uTime * .004) * .38); f = 1.0 - (1.0 - f) * exp(-min(uFog.z * lay * (.10 + .90 * pat), 2.6)); }
   return mist(mix(col, sky, vec3(pow(f, 1.12), pow(f, 1.03), f) * uFog.w), p);
 }
+// Under a roof it stays dry; at its edge a little is blown in. src/world/roofs.js has the list, render/weather.js picks the ones near the eye.
+float roofed(vec3 p){ float k = 0.0; for (int i = 0; i < uRoofN; i++) { vec4 A = uRoof[i * 2], B = uRoof[i * 2 + 1]; if (p.y < B.z || p.y > B.w) continue; vec2 r = p.xz - A.xy, q = B.xy - abs(vec2(dot(r, A.zw), r.x * A.w - r.y * A.z)); k = max(k, smoothstep(-.1, .55, min(q.x, q.y))); } return k; }
 // Rain: darker, glossier ground with puddles in the low spots.
 void wetten(inout Surf s, vec3 p, float porous, float flatness){
-  if (kWet < .01) return; float pud = smoothstep(.52, .70, vnoise(p.xz * .23) * .6 + vnoise(p.xz * .9 + 7.0) * .25 + flatness * .25) * smoothstep(.93, .995, s.Ng.y) * kWet * flatness;
+  if (uWet < .01) return; if (uRoofN > 0) gRoof = roofed(p); if (kWet < .01) return; float pud = smoothstep(.52, .70, vnoise(p.xz * .23) * .6 + vnoise(p.xz * .9 + 7.0) * .25 + flatness * .25) * smoothstep(.93, .995, s.Ng.y) * kWet * flatness;
   s.alb *= mix(1.0, .52, kWet * porous); s.rough = mix(s.rough, s.rough * .42, kWet * (.25 + .75 * flatness)); s.rough = mix(s.rough, .045, pud); vec2 rp = p.xz * 3.0; float rn = hash12(floor(rp)); float rt = fract(uTime * 1.3 + rn), rd = length(fract(rp) - .5); float ring = sin((rd - rt * .5) * 60.0) * smoothstep(.08, 0.0, abs(rd - rt * .5)) * (1.0 - rt); ring *= smoothstep(38.0, 9.0, distance(p, uCam) / uZoom) * smoothstep(.02, .4, uFall.x); s.N = normalize(mix(s.N, vec3(ring * .10, 1.0, ring * .07), pud)); s.spec = mix(s.spec, 1.0, kWet * flatness);
 }
 // Snow: settles on what faces up, in patches first, then everywhere. hold: how well it stays on this (1 on the ground, less on leaves). Call it after wetten().
 float snowNoise(vec3 p, float d){ float n = d < 900.0 ? vnoise(p.xz * .42) * .45 + vnoise(p.xz * 1.9 + 5.0) * .33 + (d < 90.0 ? vnoise(p.xz * 9.0) : .5) * .22 : .5; return d > 200.0 ? mix(n, vnoise(p.xz * .020) * .6 + vnoise(p.xz * .071) * .4, smoothstep(200.0, 900.0, d)) : n; }
 float snowLies(float n){ return smoothstep(1.02 - uSnowCover * 1.25, 1.30 - uSnowCover * 1.25, n + .02); }
 void snowSkin(inout Surf s, vec3 p, float a, float n, float d){
-  a *= 1.0 - gDug; gSnow = a; if (a < .01) return; s.alb = mix(s.alb, vec3(.505, .535, .585) * (.86 + .22 * n), a); s.rough = mix(s.rough, .58, a); s.metal *= 1.0 - a; s.trans *= 1.0 - a; s.spec = mix(s.spec, .75, a); s.ao = mix(s.ao, min(1.0, s.ao * 1.15 + .06), a); s.N = normalize(mix(s.N, s.Ng, a * .72)); s.emi *= 1.0 - a * .8;
+  if (uRoofN > 0) gRoof = roofed(p); a *= (1.0 - gDug) * (1.0 - gRoof); gSnow = a; if (a < .01) return; s.alb = mix(s.alb, vec3(.505, .535, .585) * (.86 + .22 * n), a); s.rough = mix(s.rough, .58, a); s.metal *= 1.0 - a; s.trans *= 1.0 - a; s.spec = mix(s.spec, .75, a); s.ao = mix(s.ao, min(1.0, s.ao * 1.15 + .06), a); s.N = normalize(mix(s.N, s.Ng, a * .72)); s.emi *= 1.0 - a * .8;
   if (d < 60.0) { vec2 q = p.xz * 2.2; float e = .05, h = vnoise(q); s.N = normalize(s.N + vec3(h - vnoise(q + vec2(e * 6.0, 0)), 0, h - vnoise(q + vec2(0, e * 6.0))) * .22 * a * smoothstep(60.0, 25.0, d)); if (d < 20.0) { float w = fract(hash12(floor(p.xz * 60.0)) + dot((uCam - p) / d, vec3(1.9, 3.1, 2.3))); gGlit = step(.9962, w) * a * smoothstep(20.0, 5.0, d); } }
 }
 // Snow that has been driven or walked on. bare: 0 untouched .. 1 down to the ground.

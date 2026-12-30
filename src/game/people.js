@@ -113,8 +113,8 @@ export class Folk {
     this.walkers = 0; for (const p of this.list) if (p.mode === 'walk' || p.mode === 'cross' || p.mode === 'wait') this.walkers++; if (!blind) { this._danger(dt); this._stops(dt); } for (let i = 0; i < this.list.length; i++) { const p = this.list[i]; p.t += dt; const x = p.x, z = p.z; this[DO[p.mode]](p, dt); if (p.v > .02 || p.x !== x || p.z !== z) this._foot(p, dt); if (p.indoor === undefined || (p.id + this.n) % 10 === 0) this._roof(p); } if (!blind) this._bodies(dt);
     const L = this.T.people; let n = 0; for (const p of this.list) if (p.mode === 'cross' ? p.s > .5 && p.s < p.E.len - .5 : p.mode === 'mate' ? p.lead.mode === 'cross' : (p.mode === 'leap' || p.mode === 'calm' || p.mode === 'go' || p.scare > this.T.t - 12) && this.road(p.x, p.z) || (p.mode !== 'sit' && this.w.summit?.lane(p.x, p.z))) L[n++] = p; for (const p of this.guests) if (p.road || this.w.summit?.lane(p.x, p.z)) L[n++] = p; L.length = n;
   }
-  /** In a shop nobody needs an umbrella. */
-  _roof(p) { p.indoor = !!this.w.shops?.room(p.x, p.y + 1, p.z, .3); if (p.indoor && p.hold === 'umbrella') p.hold = ''; }
+  /** Under a roof nobody needs an umbrella. */
+  _roof(p) { p.indoor = !!this.w.roofs?.over(p.x, p.y + 1, p.z); if (p.indoor && p.hold === 'umbrella') p.hold = ''; }
   /** On a carriageway? */
   road(x, z) { const c = this.w.city; if (!c || !this.w.inCity(x, z)) return false; for (const a of c.xs) if (Math.abs(x - a) < c.hs && z > c.zs[0] - c.hs && z < c.zs.at(-1) + c.hs) return true; for (const a of c.zs) if (Math.abs(z - a) < (a === 1560 ? c.hb : c.hs) && x > c.xs[0] - c.hs && x < c.xs.at(-1) + c.hs) return true; return false; }
   _foot(p, dt) { const y = this.w.ground(p.x, p.z, p.y + 1.2, GR).y + (p.lift || 0); p.y += clamp(y - p.y, -2.4 * dt, 1.8 * dt); if (Math.abs(y - p.y) > .6) p.y = y; }
