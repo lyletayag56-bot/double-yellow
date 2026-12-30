@@ -4,6 +4,8 @@ import { loadPack } from '../core/pack.js';
 import { clamp, sat, lerp, smooth, hypot2 } from '../core/math.js';
 import { cityY, inCity } from './hill.js';
 import { Summit } from './summit.js';
+import { Maeve } from './maeve.js';
+import { Cable } from './cable.js';
 import { Airport } from './airport.js';
 import { Tunnels } from './tunnels.js';
 import { Shops } from './shops.js';
@@ -12,7 +14,7 @@ import { Roofs } from './roofs.js';
 export const WORLD = 5120, HALF = WORLD / 2, N = 2048, PX = WORLD / N;
 export const SURF = { asphalt: 0, dirt: 1, gravel: 2, grass: 3, sand: 4, snow: 5, rock: 6, water: 7, salt: 8, concrete: 9 };
 export const SURF_NAMES = Object.keys(SURF);
-const RAMP = { y: 0, dirt: false }, SHOULDER = 2.2, CS = 16, CG = WORLD / CS, PRIO = { highway: 3, main: 2, pass: 2, street: 2, circuit: 2, runway: 2, dirt: 0 };
+const NONE = [], RAMP = { y: 0, dirt: false }, SHOULDER = 2.2, CS = 16, CG = WORLD / CS, PRIO = { highway: 3, main: 2, pass: 2, street: 2, circuit: 2, runway: 2, dirt: 0 };
 
 export class Road {
   constructor(id, def, xyz, bank, bridge, tube) {
@@ -58,7 +60,7 @@ export class World {
     const p = plants.arrays, n = p.x.length; w.plants = { n, species: plants.meta.species, x: new Float32Array(n), z: new Float32Array(n), y: new Float32Array(n), sp: p.s, scale: new Float32Array(n), rot: new Float32Array(n) };
     for (let i = 0; i < n; i++) { const P = w.plants; P.x[i] = p.x[i] / 65535 * WORLD - HALF; P.z[i] = p.z[i] / 65535 * WORLD - HALF; P.scale[i] = p.c[i] / 80; P.rot[i] = p.r[i] / 255 * Math.PI * 2; P.y[i] = w.terrain(P.x[i], P.z[i]); } w.shops.clear(w.plants);
     w.buildings = places.buildings.map(b => ({ kind: b[0], x: b[1], y: b[2], z: b[3], yaw: b[4], w: b[5], d: b[6], h: b[7], seed: b[8] }));
-    w.city.hs = w.byName['Quay St'].hw; w.city.hb = w.byName.coast.hw; /* half widths of streets and boulevard */ w._index(); w._graph(); w._tight(); w._colliders(); w.tunnels = new Tunnels(w); w.summit = places.summit ? new Summit(w, places.summit) : null; w.airport = new Airport(w); w.ramps = []; w.rampCells = new Map(); return w;
+    w.city.hs = w.byName['Quay St'].hw; w.city.hb = w.byName.coast.hw; /* half widths of streets and boulevard */ w._index(); w._graph(); w._tight(); w._colliders(); w.tunnels = new Tunnels(w); w.summit = places.summit ? new Summit(w, places.summit) : null; w.maeve = places.maeve ? new Maeve(w, places.maeve) : null; w.cable = w.summit && w.maeve ? new Cable(w.summit, w.maeve) : null; w.tops = [w.summit, w.maeve].filter(Boolean); w.airport = new Airport(w); w.ramps = []; w.rampCells = new Map(); return w;
   }
   /** Raw terrain height, bilinear. */
   terrain(x, z) {
@@ -132,7 +134,7 @@ export class World {
       }
       if (sw > 0) { const ry = sy / sw; y = lerp(Math.min(y, ry), ry, cov); }
     }
-    const top = this.summit; if (top && top.near(x, z)) { const f = top.floor(x, z); if (f === f && yHint + 2.6 > f) { y = f; out.surface = SURF.concrete; if (out.road && Math.abs(out.u) > out.road.hw) out.road = null; } } // the paving at the end of the mountain road
+    for (const top of this.tops || NONE) if (top.near(x, z)) { const f = top.floor(x, z); if (f === f && yHint + 2.6 > f) { y = f; out.surface = SURF.concrete; if (out.road && Math.abs(out.u) > out.road.hw) out.road = null; } } // the paving at the end of the mountain roads
     const port = this.airport; if (port && port.near(x, z)) { const f = port.floor(x, z); if (f === f && yHint + 2.6 > f && f > y - .6) { y = Math.max(y, f); if (out.surface < 0 || (out.road && Math.abs(out.u) > out.road.hw)) { out.surface = SURF.concrete; out.road = null; } } } // apron, taxiway and car park
     if (this.shops?.near(x, z)) { const F = this.shops.floor(x, z, y, yHint, this._fl ||= {}); if (F) { y = F.y; if (F.hard && (out.surface < 0 || !out.road || Math.abs(out.u) > out.road.hw)) { out.surface = SURF.concrete; out.road = null; } } } // a filling station, or the car park of a restaurant
     if (out.surface < 0) out.surface = this.surface(x, z, y);
@@ -208,6 +210,10 @@ export class World {
     for (let i = 0; i < P.n; i++) if (solid[P.sp[i]]) cnt[cell(i) + 1]++; for (let i = 0; i < W * W; i++) cnt[i + 1] += cnt[i]; const at = cnt.slice(), list = this.treeList = new Uint32Array(cnt[W * W]); for (let i = 0; i < P.n; i++) if (solid[P.sp[i]]) list[at[cell(i)]++] = i; this.treeIdx = cnt; this.solid = solid;
     this.boxes = []; this.boxCells = new Map(); this.walls = []; this.wallCells = new Map();
   }
+  /** The summit this place belongs to, if any. m: that many metres around it, too. */
+  topAt(x, z, m = 0) { for (const t of this.tops || NONE) if (t.near(x, z, m)) return t; return null; }
+  /** Nobody on foot gets there: over a parapet on one of the summits, or in front of a cabin of the cable car. */
+  barred(x, z, r, y) { for (const t of this.tops || NONE) if (t.off(x, z, r, y)) return true; return false; }
   addBox(b) { b.r = hypot2(b.hx, b.hz); const k = this.boxes.push(b) - 1, G = 32; b.c = Math.cos(b.yaw || 0); b.s = Math.sin(b.yaw || 0); for (let i = Math.floor((b.x - b.r) / G); i <= Math.floor((b.x + b.r) / G); i++) for (let j = Math.floor((b.z - b.r) / G); j <= Math.floor((b.z + b.r) / G); j++) { const key = i * 4096 + j; let l = this.boxCells.get(key); if (!l) this.boxCells.set(key, l = []); l.push(k); } return b; }
   addWall(x0, z0, x1, z1, y, h, kind = 0) { const w = { x0, z0, x1, z1, y, h, kind }, k = this.walls.push(w) - 1, G = 32; const n = Math.ceil(hypot2(x1 - x0, z1 - z0) / 8) + 1, seen = new Set(); for (let q = 0; q <= n; q++) { const key = Math.floor(lerp(x0, x1, q / n) / G) * 4096 + Math.floor(lerp(z0, z1, q / n) / G); if (seen.has(key)) continue; seen.add(key); let l = this.wallCells.get(key); if (!l) this.wallCells.set(key, l = []); l.push(k); } }
 }

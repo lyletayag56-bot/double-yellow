@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { mat, GLSL_WETMIRROR } from './shared.js';
 import { GLSL_GROUND } from './terrain.js';
 import { GLSL_CITY } from '../world/hill.js';
-import { Bag, glazing } from './summit.js';
+import { Bag, glazing } from './stone.js';
 import { Pieces } from './pieces.js';
 import { SQUEEZE } from './cockpit.js';
 import { SHEET, signCell, badgeCell, boardCell, shelfCell, wordCell, posterCell } from '../data/shops.js';

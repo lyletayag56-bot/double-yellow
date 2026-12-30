@@ -1,7 +1,7 @@
 // What people hold because of their phones: the phone itself, live in the hand or in its holder on the dashboard, and paper bags full of dinner, in a hand, on a shelf,
 // on the seat beside the driver or on a doorstep. Which things there are and who has them comes from src/ui/jobs.js and src/ui/phone.js.
 import * as THREE from 'three';
-import { Bag } from './summit.js';
+import { Bag } from './stone.js';
 import { at, solid, lin, m, PLAIN, WHITE } from './shops.js';
 import { Lot } from './homes.js';
 import { held } from './people.js';

@@ -39,6 +39,8 @@ export const EVENTS = [
   R('hillclimb', 'Orrin Hillclimb', 'climb', { cls: 'BAS', tier: 8, cr: 8500, via: [['Summit Road', 300], ['Summit Road', 1500], ['Summit Road', 2786]], field: 6, hour: 8.8, blurb: 'Lake level to the snow line.' }),
   R('summit', 'Thin Air', 'climb', { cls: 'CBAS', tier: 4, cr: 9000, via: [['Summit Road', 2850], ['Summit Road', 4600], ['Summit Road', 6306]], field: 6, hour: 17.6, blurb: 'Four hairpins, four hundred metres up, and a railing at the end.' }),
   R('descent', 'First Light', 'road', { cls: 'CBA', tier: 9, cr: 9500, via: [['Summit Road', -3], ['Summit Road', 4600], ['Summit Road', 2850]], at: ['Summit Road', -64], field: 6, hour: 6.7, cover: .46, blurb: 'Sunrise at the top, then a mountain’s worth of braking.' }),
+  R('corkscrew', 'Corkscrew', 'climb', { cls: 'DCBA', tier: 3, cr: 7500, via: [['Maeve Road', 150], ['Maeve Road', 1800], ['Maeve Road', -90]], field: 6, hour: 10.2, blurb: 'Two and a half times round Mount Maeve, and no other way but up.' }),
+  R('drain', 'Down the Drain', 'road', { cls: 'CBAS', tier: 7, cr: 8500, via: [['Maeve Road', -3], ['Maeve Road', 1800], ['Maeve Road', 150]], at: ['Maeve Road', -96], field: 6, hour: 18.4, cover: .4, blurb: 'The same road the other way. Bring brakes.' }),
   R('drag', 'Pan Quarter Mile', 'drag', { cls: 'CBASX', tier: 1, cr: 3500, runway: 1, field: 2, hour: 13, blurb: 'Two cars, one runway, four hundred metres.' }),
   R('finale', 'The Double Yellow', 'finale', { cls: 'ASX', tier: 30, cr: 60000, xp: 4, via: [['coast', 300], ['coast', 4000], ['coast', 8000], ['coast', 12000], ['coast', -500]], hour: 16.3, dusk: 1, field: 10, blurb: 'One lap of the island. The one everybody came for.' }),
 ];

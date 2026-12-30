@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { U, mat, GLSL_WETMIRROR } from './shared.js';
 import { GLSL_GROUND } from './terrain.js';
-import { Bag } from './summit.js';
+import { Bag } from './stone.js';
 import { styleOf, K, lin } from './tubes.js';
 import { Cave, GLSL_WORMS, lake, daylight } from './caves.js';
 import { fitOut, shaft, mineHouse } from './mine.js';

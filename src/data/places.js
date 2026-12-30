@@ -8,6 +8,7 @@ export const PLACES = [
   { id: 'cavern', name: 'Glowworm Cavern', icon: 'tunnel', in: ['Orrin Tunnel', 'hall'], r: 46, hint: 'Deep inside Mount Orrin.', say: 'Switch your lights off for a moment' },
   { id: 'copper', name: 'Copper Hall', icon: 'tunnel', in: ['Copper Mine', 'hall'], r: 40, hint: 'In the old mine under Amber Mesa.', say: 'They stopped digging in 1931' },
   { id: 'light', name: 'Kestrel Point lighthouse', icon: 'view', at: [2330, -835], r: 42, hint: 'On the cape in the east.', say: 'It has not missed a night yet' },
+  { id: 'sky', name: 'Sky Ride', icon: 'cable', at: [446, -1294], go: [470, -1290], also: [-347, -1300], r: 15, hint: 'A cable car between Mount Maeve and Mount Orrin.', say: 'Twenty cabins, all day long. Walk in and take a seat' },
   { id: 'wind', name: 'West cape wind farm', icon: 'view', at: [-1700, -1180], r: 90, hint: 'Where the wind never stops, in the north-west.', say: 'Every lamp on the island hangs on these' },
 ];
 /** What one of them pays, and all of them together. */
@@ -15,6 +16,6 @@ export const FOUND = { cr: 1500, all: { stripes: 2, cr: 12000 } };
 /** Where they are: fills in x, y, z and the road to go to. */
 export function placesOf(world) {
   return PLACES.map(P => {
-    const o = { ...P }; if (P.in) { const T = world.tunnels.list.find(t => t.name === P.in[0]), H = T?.[P.in[1]]; if (!H) return null; const q = T.r.point((H.s0 + H.s1) / 2, 0); o.x = o.gx = q.x; o.z = o.gz = q.z; o.y = q.y; } else { [o.x, o.z] = P.at; [o.gx, o.gz] = P.go || P.at; o.y = world.ground(o.x, o.z, 1e9, {}).y; } return o;
+    const o = { ...P }; if (P.in) { const T = world.tunnels.list.find(t => t.name === P.in[0]), H = T?.[P.in[1]]; if (!H) return null; const q = T.r.point((H.s0 + H.s1) / 2, 0); o.x = o.gx = q.x; o.z = o.gz = q.z; o.y = q.y; } else { [o.x, o.z] = P.at; [o.gx, o.gz] = P.go || P.at; o.y = world.ground(o.x, o.z, 1e9, {}).y; if (P.also) o.also = { x: P.also[0], z: P.also[1], y: world.ground(...P.also, 1e9, {}).y }; } return o;
   }).filter(Boolean);
 }

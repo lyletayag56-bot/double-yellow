@@ -1,7 +1,7 @@
 // The front doors of the houses: frame, leaf, number, bell and lamp, three hundred of each, drawn as copies of a few models. When somebody opens (src/ui/jobs.js says
 // which door moves), the leaf swings inwards and there is a real hallway behind it. Where the doors are is worked out in src/world/homes.js.
 import * as THREE from 'three';
-import { Bag } from './summit.js';
+import { Bag } from './stone.js';
 import { at, solid, lin, m, PLAIN, PLANK, SLAT, LAMP, IN } from './shops.js';
 import { frontDoor, DOOR } from '../world/homes.js';
 

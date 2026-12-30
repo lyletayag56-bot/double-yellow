@@ -7,7 +7,7 @@ export const SIGHTS = {
   light: ['Lighthouse', 'On the cape in the east'], bridge: ['Longspan Bridge', 'Nearly eight hundred metres long'], key: ['Gull Key', 'The island behind the bridge'], clock: ['Town clock', 'In the middle of Port Lantern'], chapel: ['White chapel', 'At the end of Beacon Avenue'],
   crane: ['Harbour cranes', 'On the quay of Port Lantern'], lake: ['Kettle Lake', '78 metres above the sea'], ring: ['Saltmarsh Ring', 'The race track in the south-west'], ferry: ['Ferry', 'It goes round the bay all day'], yacht: ['Yacht', 'Out for the wind'],
   tower: ['Control tower', 'At the airport on The Pan'], jet: ['Airliner', 'On its way in or out'], hop: ['Island hopper', 'It shuttles between The Pan and Gull Key'], heli: ['Helicopter', 'Once round the island and back'],
-  balloon: ['Hot-air balloon', 'They fly in fair weather'], glider: ['Paraglider', 'Riding the wind off the mountain'], volcano: ['Volcano', 'Across the water, 29 km away'],
+  balloon: ['Hot-air balloon', 'They fly in fair weather'], glider: ['Paraglider', 'Riding the wind off the mountain'], volcano: ['Volcano', 'Across the water, 29 km away'], cabin: ['Cable car', 'Between Mount Orrin and Mount Maeve'],
 };
 
 /** Everything that could stand in the picture: { id, k: one of several with that id, t: name, r: size in metres, at(): [x, y, z] or null, up: how far above it its name stands }; plain: a name and nothing to find.
@@ -18,5 +18,6 @@ export function sightsOf(world, sky = {}) {
   add('chapel', 13, [250.5, y(250.5, 1175) + 28, 1175]); for (const c of I.crane || []) add('crane', 15, [c[0], c[1] + 22, c[2]]); add('key', 130, [1968, y(1968, 1950) + 14, 1950], { up: 60 }); add('lake', 150, [760, 79, -640], { up: 30 }); if (G) add('ring', 40, [G.x, G.y + 7, G.z]); add('volcano', 1500, VOLCANO, { far: 3.2, up: 1100 });
   add('tower', 15, [TOWER.x, Y + TOWER.h * .8, TOWER.z]); for (const f of sky.air?.list || []) add(f.t === 'hop' || f.t === 'heli' ? f.t : 'jet', f.T.len * .6, () => f.air && f.fade > .9 ? [f.x, f.y + f.T.axis, f.z] : null);
   add('ferry', 24, () => ferry(time())); for (const q of YACHTS) add('yacht', 9, () => yacht(q, time())); (sky.balloons || []).forEach((b, i) => add('balloon', 11, fair(t => balloon(b, i, t)))); for (const q of sky.gliders || []) add('glider', 6, fair(t => glider(q, t)));
-  for (const p of w.summit?.places() || []) if (!Object.values(SIGHTS).some(s => s[0] === p.t)) add('', 90, [p.x, y(p.x, p.z) + (p.up ?? 14), p.z], { t: p.t, plain: true, up: 20 }); return L;
+  for (const f of w.cable?.cabins || []) add('cabin', 2.6, () => f.hall < 0 && f.u > 60 ? [f.x, f.y + 1.6, f.z] : null, { up: 3.4 });
+  const said = new Set(); for (const p of (w.tops || []).flatMap(T => T.places())) if (!said.has(p.t) && !Object.values(SIGHTS).some(s => s[0] === p.t) && said.add(p.t)) add('', 90, [p.x, y(p.x, p.z) + (p.up ?? 14), p.z], { t: p.t, plain: true, up: 20 }); return L;
 }

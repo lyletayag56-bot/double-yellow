@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { U, mat } from './shared.js';
 import { K, lin, styleOf } from './tubes.js';
 import { fbm3, noise3 } from './caves.js';
-import { Bag } from './summit.js';
+import { Bag } from './stone.js';
 import { clamp, lerp, smooth, hypot2, hash2, rng } from '../core/math.js';
 
 const steps = (a, b, d) => { const n = Math.max(1, Math.round((b - a) / d)); return Array.from({ length: n + 1 }, (_, i) => a + (b - a) * i / n); };

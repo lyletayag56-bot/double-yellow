@@ -2,7 +2,7 @@
 // hull away there. Places are counted like everything on a plane: left, up, forward. Who sits in it is drawn by people.js, where the seats are is in src/game/aboard.js.
 import * as THREE from 'three';
 import { U, mat } from './shared.js';
-import { Bag } from './summit.js';
+import { Bag } from './stone.js';
 import { hull, patch, mono, HULLS, LOOK, PANES, MINE, GROW } from './planes.js';
 import { clamp, lerp } from '../core/math.js';
 import { CRAFT } from '../game/aboard.js';

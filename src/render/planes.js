@@ -2,7 +2,7 @@
 // Where they are is up to src/game/flights.js; how big they are is in src/data/planes.js.
 import * as THREE from 'three';
 import { U, mat } from './shared.js';
-import { Bag } from './summit.js';
+import { Bag } from './stone.js';
 import { drum } from './airport.js';
 import { clamp, lerp, hypot2 } from '../core/math.js';
 import { PLANES, LINES, CLUB } from '../data/planes.js';
@@ -198,7 +198,7 @@ export class Planes {
     r[12] = f.gear; r[13] = f.flap; r[14] = f.spin % 1000; r[15] = clamp(f.steer || 0, -1.1, 1.1); r[16] = f.rpm; r[17] = f.door; r[18] = f.seed || 0; r[19] = 0; r[20] = f.look; r[21] = f.fade; r[22] = f.lights; r[23] = 0; o.t = f.t; o.f = f; o.S = SPOTS[f.t]; o.r = o.S.r; return o;
   }
   /** How much further away the plane f is drawn for somebody in it. Standing on the ground not much: what stands next to it must not shine through its floor. */
-  grow(f) { return lerp(1.5, 3.2, clamp((f.y - (f.x < 0 ? 7 : 22.5)) / 22, 0, 1)); }
+  grow(f) { return f.grow || lerp(1.5, 3.2, clamp((f.y - (f.x < 0 ? 7 : 22.5)) / 22, 0, 1)); }
   /** Where the place u, h, f of plane o is in the world. */
   static at(o, u, h, f, out = []) { const r = o.row; for (let i = 0; i < 3; i++) out[i] = r[i * 4] * u + r[i * 4 + 1] * h + r[i * 4 + 2] * f + r[i * 4 + 3]; return out; }
   item(f) { return this.items.find(o => o.f === f || o.src === f); }

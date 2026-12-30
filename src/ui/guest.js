@@ -26,7 +26,7 @@ export class Guests {
   _why(q) { const e = q.e, a = this.g.jobs.rider(q); return a ? [`${a.name} sits there`, 'Wait until this ride is over'] : !seatOf(e.spec) ? ['There is only one seat', `The ${e.spec.name} is built for one`] : e.car.k.bike && q.foot ? [`Wait for ${name(q)}`, 'The rider gets on first'] : null; }
 
   /** The same for the menu, where it happens behind a dark screen: one short reason, or null. */
-  no(p, q) { const n = name(q), a = this.g.jobs.rider(q); return a ? `${a.name} sits there` : !seatOf(q.e.spec) ? `The ${q.e.spec.name} has only one seat` : p.trip ? `${name(p)} is on a flight` : q.trip ? `${n} is on a flight` : q.foot ? `${n} is on foot` : null; }
+  no(p, q) { const n = name(q), a = this.g.jobs.rider(q); return a ? `${a.name} sits there` : !seatOf(q.e.spec) ? `The ${q.e.spec.name} has only one seat` : p.trip ? `${name(p)} is ${p.trip.q.sky ? 'in the cable car' : 'on a flight'}` : q.trip ? `${n} is ${q.trip.q.sky ? 'in the cable car' : 'on a flight'}` : q.foot ? `${n} is on foot` : null; }
 
   // ---- getting in
   /** What can be done here, for the key that uses things. */

@@ -59,14 +59,14 @@ export class Lens {
   }
   /** Is nothing in the way of something with this size at that place? */
   clear(x, y, z, r = 0) {
-    const [a, b, c] = this.p, M = this.w.summit, dx = x - a, dy = y - b, dz = z - c, L = Math.sqrt(dx * dx + dy * dy + dz * dz), e = Math.max(0, L - r * 1.05); let t = 3; for (let i = 0; i < 700 && t < e; i++) {
-      const k = t / L, X = a + dx * k, Y = b + dy * k, Z = c + dz * k; if (Math.abs(X) > 2560 || Math.abs(Z) > 2560) return true; let h = Y - this._low(X, Z, Y); if (h < 0) return false; if (M?.near(X, Z, 0)) { const g = M.floor(X, Z); if (M.hides(X, Y, Z) || (g === g && Y < g)) return false; h = Math.min(h, 3); } const low = h < 55 && t > 60; if (low && this._wall(X, Y, Z)) return false; t += clamp(h * .45, 1.6 + t * .0012, low ? 7 : 80);
+    const [a, b, c] = this.p, W = this.w, dx = x - a, dy = y - b, dz = z - c, L = Math.sqrt(dx * dx + dy * dy + dz * dz), e = Math.max(0, L - r * 1.05); let t = 3; for (let i = 0; i < 700 && t < e; i++) {
+      const k = t / L, X = a + dx * k, Y = b + dy * k, Z = c + dz * k; if (Math.abs(X) > 2560 || Math.abs(Z) > 2560) return true; let h = Y - this._low(X, Z, Y); if (h < 0) return false; const M = W.topAt?.(X, Z); if (M) { const g = M.floor(X, Z); if (M.hides(X, Y, Z) || (g === g && Y < g)) return false; h = Math.min(h, 3); } const low = h < 55 && t > 60; if (low && this._wall(X, Y, Z)) return false; t += clamp(h * .45, 1.6 + t * .0012, low ? 7 : 80);
     } return true;
   }
   /** Keep an eye on what could be seen. S: what sightsOf() in sights.js gives, done: the ids found before, most: how far one can see in this weather. Gives the sight that has just been found, or null; names: the list for the labels. */
   seek(dt, S, done, most = Infinity) {
     let best = null, bd = 9; const T = 2 * EYE / this.M, N = this.names = []; for (const s of S) {
-      const P = s.at(); if (!P) continue; const q = this.seen.get(s.k) || { ok: false, next: 0 }; this.seen.set(s.k, q); this.spot(P[0], P[1], P[2], q); q.next -= dt; const size = q.size = s.r / (q.d * T), off = hypot2(q.x, q.y), near = q.front && off < .62 && q.d < Math.max(most, s.far || 0); if (near && q.next <= 0) { q.next = .22; q.ok = this.clear(P[0], P[1], P[2], s.r); } if (!near) { q.ok = false; continue; }
+      const P = s.at(); if (!P) continue; const q = this.seen.get(s.k) || { ok: false, next: 0 }; this.seen.set(s.k, q); this.spot(P[0], P[1], P[2], q); q.next -= dt; const size = q.size = s.r / (q.d * T), off = hypot2(q.x, q.y), near = q.front && off < .62 && q.d < Math.max(most, s.far || 0) && !(s.plain && q.d < 300) /* not the name of the hill they stand on */; if (near && q.next <= 0) { q.next = .22; q.ok = this.clear(P[0], P[1], P[2], s.r); } if (!near) { q.ok = false; continue; }
       const mid = q.ok && size > .022 && off < .10 + Math.min(size * .75, .30); if (mid && !s.plain && off - size < bd && !done.includes(s.id)) { bd = off - size; best = s; } N.push({ s, q, off, big: size > .010, mid, found: done.includes(s.id) });
     }
     if (best) { if (this.hold?.s !== best) this.hold = { s: best, t: 0 }; this.hold.t += dt; if (this.hold.t > HOLD) { this.hold = null; return best; } } else if (this.hold && (this.hold.t -= dt * 2) <= 0) this.hold = null; return null;

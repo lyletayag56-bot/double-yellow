@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { U, mat, GLSL_WETMIRROR } from './shared.js';
 import { GLSL_GROUND } from './terrain.js';
-import { Bag, glazing } from './summit.js';
+import { Bag, glazing } from './stone.js';
 import { clamp, lerp, hypot2, hash2 } from '../core/math.js';
 import { Route } from '../game/flights.js';
 import { Y, PAVED, EDGE, FLAT, RUNWAY, TAXI, STRIP, HALL, STANDS, HOPPER, PAD, TOWER, HANGARS, FIRE, roof } from '../world/airport.js';

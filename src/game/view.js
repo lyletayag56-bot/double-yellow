@@ -1,21 +1,26 @@
-// Taking in the view from the lookout on Mount Orrin: a slow flight round the terrace, with the names of what lies below.
+// Taking in the view from one of the two summits: a slow flight round the square, with the names of what lies below.
 // Pure maths: the game hands over the camera that follows the car and gets this one back.
 import { clamp, lerp, hypot2 } from '../core/math.js';
 
 /** The flight in the terrace's own frame: metres east, metres south, height above the paving, heading (0 is straight out to the view, positive to the east), pitch, lens. */
-const KEYS = [
+const ORRIN = [
   [2, 7, 5.6, 0, -7, 56], [2, 42, 4.8, .12, -12, 54], [-30, 54, 9, -.62, -10, 56], [-70, 40, 17, -4.16, -9, 54], [-22, 64, 21, -3.58, -14, 52], [46, 60, 23, -2.74, -15, 52],
   [100, 26, 25, -2.02, -14, 52], [112, -24, 29, -1.38, -11, 54], [66, -62, 37, -.76, -18, 54], [0, -66, 35, -.03, -14, 56], [-3, -30, 18, 0, -10, 56],
+],
+/** The same for Mount Maeve, metres west and metres north: along the rope towards Mount Orrin, out over the lake, and back round the north side. */
+MAEVE = [
+  [-32, 0, 8.4, 1.571, -4, 56], [22, -9, 11.5, 1.571, -3, 54], [98, -32, 17, 1.32, -8, 54], [142, -66, 22, 2.66, -13, 54], [66, -92, 25, 3.12, -13, 54],
+  [-26, -84, 27, 3.62, -15, 52], [-112, -52, 29, 4.42, -10, 54], [-148, 14, 33, 5.62, -9, 54], [-92, 72, 33, 7.0, -10, 54], [-34, 48, 22, 7.7, -9, 55],
 ], LEG = 7.5, IN = 5.5, rad = Math.PI / 180;
 const ease = t => t * t * t * (t * (t * 6 - 15) + 10), spline = (a, b, c, d, t) => .5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t * t * t);
 
 export class Panorama {
-  constructor(world) {
-    this.w = world; this.M = world.summit; this.length = KEYS.length * LEG; this.places = this.M.places().map(p => ({ ...p, y: Math.max(world.terrain(p.x, p.z), 0) + (p.up ?? 14), seen: false }));
+  constructor(world, M = world.summit) {
+    this.w = world; this.M = M; this.keys = M === world.maeve ? MAEVE : ORRIN; this.length = this.keys.length * LEG; this.places = this.M.places().map(p => ({ ...p, y: Math.max(world.terrain(p.x, p.z), 0) + (p.up ?? 14), seen: false }));
   }
   /** Where the camera is after t seconds of flight: { x, y, z, a, b, h, yaw, pitch, fov }. */
   at(t, o = {}) {
-    const n = KEYS.length, u = t / LEG, i = Math.floor(u), f = u - i, k = q => KEYS[((i + q) % n + n) % n], v = j => spline(k(-1)[j], k(0)[j], k(1)[j], k(2)[j], f), M = this.M; o.a = v(0); o.b = v(1); o.h = v(2);
+    const KEYS = this.keys, n = KEYS.length, u = t / LEG, i = Math.floor(u), f = u - i, k = q => KEYS[((i + q) % n + n) % n], v = j => spline(k(-1)[j], k(0)[j], k(1)[j], k(2)[j], f), M = this.M; o.a = v(0); o.b = v(1); o.h = v(2);
     // headings run on from one key to the next the short way round
     const turn = (a, b) => b - a - Math.round((b - a) / (2 * Math.PI)) * 2 * Math.PI, h0 = k(0)[3], h1 = h0 + turn(h0, k(1)[3]), h2 = h1 + turn(h1, k(2)[3]), hm = h0 - turn(k(-1)[3], h0); o.yaw = spline(hm, h0, h1, h2, f); o.pitch = v(4) * rad; o.fov = v(5); [o.x, o.z] = M.at(o.a, o.b); o.y = M.y + o.h; return o;
   }

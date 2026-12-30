@@ -194,6 +194,8 @@ const CRAFT = {
   jet: { near: 42, far: 2300, loud: 1.45, air: 0.5, L: [['jet_fan', 0.4, 0.5, 0.56, 1, 0.7], ['jet_roar', 0.16, 1.25, 0.72, 1.08, -0.55]] },
   prop: { near: 30, far: 1700, loud: 1.1, air: 0.3, L: [['prop', 0.5, 1, 0.66, 1, 0], ['jet_fan', 0.2, 0.12, 1.5, 1.9, 0.6], ['jet_roar', 0.05, 0.3, 0.9, 1.2, -0.4]] },
   hop: { near: 24, far: 1500, loud: 1, air: 0.25, L: [['prop', 0.5, 1, 0.74, 1.13, 0], ['jet_fan', 0.16, 0.1, 1.7, 2.1, 0.6], ['jet_roar', 0.04, 0.2, 1, 1.3, -0.4]] },
+  /* a station of the cable car, and one of its cabins */ lift: { near: 11, far: 150, loud: 0.5, air: 0, L: [['lift', 1, 1, 0.6, 1, 0]] },
+  cabin: { near: 9, far: 90, loud: 0.5, air: 0.55, L: [['lift_roll', 0.02, 0.95, 0.82, 1, 0], ['lift', 0.12, 0.05, 0.8, 0.8, 0]] },
   heli: { near: 26, far: 1900, loud: 1.15, air: 0.15, L: [['rotor', 0.22, 1, 0.1, 1, 0], ['jet_fan', 0.2, 0.16, 0.6, 1.6, 0.3], ['jet_roar', 0.04, 0.2, 0.9, 1.1, 0]] },
 };
 export class PlaneVoice {

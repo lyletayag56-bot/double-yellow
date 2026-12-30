@@ -62,7 +62,7 @@ export class Walker {
     return hit;
   }
   /** Could somebody stand here, coming from about height y? Gives the height of the ground there, or NaN. */
-  fits(x, z, y, skip = null, tight = .06) { const g = this.floor(x, z, O2, y).y; if (Math.abs(g - y) > 1.3 || this.deep(x, z, g) > .6 || this.w.summit?.off(x, z, BODY, g)) return NaN; const p = { x, y: g, z }; this.out(p, skip); return hypot2(p.x - x, p.z - z) < tight ? g : NaN; }
+  fits(x, z, y, skip = null, tight = .06) { const g = this.floor(x, z, O2, y).y; if (Math.abs(g - y) > 1.3 || this.deep(x, z, g) > .6 || this.w.barred(x, z, BODY, g)) return NaN; const p = { x, y: g, z }; this.out(p, skip); return hypot2(p.x - x, p.z - z) < tight ? g : NaN; }
   /** Is there a barrier or a building between two places? */
   apart(x0, z0, x1, z1, y) {
     const w = this.w, turn = (ax, az, bx, bz, px, pz) => (bx - ax) * (pz - az) - (bz - az) * (px - ax); for (const id of cells(w.wallCells, (x0 + x1) / 2, (z0 + z1) / 2, 32, 5)) { const B = w.walls[id]; if (y > B.y + B.h || y + 1.2 < B.y - .8) continue; if (turn(x0, z0, x1, z1, B.x0, B.z0) * turn(x0, z0, x1, z1, B.x1, B.z1) < 0 && turn(B.x0, B.z0, B.x1, B.z1, x0, z0) * turn(B.x0, B.z0, B.x1, B.z1, x1, z1) < 0) return true; }
@@ -94,7 +94,7 @@ export class Walker {
     const from = this._seat(e, guest); this.place(s.x, s.z, s.yaw, s.y); this.seq = { out: true, e, guest, t: 0, T: from.y > s.y + .7 ? 1.0 : .72, from, to: { x: s.x, y: this.y, z: s.z, yaw: s.yaw }, side: s.side, sit: !e.car.k.bike, cam: this._scene(e, s) }; Object.assign(this, from); this.act = this.seq.sit ? 'sit' : 'stand'; this.t = 0;
   }
   /** Is this vehicle near enough to get into? Further than one step away, there must be nothing in between. */
-  near(e, d = 1.6) { const r = reach(e, this.x, this.z), c = e.car, y = c.p[1] - c.k.h; return r.d < d && Math.abs(this.y - y) < 1.6 && (r.d < 1.6 || !this.apart(this.x, this.z, c.p[0], c.p[2], y + .3)); }
+  near(e, d = 1.62) { const r = reach(e, this.x, this.z), c = e.car, y = c.p[1] - c.k.h; return r.d < d && Math.abs(this.y - y) < 1.6 && (r.d < 1.62 || !this.apart(this.x, this.z, c.p[0], c.p[2], y + .3)); }
   /** The way round a vehicle to its nearest door: { P: places to walk through, l: how long that is, film: how to get in there }. */
   _way(e, r = reach(e, this.x, this.z), guest = false) {
     const c = e.car, k = c.k, D = doors(e, guest), A = k.hx + GAP, B = k.hz + GAP, at = ([a, b]) => [c.p[0] + r.fz * a + r.fx * b, c.p[2] - r.fx * a + r.fz * b]; let best = null; for (const s of D.sides) { const F = this._plan(e, s, guest), g = F && reach(e, F.x, F.z), to = F ? [g.a, g.b] : [A * s, D.b], P = [], beside = Math.abs(r.a) > k.hx - .05 && Math.sign(r.a) === s; if (!beside) { const q = Math.abs(r.b) > k.hz - .3 ? Math.sign(r.b) : Math.sign(D.b) || 1; if (Math.abs(r.a) > k.hx - .05) P.push([-A * s, B * q]); P.push([A * s, B * q]); } P.push(to); let l = 0, x = r.a, z = r.b; for (const p of P) { l += hypot2(p[0] - x, p[1] - z); [x, z] = p; } const cost = l + (s === D.sides[0] ? 0 : k.bike ? 3 : 2) + (F ? 0 : 9) + (!F && Number.isNaN(this.fits(...at(to), c.p[1] - k.h)) ? 6 : 0); if (!best || cost < best.cost) best = { P: P.map(at), l, cost, side: s, film: F }; } return best;
@@ -206,7 +206,7 @@ export class Walker {
   }
   _hop(v = HOP + clamp(this.slope, 0, 1) * this.v) { this.vy = v; this.air = true; this.act = 'jump'; this.t = 0; this.onJump?.(); }
   /** Is there somewhere to come down on the far side of a barrier? */
-  _over(nx, nz) { for (const d of [.95, 1.3]) { const x = this.x + nx * d, z = this.z + nz * d, g = this.floor(x, z, O2).y; if (g < this.y - DROP || g > this.y + .7 || this.deep(x, z, g) > WADE || this.w.summit?.off(x, z, BODY, g)) return false; } return true; }
+  _over(nx, nz) { for (const d of [.95, 1.3]) { const x = this.x + nx * d, z = this.z + nz * d, g = this.floor(x, z, O2).y; if (g < this.y - DROP || g > this.y + .7 || this.deep(x, z, g) > WADE || this.w.barred(x, z, BODY, g)) return false; } return true; }
   /** Go l metres along a direction in small steps. Returns what was touched. */
   _go(dx, dz, l, dt) {
     const n = Math.max(1, Math.ceil(l / .12)), s = l / n, X0 = this.x, Z0 = this.z; let touch = 0; this.rise = 0; if (l > 1e-4) for (const p of this.folk()) { if (p === this || p.lift || Math.abs(p.x - this.x) > .6 || Math.abs(p.z - this.z) > .6 || Math.abs(p.y - this.y) > 1) continue; const ex = this.x - p.x, ez = this.z - p.z, d = hypot2(ex, ez); if (d < .46 && d > .01) { const k = Math.min(.46 - d, l) / d; this.x += ex * k; this.z += ez * k; } }
@@ -221,7 +221,7 @@ export class Walker {
   }
   /** May somebody who came from x0, z0 be where they are now, on the way along ux, uz? */
   _ok(ux, uz, x0, z0, y0) {
-    if (this.w.summit?.off(this.x, this.z, BODY, y0) && !this.w.summit.off(x0, z0, BODY, y0)) return false; const g = this.floor(this.x, this.z, O2), gy = g.y, rd = !!g.road; if (gy - y0 > STEP || y0 - gy > DROP) return false; const was = this.floor(x0, z0, O2).y; if (gy <= was && this.deep(this.x, this.z, gy) > WADE) return false;
+    if (this.w.barred(this.x, this.z, BODY, y0) && !this.w.barred(x0, z0, BODY, y0)) return false; const g = this.floor(this.x, this.z, O2), gy = g.y, rd = !!g.road; if (gy - y0 > STEP || y0 - gy > DROP) return false; const was = this.floor(x0, z0, O2).y; if (gy <= was && this.deep(this.x, this.z, gy) > WADE) return false;
     const up = this.floor(this.x + ux * .45, this.z + uz * .45, O2).y - gy; this.rise = clamp(up / .45, -1.2, 1.2); if (up > .62 && !rd && (gy - was) / (hypot2(this.x - x0, this.z - z0) || 1) > 1.3) return false; return !(up < -.6 && gy - this.floor(this.x + ux * 2.4, this.z + uz * 2.4, O2, gy).y > DROP); // feel for the bottom before stepping off
   }
 
@@ -309,6 +309,6 @@ export class FootCam {
     if (w.movers) for (const B of w.movers) { if (y > B.y + B.h + .15 || y < B.y) continue; const dx = x - B.x, dz = z - B.z; if (Math.abs(dx * B.c - dz * B.s) < B.hx + .22 && Math.abs(dx * B.s + dz * B.c) < B.hz + .22) return true; }
     for (const id of cells(w.boxCells, x, z, 32, .25)) { const B = w.boxes[id]; if (y > B.y + B.h + .15 || y < B.y || B.hx + B.hz < .9) continue; const dx = x - B.x, dz = z - B.z; if (Math.abs(dx * B.c - dz * B.s) < B.hx + .22 && Math.abs(dx * B.s + dz * B.c) < B.hz + .22) return true; }
     for (const e of cars) { const H = e.spec.dims.height; if ((H >= 1.95 || p.sat) && y < e.car.p[1] - e.car.k.h + H + .2 && reach(e, x, z).d < .2) return true; const t = e.trailer; if (t && Math.abs(x - t.p[0]) < 9 && Math.abs(z - t.p[2]) < 9 && reach({ car: t }, x, z).d < .2 && y < t.p[1] - t.k.h + 4) return true; }
-    return !!w.summit?.near(x, z) && w.summit.hides(x, y, z) || !!w.tunnels?.shut(x, y, z, p.y) || w.terrain(x, z) > y - .15 && w.ground(x, z, Math.max(y, p.y) + .3, this._h ||= {}).y > y - .15;
+    return !!w.topAt(x, z)?.hides(x, y, z) || !!w.tunnels?.shut(x, y, z, p.y) || w.terrain(x, z) > y - .15 && w.ground(x, z, Math.max(y, p.y) + .3, this._h ||= {}).y > y - .15;
   }
 }

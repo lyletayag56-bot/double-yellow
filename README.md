@@ -195,13 +195,30 @@ Summit Road climbs to a terrace 603 m up. `tools/world/summit.py` shapes the roa
 |---|---|
 | `src/world/summit.js` | The plan: terrace, parapets, deck, hut, observatory, parking, solid parts |
 | `src/render/summit.js`, `src/render/vista.js` | Draws it, and what there is to see from up there: the mainland, balloons, paragliders, sails, the ferry, mist at dawn |
-| `src/game/view.js`, `src/ui/lookout.js` | The slow flight round the top with place names, the greeting and its reward |
+| `src/game/view.js`, `src/ui/lookout.js` | The slow flight round either summit with place names, the greeting and its reward, the bell and the picture frame on the other one |
 | `src/game/scope.js`, `src/ui/scope.js` | The telescopes: where they point, how far away that is, the picture through the eyepieces, keys and names |
 | `src/game/sights.js`, `src/game/afar.js` | What there is to spot with them, and where sails, balloons and the ferry are at any moment |
 
 Walk up to a telescope and press the action key. Aim with the walking keys, the mouse or a stick, zoom with Q and E (`[` and `]` for player 2, LT and RT on a gamepad, + and − on a touch screen) or the mouse wheel. Whatever is held in the middle for a moment counts as spotted. People and traffic follow the lens (`_eyes()` in `main.js`), and so do detail and shadows: a view with a `lens` is sharp around the place it looks at (`uEye`, `uZoom` in `src/render/shared.js`).
 
 Brown signs on the quickest way up are placed by `src/world/props.js` from the road graph, so they follow when roads change.
+
+## Mount Maeve and the Sky Ride
+
+The mountain next to Mount Orrin has a road, too: Maeve Road leaves Orrin Pass, winds round the mountain two and a half times at a steady eleven percent, and ends on a square 458 m up that points at Mount Orrin. `tools/world/maeve.py` gives the mountain its crest, lays the road and paints the slopes. It runs last, after `under.py`, so nothing else on the island moves.
+
+A cable car runs between the two summits all day: twenty glass cabins on one rope, 104 seconds a ride. Walk onto the platform and press the action key to get in; look around, down through the window in the floor, change seats, see it from outside, skip the rest, and get out on the other side or stay in for the way back. Two players may share a cabin: while one sits in it, the rope slows down for the other, who can join from anywhere on the platform.
+
+| File | What |
+|---|---|
+| `src/world/top.js` | What both summits share: frame, outline, gate, parapets, parking, the way round for traffic |
+| `src/world/maeve.js` | The second square: bell, picture frame, kiosk, people |
+| `src/world/cable.js` | The stations, the way of the rope, and where every cabin is at any moment of the rope's clock |
+| `src/game/skyride.js`, `src/ui/skyride.js` | Seats, getting in and out, the passenger's view; keys, words, two players. The rest is shared with the flights (`src/ui/ride.js`) |
+| `src/render/stone.js`, `src/render/hall.js` | The building kit of both squares, and the stations |
+| `src/render/maeve.js`, `src/render/cable.js` | The square; cabins, rope and wheels |
+
+Where a cabin is depends on nothing but `cable.clock`, so the physics, the people, the picture and the passengers always agree. To move the rope, change `AT` in `cable.js` and `ROPE` in `maeve.py` together. `node tools/test/cable.test.mjs` checks the room around the rope, the doors, the platforms and the road, `node tools/test/skyride.mjs` plays it with keys, gamepad and fingers.
 
 ## Tunnels
 
@@ -267,10 +284,10 @@ Everything in the scene is put in its place once a frame, right after the system
     node tools/test/traffic.test.mjs 1 3 30 city   # seed, minutes, cars: do the drivers keep to the rules?
     node tools/test/rude.test.mjs 1 2     # and do they cope with a reckless player?
     node tools/test/left.test.mjs 1 24    # seed, places: does everybody get past a car that was left in the road?
-    node tools/test/people.test.mjs 1 3 life       # or "menace": pavements, crossings, getting clear of cars
+    node tools/test/people.test.mjs 1 3 life       # or "menace", "top", "maeve": pavements, crossings, getting clear of cars, the crowd on either summit
     node tools/test/bus.test.mjs 1 3      # lines, stops, pulling out
     node tools/test/weather.test.mjs      # the clock, and how one kind of weather turns into another
-    node tools/test/roofs.test.mjs       # it must not rain indoors: every shop, hall, petrol station, bus shelter, stall and hallway
+    node tools/test/roofs.test.mjs       # it must not rain indoors: every shop, hall, station, petrol station, bus shelter and stall
     node tools/test/rain.mjs              # the same in the real picture: drops, wet ground, cars, two players, sound
     node tools/test/grip.test.mjs         # braking and cornering on dry, wet and snowy roads
     node tools/test/events.test.mjs 0/1 snow       # or "rain": every course again on slippery roads
@@ -279,6 +296,8 @@ Everything in the scene is put in its place once a frame, right after the system
     node tools/audio/test.mjs             # everything that makes a sound, and every song
     node tools/test/input.mjs             # real key presses through the menus and two-player driving
     node tools/test/lookout.mjs           # real key presses at the lookout, alone and with two players
+    node tools/test/cable.test.mjs        # "rope", "door", "walk", "square" or "road": the cable car and the second summit
+    node tools/test/skyride.mjs           # the same in the real game: keys, two players, gamepad, fingers
     node tools/test/scope.test.mjs        # every telescope, every sight, and life in the street that is looked at
     node tools/test/scope.mjs             # the same with real key presses, mouse and wheel, alone and with two players
     node tools/test/tunnels.test.mjs      # "shape" or "drive": room, light, walls and benches below; every kind of vehicle through every tunnel

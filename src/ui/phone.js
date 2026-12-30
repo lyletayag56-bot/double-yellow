@@ -114,7 +114,7 @@ export class Phones {
 
   /** Whoever has never used it hears from Mags, once a visit. */
   hello(dt) {
-    const g = this.g, d = g.pf.d; if (d.phoned || this.hi || g.mode !== 'roam' || g.mission || g.race || g.versus || (this.ht = (this.ht || 0) + dt) < 12) return; this.hi = true; const M = PEOPLE.mags, k = p => g.input.lastDev === 'touch' && !p.i ? 'Tap here.' : `Press ${g.input.hint('phone', p.i)}.`; for (const p of g.players) { g.audio.play('phone_ring', { gain: .7 }); this.of(p).tell({ app: C.blue, icon: (c, x, y, s) => c.drawImage(avatar('mags', M.colour), x, y, s, s), title: M.name, text: `Two new apps on your phone. People pay for lifts and for dinner. ${k(p)}`, ask: home, ttl: 12 }); }
+    const g = this.g, d = g.pf.d; if (d.phoned || this.hi || g.mode !== 'roam' || g.mission || g.race || g.versus || g.players.some(p => p.trip) || (this.ht = (this.ht || 0) + dt) < 12) return; this.hi = true; const M = PEOPLE.mags, k = p => g.input.lastDev === 'touch' && !p.i ? 'Tap here.' : `Press ${g.input.hint('phone', p.i)}.`; for (const p of g.players) { g.audio.play('phone_ring', { gain: .7 }); this.of(p).tell({ app: C.blue, icon: (c, x, y, s) => c.drawImage(avatar('mags', M.colour), x, y, s, s), title: M.name, text: `Two new apps on your phone. People pay for lifts and for dinner. ${k(p)}`, ask: home, ttl: 12 }); }
   }
 
   // ---- the way

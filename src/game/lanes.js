@@ -57,7 +57,7 @@ export class Network {
     // the road that runs straight on through has priority; whoever comes from the side stops first
     const through = J.arms.filter(a => J.arms.some(b => b !== a && b.r === a.r)).map(a => a.r); J.main = through.sort((a, b) => RANK[b.type] - RANK[a.type] || b.hw - a.hw)[0] || null;
     // the quiet streets at the top of the hill have all-way stops, everything else in town has lights
-    if (n.city && J.arms.length > 2 && n.z < 1285 && Math.abs(n.x - 270) > 61) J.all = true; else if (n.city && J.arms.length > 2) { const blvd = J.arms.some(a => a.r.type === 'highway'); J.sig = { gx: blvd ? 20 : 19, off: (((-n.x / 14 + (n.z === 1560 ? 0 : 17 + n.z / 9)) % CYCLE) + CYCLE) % CYCLE }; } if (n.dead && this.w.summit?.near(n.x, n.z)) J.turn = this.w.summit; /* the one dead end where cars turn round and come back */ return J;
+    if (n.city && J.arms.length > 2 && n.z < 1285 && Math.abs(n.x - 270) > 61) J.all = true; else if (n.city && J.arms.length > 2) { const blvd = J.arms.some(a => a.r.type === 'highway'); J.sig = { gx: blvd ? 20 : 19, off: (((-n.x / 14 + (n.z === 1560 ? 0 : 17 + n.z / 9)) % CYCLE) + CYCLE) % CYCLE }; } if (n.dead) J.turn = this.w.topAt?.(n.x, n.z) || undefined; /* the dead ends where cars turn round and come back */ return J;
   }
   /** Point on an arm, d metres out from the middle of the junction. */
   on(a, d, u = 0) { return a.r.point(a.s0 + a.away * d, u, {}); }
