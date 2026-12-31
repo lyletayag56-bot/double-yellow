@@ -1,6 +1,7 @@
 // Shared uniforms and the GLSL lighting library. Every material in the game includes this,
 // so sun, sky, shadows, fog, wetness and night lighting always agree.
 import * as THREE from 'three';
+import { GLSL_LAND } from '../world/size.js';
 
 const v = value => ({ value });
 export const U = {
@@ -13,7 +14,7 @@ export const U = {
   uFall: v(new THREE.Vector4()), uRoof: v(Array.from({ length: 16 }, () => new THREE.Vector4())), uRoofN: v(0), uMist: v(new THREE.Vector4(0, .0118, .1, .05)), uMistCol: v(new THREE.Color(0, 0, 0)), uFlash: v(new THREE.Vector4(0, 1, 0, 0)), uSkyB: v(null), uSkyT: v(1), uGust: v(0), uDug: v(0), uSea: v(new THREE.Vector2(1, 1)), uHgt: v(null), uTubeO: v(new THREE.Vector4()), uTubeT: v(new THREE.Vector4()), uTubeA: v(new THREE.Vector4(10, 6, 10, 4)), uTubeC: v(new THREE.Vector4(1, 1, 1, 100)), uTubeE: v(new THREE.Vector4(1e6, 1e6, 1e6, 1e6)), uTubeG: v(new THREE.Vector4(1e6, 1e6, 0, 0)), uTubeH: v(new THREE.Vector4(.1, .1, .1, .002)), uTubeB: v(new THREE.Vector4(1e6, 1e6, 1, 0)), // uGust: time as the wind counts it, so that flags and rotors speed up without a jump
 };
 
-export const GLSL_COMMON = /* glsl */`
+export const GLSL_COMMON = GLSL_LAND + /* glsl */`
 precision highp float; precision highp int; precision highp sampler2D; precision highp sampler2DShadow; precision highp sampler2DArray; precision highp sampler3D; precision highp samplerCube;
 #define PI 3.14159265
 #define saturate(x) clamp(x, 0.0, 1.0)
@@ -48,7 +49,7 @@ vec2 billow(vec3 v){ if (uCam.y < 190.0 || v.y > -.006) return vec2(.5, 0); floa
 vec3 mistSky(vec3 col, vec3 d){ if (uMist.x < 1e-5) return col; float k = uMist.y, e = exp(-k * max(uCam.y, 0.0)); return mix(col, mistLight(d, d.y > 0.0 ? e * .8 : min(1.0, e - k * d.y / uMist.x)) * (1.0 + 1.5 * billow(d).y), d.y > 0.0 ? 1.0 - exp(-uMist.x * e / (k * max(d.y, .0015))) : 1.0); }
 vec3 mist(vec3 col, vec3 p){
   if (uMist.x < 1e-5) return col; vec3 v = p - uCam; float L = max(length(v), 1e-3), k = uMist.y, a = k * v.y, e = exp(-k * max(uCam.y, 0.0)), q = exp(-k * max(p.y, 0.0)); vec2 b = billow(v / L); float f = 1.0 - exp(-uMist.x * (.45 + 1.1 * b.x) * e * L * (abs(a) > 1e-3 ? (1.0 - exp(-a)) / a : 1.0)), E = e - k * v.y / L / uMist.x; E = v.y < 0.0 ? min(q, E) : max(q, E);
-  vec3 m = mistLight(v / L, E) * (1.0 + 1.5 * b.y); if (uNight > .02) m += texture(uNightTex, (uCam.xz + v.xz * min(1.0, 60.0 / L)) / 5120.0 + .5).rgb * uNight * uMist.w * e; return mix(col, m, f);
+  vec3 m = mistLight(v / L, E) * (1.0 + 1.5 * b.y); if (uNight > .02) m += texture(uNightTex, landUV(uCam.xz + v.xz * min(1.0, 60.0 / L))).rgb * uNight * uMist.w * e; return mix(col, m, f);
 }
 // ---- Underground. Materials made with tube: true know where in a tunnel each of their points is; a tunnel's own walls and road say it exactly (tube: 'own').
 #ifdef TUBE
@@ -101,7 +102,7 @@ float cloudShade(vec3 p){
   vec2 q = (p.xz + uSunDir.xz / max(uSunDir.y, .12) * (1200.0 - p.y)) * .000085 + uCloud.xy; float c = texture(uCloudTex, q).r * .74 + texture(uCloudTex, q * 2.3 + .37).r * .26;
   return mix(1.0, .22, smoothstep(.93 - uCloud.z, 1.16 - uCloud.z, c) * uCloud.w) * (uMist.x > 1e-5 ? exp(-uMist.x / (uMist.y * max(uSunDir.y, .10)) * exp(-uMist.y * max(p.y, 0.0))) : 1.0);
 }
-float terrainShade(vec3 p){ if (gDug > .995) return 0.0; vec2 t = texture(uTerrSh, p.xz / 5120.0 + .5).rg; return mix(1.0, smoothstep(-.6, 1.4, p.y - (t.r * 720.0 - 60.0) + t.g * 6.0), uShadowOn) * (1.0 - gDug); }
+float terrainShade(vec3 p){ if (gDug > .995) return 0.0; vec2 t = texture(uTerrSh, landUV(p.xz)).rg; return mix(1.0, smoothstep(-.6, 1.4, p.y - (t.r * 720.0 - 60.0) + t.g * 6.0), uShadowOn) * (1.0 - gDug); }
 float pcf(vec3 c, float r){
   vec2 t = uShadowTexel.xx * r; float s = 0.0;
   s += texture(uShadowMap, c + vec3(-.94, -.40, 0) * vec3(t, 0)); s += texture(uShadowMap, c + vec3(.95, -.77, 0) * vec3(t, 0)); s += texture(uShadowMap, c + vec3(-.09, -.93, 0) * vec3(t, 0)); s += texture(uShadowMap, c + vec3(.34, .29, 0) * vec3(t, 0));
@@ -164,7 +165,7 @@ vec3 lamps(Surf s, vec3 p, vec3 V){
 #ifdef TUBE
   if (gDug > .001) o += tubeLamps(s, V) * gDug; if (gDug > .995) return o;
 #endif
-  vec3 nl = texture(uNightTex, p.xz / 5120.0 + .5).rgb * exp(-max(gHt - 4.5, 0.0) * .17); o += s.alb * (1.0 - s.metal * .7) * nl * .15 * uNight * (.16 + .84 * saturate(s.N.y * .75 + .25)) * s.ao * (1.0 - gDug); return o;
+  vec3 nl = texture(uNightTex, landUV(p.xz)).rgb * exp(-max(gHt - 4.5, 0.0) * .17); o += s.alb * (1.0 - s.metal * .7) * nl * .15 * uNight * (.16 + .84 * saturate(s.N.y * .75 + .25)) * s.ao * (1.0 - gDug); return o;
 }
 // Underglow: a ring of light strips tucked under a car's sills and bumpers, shining on whatever is really there.
 // uNeonP: ground point below the car, strip height   uNeonL / uNeonF: its left and forward, half width / half length of the ring   uNeonC: colour
@@ -228,7 +229,7 @@ const VS_HEAD = GLSL_COMMON;
 /** For things that move about: where they are in the tunnel around this view. uTubeO: a place on its road, and how far along that is   uTubeT: which way the road runs there, how much it bends, how steep it is. */
 const VS_TUBE = /* glsl */`uniform vec4 uTubeO, uTubeT, uTubeE; uniform highp sampler2D uHgt; out vec2 vTube, vTT; out vec3 vTP;
 void tubeAt(vec3 p){
-  vTube = vec2(0); vTT = vec2(0, 1); vTP = vec3(0); if (abs(uTubeT.x) + abs(uTubeT.y) < .5) return; vec2 q = clamp((p.xz + 2560.0) / 2.5 - .5, vec2(0), vec2(2046.99)); ivec2 i = ivec2(q); vec2 f = q - vec2(i);
+  vTube = vec2(0); vTT = vec2(0, 1); vTP = vec3(0); if (abs(uTubeT.x) + abs(uTubeT.y) < .5) return; vec2 q = landPx(p.xz); ivec2 i = ivec2(q); vec2 f = q - vec2(i);
   float g = mix(mix(texelFetch(uHgt, i, 0).r, texelFetch(uHgt, i + ivec2(1, 0), 0).r, f.x), mix(texelFetch(uHgt, i + ivec2(0, 1), 0).r, texelFetch(uHgt, i + ivec2(1, 1), 0).r, f.x), f.y), dug = max(step(p.y, -2.5), smoothstep(1.0, 4.0, g - p.y)); if (dug <= 0.0) return;
   vec2 r = p.xz - uTubeO.xz; float al = dot(r, uTubeT.xy), la = r.x * uTubeT.y - r.y * uTubeT.x, k = uTubeT.z, s = al, u = la; if (abs(k) > 1e-4) { s = atan(k * al, 1.0 - k * la) / k; u = (1.0 - length(vec2(k * al, 1.0 - k * la))) / k; } float c = cos(k * s), n = sin(k * s); vTT = vec2(uTubeT.x * c + uTubeT.y * n, uTubeT.y * c - uTubeT.x * n);
   vTP = vec3(u, p.y - uTubeO.y - uTubeT.w * s, uTubeO.w + s); float a = min(vTP.z - uTubeE.x, uTubeE.y - vTP.z); vTube = vec2(dug, exp(-max(a, 0.0) / 14.0));

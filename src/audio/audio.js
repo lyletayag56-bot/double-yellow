@@ -4,7 +4,7 @@
 import { Builder } from './builder.js';
 import { LAYOUT_IDS, BANK_IDS, SHOT_IDS, LOOP_IDS } from './jobs.js';
 import { LAYOUTS, eventsPerRev } from './engines.js';
-import { EngineVoice, TyreVoice, PlaneVoice, gainNode } from './voices.js';
+import { EngineVoice, TyreVoice, PlaneVoice, PlaceVoice, gainNode } from './voices.js';
 import { Party } from './party.js';
 import { Radio } from './music.js';
 import { clamp, smooth, SR } from './dsp.js';
@@ -15,7 +15,7 @@ const HIDDEN = /^(pop\d|static|bov|flutter|clunk)$/;
 // Places with an echo: how long it lasts in seconds, how bright it is, how loud, and when the first few walls answer.
 const ROOMS = { tube: [2.3, 0.50, 0.62, [0.029, 0.047, 0.071, 0.098, 0.133]], mine: [1.0, 0.22, 0.50, [0.021, 0.037, 0.052]], cave: [3.8, 0.24, 0.85, [0.085, 0.131, 0.190, 0.262]], glass: [1.7, 0.62, 0.46, [0.024, 0.041, 0.060, 0.083]] };
 // Shortest gap between two starts of the same sound, so a pile-up of contacts cannot stack into noise.
-const GAP = { impact_light: 0.06, impact_heavy: 0.12, scrape: 0.34, smash_wood: 0.05, smash_metal: 0.07, glass: 0.09, splash: 0.2, near_miss: 0.12, ui_move: 0.03, flow_bank: 0.1, step_hard: 0.06, step_dirt: 0.06, step_grass: 0.06, step_snow: 0.06, step_water: 0.09 };
+const GAP = { step_wood: 0.06, impact_light: 0.06, impact_heavy: 0.12, scrape: 0.34, smash_wood: 0.05, smash_metal: 0.07, glass: 0.09, splash: 0.2, near_miss: 0.12, ui_move: 0.03, flow_bank: 0.1, step_hard: 0.06, step_dirt: 0.06, step_grass: 0.06, step_snow: 0.06, step_water: 0.09 };
 // Slider positions the game starts with, and what each bus is worth at full slider.
 const LEVELS = { master: 1, engine: 0.8, sfx: 0.8, music: 0.7, ambience: 0.7, ui: 0.8 };
 const TRIM = { master: 1, engine: 1.15, sfx: 1.0, music: 1.5, ambience: 1.35, ui: 0.95 };
@@ -124,6 +124,8 @@ export class AudioEngine {
   createTyres(owner = 0) { const v = new TyreVoice(this, owner); this.voices.add(v); const end = v.dispose.bind(v); v.dispose = () => { this.voices.delete(v); end(); }; return v; }
   /** A plane or helicopter: jet, prop, hop or heli. */
   createPlane(type) { const v = new PlaneVoice(this, type); this.voices.add(v); const end = v.dispose.bind(v); v.dispose = () => { this.voices.delete(v); end(); }; return v; }
+  /** A sound that never stops at one place: water, fire. near, far: as in _place(). */
+  createPlace(name, near, far) { const v = new PlaceVoice(this, name, near, far); this.voices.add(v); const end = v.dispose.bind(v); v.dispose = () => { this.voices.delete(v); end(); }; return v; }
   /** One-shot by name. Returns { stop() } or null when nothing was started. */
   play(name, { gain = 1, rate = 1, pan = 0, pos = null } = {}) {
     if (!this.running || !SHOT_IDS.includes(name)) return null; const t = this.ctx.currentTime, gap = GAP[name] || 0;

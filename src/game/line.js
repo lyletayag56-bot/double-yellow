@@ -1,5 +1,6 @@
 // Turns a road route into a drivable path: rounded centre line, racing line inside the road width, curvature, gates.
 import { clamp, lerp, smooth, hypot2 } from '../core/math.js';
+import { X0, Z0 } from '../world/size.js';
 
 export class Path {
   /** legs: from World.route; closed: lap circuit. pts may be passed directly for custom courses. */
@@ -54,7 +55,7 @@ export function clearCourses(world, events) {
   const P = world.plants, G = world.G, W = world.GW; let cut = 0; for (const e of events) if (!e.runway) {
     const p = course(world, e), n = p.n, kap = i => { const a = p.i(i - 3), b = p.i(i + 3); let d = Math.atan2(p.tx[b], p.tz[b]) - Math.atan2(p.tx[a], p.tz[a]); if (d > Math.PI) d -= 2 * Math.PI; if (d < -Math.PI) d += 2 * Math.PI; return d / 30; }, K = Array.from({ length: n }, (_, i) => kap(i));
     for (let i = 0; i < n; i++) {
-      let k = 0; for (let j = -6; j <= 2; j++) { const q = K[p.i(i + j)]; if (Math.abs(q) > Math.abs(k)) k = q; } const out = -Math.sign(k), more = Math.min(6, Math.abs(k) * 260), base = p.w[i] + (e.free ? 4 : e.dirt ? 4.6 : 3.2) + (!p.closed && p.s[i] < 280 ? 3 : 0), a = Math.floor((p.cx[i] + 2560) / G), b = Math.floor((p.cz[i] + 2560) / G);
+      let k = 0; for (let j = -6; j <= 2; j++) { const q = K[p.i(i + j)]; if (Math.abs(q) > Math.abs(k)) k = q; } const out = -Math.sign(k), more = Math.min(6, Math.abs(k) * 260), base = p.w[i] + (e.free ? 4 : e.dirt ? 4.6 : 3.2) + (!p.closed && p.s[i] < 280 ? 3 : 0), a = Math.floor((p.cx[i] - X0) / G), b = Math.floor((p.cz[i] - Z0) / G);
       for (let z = b - 1; z <= b + 1; z++) for (let x = a - 1; x <= a + 1; x++) { const c = z * W + x; if (c < 0 || c >= W * W) continue; for (let q = world.treeIdx[c]; q < world.treeIdx[c + 1]; q++) { const t = world.treeList[q]; if (!P.scale[t]) continue; const dx = P.x[t] - p.cx[i], dz = P.z[t] - p.cz[i], f = dx * p.tx[i] + dz * p.tz[i], u = dx * p.tz[i] - dz * p.tx[i]; if (Math.abs(f) < 4 && Math.abs(u) < base + (u * out > 0 ? more : 0)) { P.scale[t] = 0; cut++; } } }
     }
   } return cut;

@@ -215,4 +215,18 @@ export class PlaneVoice {
   }
   dispose() { if (this.dead) return; this.dead = true; if (!this.out) return; this.out.gain.setTargetAtTime(0, this.au.ctx.currentTime, 0.02); const end = () => { this.L.forEach(l => l.end()); this.rush.end(); this.pan.disconnect(); }; if (typeof setTimeout === 'function' && !this.au.offline) setTimeout(end, 140); else end(); }
 }
+/** One loop that belongs to a place: it gets louder, brighter and wider the nearer one comes. wide: how many metres it is across, so that it stands all round somebody in the middle of it. */
+export class PlaceVoice {
+  constructor(au, name, near = 8, far = 200) { Object.assign(this, { au, name, near, far, dead: false }); au._whenContext(() => this._build()); }
+  _build() {
+    if (this.dead) return; const au = this.au, c = au.ctx; this.out = gainNode(c, 0); this.outK = new Knob(this.out.gain, 0.12); this.air = filter(c, 'lowpass', 9000, 0.4); this.airK = new Knob(this.air.frequency, 0.15, 0.01); this.pan = c.createStereoPanner ? c.createStereoPanner() : gainNode(c); this.panK = this.pan.pan ? new Knob(this.pan.pan, 0.12, 0.004) : null; this.out.connect(this.air); this.air.connect(this.pan); this.pan.connect(au.bus.ambience); this.L = new Layer(au, this.name, this.out);
+  }
+  sleep() { this.asleep = true; if (this.out) this.outK.to(0, this.au.ctx.currentTime, 0.12); }
+  /** s: { pos, gain 0..1, rate, muted } */
+  update(s) {
+    if (this.dead || !this.out) return; this.touched = performance.now(); this.asleep = false; const { au } = this, t = au.ctx.currentTime, q = au._place(s.pos, null, this.near, this.far), g = s.muted ? 0 : q.gain * (s.gain ?? 1), shut = au.listeners[q.who]?.shut || 0; if (g < 0.003) { this.outK.to(0, t, 0.12); this.L.set(0, 1, t); return; }
+    this.L.set(1, s.rate || 1, t); this.outK.to(g * (1 - 0.7 * shut * (s.inside ? 0 : 1)), t); this.airK.to(clamp(19000 / (1 + q.distance / 85) * (s.inside ? 1 : 1 - 0.9 * shut), 260, 18000), t); if (this.panK) this.panK.to(q.pan * clamp(q.distance / (this.near * 1.4), 0, 1), t);
+  }
+  dispose() { if (this.dead) return; this.dead = true; if (!this.out) return; this.out.gain.setTargetAtTime(0, this.au.ctx.currentTime, 0.03); const end = () => { this.L.end(); this.pan.disconnect(); }; if (typeof setTimeout === 'function' && !this.au.offline) setTimeout(end, 200); else end(); }
+}
 export { gainNode };

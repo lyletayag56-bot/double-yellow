@@ -2,6 +2,7 @@
 // vehicle, sit down wherever they like, and has a camera of their own. Knows the ground, buildings, rails, trees, street furniture and cars. No DOM, no three.js.
 import { clamp, lerp, damp, hypot2, wrapPi, smooth } from '../core/math.js';
 import { SMASH } from '../world/props.js';
+import { X0, Z0 } from '../world/size.js';
 import { ROUND } from './people.js';
 import { DOORS } from './buses.js';
 import { doorOf, motion, carry } from './door.js';
@@ -55,9 +56,9 @@ export class Walker {
       for (const t of w.props?.trucks || []) if (Math.abs(t.x - p.x) < 5 && Math.abs(t.z - p.z) < 5) for (const f of [-2, -.7, .7, 2]) disc(t.x + Math.cos(t.yaw) * f, t.z - Math.sin(t.yaw) * f, 1.12);
     }
     const P = w.props; if (P?.smashCells) for (const id of cells(P.smashCells, p.x, p.z, 16, 2.4)) { const o = P.smash[id]; if (o.dead || Math.abs(o.x - p.x) > 2.4 || Math.abs(o.z - p.z) > 2.4 || Math.abs(o.y - p.y) > 1.8) continue; const a = P.inst[o.t][o.i][3], c = Math.cos(a), s = Math.sin(a), q = o.r / SMASH[o.t][0], top = o.y + (HIGH[o.t] ?? 99) * q; const e = o === p.spare ? .08 - R : 0; for (const [u, v, r] of SLIM[o.t] || ROUND[o.t] || [[0, 0, SMASH[o.t][0]]]) disc(o.x + (u * c + v * s) * q, o.z + (v * c - u * s) * q, r * q + e, top); }
-    if (w.treeIdx) { const T = w.plants, W = w.GW, g = w.G, ci = clamp((p.x + 2560) / g | 0, 1, W - 2), cj = clamp((p.z + 2560) / g | 0, 1, W - 2); for (let j = cj - 1; j <= cj + 1; j++) for (let i = ci - 1; i <= ci + 1; i++) for (let a = w.treeIdx[j * W + i], b = w.treeIdx[j * W + i + 1]; a < b; a++) { const t = w.treeList[a]; if (T.scale[t] < .02 || Math.abs(T.y[t] - p.y) > 4) continue; disc(T.x[t], T.z[t], w.solid[T.sp[t]] * T.scale[t]); } }
+    if (w.treeIdx) { const T = w.plants, W = w.GW, g = w.G, ci = clamp((p.x - X0) / g | 0, 1, W - 2), cj = clamp((p.z - Z0) / g | 0, 1, W - 2); for (let j = cj - 1; j <= cj + 1; j++) for (let i = ci - 1; i <= ci + 1; i++) for (let a = w.treeIdx[j * W + i], b = w.treeIdx[j * W + i + 1]; a < b; a++) { const t = w.treeList[a]; if (T.scale[t] < .02 || Math.abs(T.y[t] - p.y) > 4) continue; disc(T.x[t], T.z[t], w.solid[T.sp[t]] * T.scale[t]); } }
     if (w.wallCells) for (const id of cells(w.wallCells, p.x, p.z, 32, .5)) { const B = w.walls[id], top = B.y + B.h, shut = SHUT.has(B.kind); if (p.y > top - (shut ? .02 : .35) || p.y + TALL < B.y - .8) continue; const dx = B.x1 - B.x0, dz = B.z1 - B.z0, L = dx * dx + dz * dz || 1, t = clamp(((p.x - B.x0) * dx + (p.z - B.z0) * dz) / L, 0, 1), ex = p.x - B.x0 - dx * t, ez = p.z - B.z0 - dz * t, d = hypot2(ex, ez), q = WALL + R; if (d >= q) continue; if (d > 1e-4) go(ex / d, ez / d, q - d); else { const l = Math.sqrt(L); go(dz / l, -dx / l, q); } if (!shut) { hit = 2; this.bar = top; } }
-    if (w.boxCells) for (const id of cells(w.boxCells, p.x, p.z, 32, .5)) { const B = w.boxes[id]; if (p.y > B.y + B.h - (Math.min(B.hx, B.hz) < .3 ? .35 : .05) || p.y + TALL < B.y) continue; obb(B.x, B.z, B.s, B.c, B.hx, B.hz); }
+    if (w.boxCells) for (const id of cells(w.boxCells, p.x, p.z, 32, .5)) { const B = w.boxes[id]; if (p.y > B.y + B.h - (Math.min(B.hx, B.hz) < .3 ? .35 : .05) || p.y + TALL < B.y) continue; const e = B === p.spare ? .08 - R : 0; obb(B.x, B.z, B.s, B.c, B.hx + e, B.hz + e); }
     if (w.movers) for (const B of w.movers) if (p.y < B.y + B.h - .05 && p.y + TALL > B.y) obb(B.x, B.z, B.s, B.c, B.hx, B.hz);
     return hit;
   }
@@ -166,23 +167,25 @@ export class Walker {
   _settle() {
     const q = this.sat, n = Math.sin(q.yaw), c = Math.cos(q.yaw), dx = this.x - q.x, dz = this.z - q.z, a = dx * c - dz * n, s = Math.sign(a) || 1; q.plan = plan(q.kind, { x: a, z: dx * n + dz * c, yaw: this.yaw - q.yaw }, { ground: (x, z) => this.floor(q.x + c * x + n * z, q.z - n * x + c * z, O2, q.y).y - q.y, out: q.kind === 'chair' ? { x: .56 * s, z: .17, yaw: 1.45 * s } : null }); q.k = 'down'; q.t = 0; q.a = q.b = 0; q.u = 1; q.time = 0; q.next = 6; play(q.plan.down, 0, q.e, this); this._act('rig');
   }
+  /** Sit in one certain way from now on, by its name in WAYS; without one they do as they like again. */
+  pose(n) { const q = this.sat; if (!q?.plan) return; if (n) { const i = q.plan.ways.findIndex(w => w.n === n); if (i >= 0) q.wish = i; } else if (q.wish !== undefined) { q.wish = undefined; q.b = 0; q.u = q.a ? 0 : 1; q.next = q.time + 6; } }
   /** Get up again. Said twice, it goes faster. */
   getUp() { const q = this.sat; if (!q) return; if (q.k === 'go') this._up(); else if (q.k === 'down') { q.k = 'up'; q.film = q.plan.down; } else if (q.off) q.fast = true; else q.off = true; }
   /** On their feet. */
-  _up() { const q = this.sat; this.sat = this.site = null; this.spare = q?.o?.seat.o || null; this.y = this.floor(this.x, this.z, O).y; this.ex = this.ez = 0; }
+  _up() { const q = this.sat; this.sat = this.site = null; this.spare = q?.o?.seat.o || q?.o?.seat.box || null; this.y = this.floor(this.x, this.z, O).y; this.ex = this.ez = 0; }
   /** One moment of sitting down, sitting or getting up. Whoever walks off or jumps gets up first. */
   _sitting(dt, want) {
     const q = this.sat, F = q.plan, m = hypot2(want.x, want.z), was = q.t; if (m < .2 && !want.jump) q.armed = true; const go = q.armed && (m > .45 || want.jump); if (q.k === 'go') { if (go || q.o?.seat.o?.dead) this._up(); else if (this._along(dt, q)) this._settle(); return; }
     F.more(); this.v = this.vx = this.vz = 0; this._act('rig'); if (go || q.o?.seat.o?.dead) q.off = true;
     if (q.k === 'down') { const f = F.down; q.t = Math.min(f.T, q.t + dt * 1.1); play(f, q.t, q.e, this); for (const [, b] of f.steps) if (was < b && q.t >= b) this.onStep?.(1); if (was < f.sat && q.t >= f.sat) this.onSit?.(q.kind); if (q.t >= f.T) q.k = 'rest'; return; }
     if (q.k === 'rest') {
-      q.time += dt; if (q.u < 1 && (q.u = Math.min(1, q.u + dt / (q.off ? .28 : .95))) >= 1) q.a = q.b; if (q.off && q.u >= 1) { if (q.a) { q.b = 0; q.u = 0; } else { while (!F.up) F.more(); q.film = F.up; q.t = F.up.T; q.k = 'up'; return; } } else if (!q.off && q.u >= 1) this._shift(q); while (!F.ways[q.b].d) F.more(); rest(F, q.a, q.b, q.u, q.time, q.e, this); return;
+      q.time += dt; if (q.u < 1 && (q.u = Math.min(1, q.u + dt / (q.off ? .28 : .95))) >= 1) q.a = q.b; if (q.off && q.u >= 1) { if (q.a) { q.b = 0; q.u = 0; } else { while (!F.up) F.more(); q.film = F.up; q.t = F.up.T; q.k = 'up'; return; } } else if (!q.off && q.u >= 1) { if (q.wish !== undefined) { if (q.a !== q.wish) { q.b = q.wish; q.u = 0; } } else this._shift(q); } while (!F.ways[q.b].d) F.more(); rest(F, q.a, q.b, q.u, q.time, q.e, this); return;
     }
     const f = q.film; q.t -= dt * (q.fast ? 1.9 : 1.2); play(f, Math.max(0, q.t), q.e, this); for (const [a] of f.steps) if (was > a && q.t <= a) this.onStep?.(1); if (q.t <= 0 || (q.t < f.free && (m > .25 || want.jump))) { this._up(); if (m < .25) this._act('stand'); }
   }
   /** Now and then they sit differently. An arm only lies along the back where nobody sits. */
   _shift(q) {
-    const W = q.plan.ways, free = s => { const n = Math.sin(q.yaw), c = Math.cos(q.yaw); return this.seats(q.x, q.z, .85, this).some(o => o !== q.o && Math.abs(wrapPi(o.seat.yaw - q.yaw)) < .1 && ((o.x - q.x) * c - (o.z - q.z) * n) * s > .3); }, ok = w => (!w.arm || free(w.arm)) && (!w.ahead || q.long), now = W[q.a]; if (now.arm && (q.look = (q.look || 0) + 1) % 30 === 0 && !free(now.arm)) { q.b = 0; q.u = 0; return; } if (q.time < q.next) return; q.next = q.time + 9 + Math.random() * 11; const L = W.map((w, i) => i).filter(i => i !== q.a && i !== q.was && ok(W[i])); if (!L.length) return; q.was = q.a; q.b = L[Math.random() * L.length | 0]; q.u = 0;
+    const W = q.plan.ways, free = s => { const n = Math.sin(q.yaw), c = Math.cos(q.yaw); return this.seats(q.x, q.z, .85, this).some(o => o !== q.o && Math.abs(wrapPi(o.seat.yaw - q.yaw)) < .1 && ((o.x - q.x) * c - (o.z - q.z) * n) * s > .3); }, ok = w => !w.only && (!w.arm || free(w.arm)) && (!w.ahead || q.long), now = W[q.a]; if (now.arm && (q.look = (q.look || 0) + 1) % 30 === 0 && !free(now.arm)) { q.b = 0; q.u = 0; return; } if (q.time < q.next) return; q.next = q.time + 9 + Math.random() * 11; const L = W.map((w, i) => i).filter(i => i !== q.a && i !== q.was && ok(W[i])); if (!L.length) return; q.was = q.a; q.b = L[Math.random() * L.length | 0]; q.u = 0;
   }
   /** Where they stand, or would if they got up, as [x, z, yaw, y]. */
   stands() { const q = this.sat; if (!q || q.k === 'go') return [this.x, this.z, this.yaw, this.y]; const n = Math.sin(q.yaw), c = Math.cos(q.yaw), [u, v] = q.kind === 'chair' ? [.62, .14] : [0, q.kind === 'ground' ? 0 : q.kind === 'scope' ? SEATS.scope.stand : .78]; return [q.x + c * u + n * v, q.z - n * u + c * v, q.yaw, q.y]; }
@@ -309,6 +312,6 @@ export class FootCam {
     if (w.movers) for (const B of w.movers) { if (y > B.y + B.h + .15 || y < B.y) continue; const dx = x - B.x, dz = z - B.z; if (Math.abs(dx * B.c - dz * B.s) < B.hx + .22 && Math.abs(dx * B.s + dz * B.c) < B.hz + .22) return true; }
     for (const id of cells(w.boxCells, x, z, 32, .25)) { const B = w.boxes[id]; if (y > B.y + B.h + .15 || y < B.y || B.hx + B.hz < .9) continue; const dx = x - B.x, dz = z - B.z; if (Math.abs(dx * B.c - dz * B.s) < B.hx + .22 && Math.abs(dx * B.s + dz * B.c) < B.hz + .22) return true; }
     for (const e of cars) { const H = e.spec.dims.height; if ((H >= 1.95 || p.sat) && y < e.car.p[1] - e.car.k.h + H + .2 && reach(e, x, z).d < .2) return true; const t = e.trailer; if (t && Math.abs(x - t.p[0]) < 9 && Math.abs(z - t.p[2]) < 9 && reach({ car: t }, x, z).d < .2 && y < t.p[1] - t.k.h + 4) return true; }
-    return !!w.topAt(x, z)?.hides(x, y, z) || !!w.tunnels?.shut(x, y, z, p.y) || w.terrain(x, z) > y - .15 && w.ground(x, z, Math.max(y, p.y) + .3, this._h ||= {}).y > y - .15;
+    return !!w.topAt(x, z)?.hides(x, y, z) || !!w.woods?.shut(x, y, z) || !!w.tunnels?.shut(x, y, z, p.y) || w.terrain(x, z) > y - .15 && w.ground(x, z, Math.max(y, p.y) + .3, this._h ||= {}).y > y - .15;
   }
 }

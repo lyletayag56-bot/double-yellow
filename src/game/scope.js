@@ -2,6 +2,7 @@
 // Pure maths. The game says what the player's hands do and gets a camera back; ui/scope.js does the rest.
 import { clamp, damp, smooth, wrapPi, hypot2 } from '../core/math.js';
 import { cells } from './walk.js';
+import { onMap } from '../world/size.js';
 
 /** h: height of the lens above the foot of the post, out: how far in front of the post, min and max magnification, how far it swings to either side, down and up. */
 export const LENS = { h: 1.47, out: .42, min: 3, max: 40, side: 1.45, down: -.72, up: .49 };
@@ -34,13 +35,13 @@ export class Lens {
     this.yaw = this.o.yaw + clamp(wrapPi(this.yaw + turn - this.o.yaw), -LENS.side, LENS.side); this.pitch = clamp(this.pitch + tip, LENS.down, LENS.up); const v = hypot2(wrapPi(this.yaw - y0), this.pitch - p0) / T / Math.max(dt, 1e-4); this.still = v < .10 ? this.still + dt : 0; this.aim(); this.look(dt);
   }
   /** Ground, sea or lake below a point. */
-  _low(x, z, y) { const w = this.w; if (Math.abs(x) > 2558 || Math.abs(z) > 2558) return 0; const g = w.terrain(x, z); return y - g < 60 ? Math.max(g, w.waterLevel(x, z)) : Math.max(g, 0); }
+  _low(x, z, y) { const w = this.w; if (!onMap(x, z, 2)) return 0; const g = w.terrain(x, z); return y - g < 60 ? Math.max(g, w.waterLevel(x, z)) : Math.max(g, 0); }
   /** Is this point inside a building? */
   _wall(x, y, z) { const w = this.w; if (w.boxCells) for (const id of cells(w.boxCells, x, z, 32, .1)) { const B = w.boxes[id]; if (y > B.y + B.h || y < B.y) continue; const dx = x - B.x, dz = z - B.z; if (Math.abs(dx * B.c - dz * B.s) < B.hx && Math.abs(dx * B.s + dz * B.c) < B.hz) return true; } return false; }
   /** How far it is along a direction until something solid; Infinity when that is the sky. */
   reach(dx, dy, dz, far = FAR) {
     const [x, y, z] = this.p; let a = 0, t = 4; for (let i = 0; i < 900 && t < far; i++) {
-      const X = x + dx * t, Y = y + dy * t, Z = z + dz * t; if (Math.abs(X) > 2560 || Math.abs(Z) > 2560) return dy < -1e-5 ? Math.max(t, -y / dy) : Infinity; const h = Y - this._low(X, Z, Y), low = h < 55 && t > 60; if (h <= 0 || (low && this._wall(X, Y, Z))) { for (let k = 0; k < 9; k++) { const m = (a + t) / 2, U = x + dx * m, V = y + dy * m, W = z + dz * m; if (V - this._low(U, W, V) <= 0 || (low && this._wall(U, V, W))) t = m; else a = m; } return t; }
+      const X = x + dx * t, Y = y + dy * t, Z = z + dz * t; if (!onMap(X, Z)) return dy < -1e-5 ? Math.max(t, -y / dy) : Infinity; const h = Y - this._low(X, Z, Y), low = h < 55 && t > 60; if (h <= 0 || (low && this._wall(X, Y, Z))) { for (let k = 0; k < 9; k++) { const m = (a + t) / 2, U = x + dx * m, V = y + dy * m, W = z + dz * m; if (V - this._low(U, W, V) <= 0 || (low && this._wall(U, V, W))) t = m; else a = m; } return t; }
       a = t; if (dy > 0 && Y > 780) return Infinity; t += clamp(h * .45, 1.6 + t * .0012, low ? 7 : 80);
     } return dy < -1e-5 ? Math.max(t, -y / dy) : Infinity;
   }
@@ -60,7 +61,7 @@ export class Lens {
   /** Is nothing in the way of something with this size at that place? */
   clear(x, y, z, r = 0) {
     const [a, b, c] = this.p, W = this.w, dx = x - a, dy = y - b, dz = z - c, L = Math.sqrt(dx * dx + dy * dy + dz * dz), e = Math.max(0, L - r * 1.05); let t = 3; for (let i = 0; i < 700 && t < e; i++) {
-      const k = t / L, X = a + dx * k, Y = b + dy * k, Z = c + dz * k; if (Math.abs(X) > 2560 || Math.abs(Z) > 2560) return true; let h = Y - this._low(X, Z, Y); if (h < 0) return false; const M = W.topAt?.(X, Z); if (M) { const g = M.floor(X, Z); if (M.hides(X, Y, Z) || (g === g && Y < g)) return false; h = Math.min(h, 3); } const low = h < 55 && t > 60; if (low && this._wall(X, Y, Z)) return false; t += clamp(h * .45, 1.6 + t * .0012, low ? 7 : 80);
+      const k = t / L, X = a + dx * k, Y = b + dy * k, Z = c + dz * k; if (!onMap(X, Z)) return true; let h = Y - this._low(X, Z, Y); if (h < 0) return false; const M = W.topAt?.(X, Z); if (M) { const g = M.floor(X, Z); if (M.hides(X, Y, Z) || (g === g && Y < g)) return false; h = Math.min(h, 3); } const low = h < 55 && t > 60; if (low && this._wall(X, Y, Z)) return false; t += clamp(h * .45, 1.6 + t * .0012, low ? 7 : 80);
     } return true;
   }
   /** Keep an eye on what could be seen. S: what sightsOf() in sights.js gives, done: the ids found before, most: how far one can see in this weather. Gives the sight that has just been found, or null; names: the list for the labels. */

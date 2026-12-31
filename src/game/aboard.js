@@ -18,7 +18,7 @@ export function spot(f, M, u, h, a, o = [0, 0, 0]) { o[0] = f.x + M[0] * u + M[3
 /** What there is to see from the air: name, a line about it, x, z, how near one has to be, and how high it is. */
 export const VIEWS = [
   ['Port Lantern', 'The harbour town', 330, 1480, 900, 20], ['Longspan Bridge', 'Nearly eight hundred metres over the water', 1490, 1548, 900, 30], ['Gull Key', 'It has a beach and no traffic light', 1968, 1950, 900, 20], ['Saltmarsh Ring', 'Three and a half kilometres of kerbs', -710, 1550, 760, 5], ['Mount Orrin', 'The road goes all the way to the top', -390, -1315, 2700, 600],
-  ['Kettle Lake', 'It is cold in there', 760, -640, 900, 78], ['The copper mine', 'You can drive right through it', -1478, 96, 700, 60], ['West cape wind farm', 'Every lamp on the island hangs on these', -1700, -1180, 1200, 60], ['Fennimore', 'Fields, a church and very good bread', -110, 420, 900, 60]
+  ['Kettle Lake', 'It is cold in there', 760, -640, 900, 78], ['The copper mine', 'You can drive right through it', -1478, 96, 700, 60], ['West cape wind farm', 'Every lamp on the island hangs on these', -1700, -1180, 1200, 60], ['Fennimore', 'Fields, a church and very good bread', -110, 420, 900, 60], ['Tall Pines', 'Woods, a lake and a waterfall that ate a hat', 2560, -2500, 1500, 80]
 ];
 
 let SIT = null; const chair = () => SIT ||= { easy: posture('chair', 'easy'), yoke: posture('chair', 'table') };

@@ -13,7 +13,7 @@ export class Roofs {
   /** world: with its props, shops, airport and cable car already in place. */
   constructor(world) {
     this.list = []; this.cells = new Map(); const w = world, P = w.props;
-    for (const q of [w.cable, w.airport, w.shops, w.meet, ...(w.tops || [])]) for (const r of q?.roofs || []) this.add(...r);
+    for (const q of [w.cable, w.airport, w.shops, w.meet, w.woods, ...(w.tops || [])]) for (const r of q?.roofs || []) this.add(...r);
     const loose = new Map((P?.smash || []).filter(o => THINGS[o.t]).map(o => [o.t + o.i, o])); for (const t in THINGS) for (const [i, [x, y, z, yaw, k]] of (P?.inst[t] || []).entries()) { const [l, b, h] = THINGS[t]; this.add(x, z, yaw, l * k, b * k, y - .5, y + h * k, false, loose.get(t + i)); }
     for (const b of P?.buildings || []) { const D = frontDoor(w, b); if (D && !D.shut) this.add(D.x - Math.sin(D.yaw), D.z - Math.cos(D.yaw), D.yaw, .95, .78, D.y - .3, D.y + 2.4); }
     this._bridges(w);

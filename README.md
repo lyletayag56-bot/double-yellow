@@ -234,6 +234,29 @@ Every night from eight to five there is a car show on the big car park on Weaver
 
 Walk up to a car to see its card, and press the action key to give your own car of that model the same look, or its old one back. Drive into a bay and press it to have your car looked at: paint, wheels, body, lights and stance bring up to twenty points each, a look nobody has seen yet a few more, dents and dirt cost some. First place goes on the turntable until the next evening. To add a car, write a line into `CREW`; the test says whether its parts exist and whether it stands in anybody's way.
 
+## Tall Pines
+
+The north-east of the map is a land of its own: 3.6 square kilometres of deep woods between a hanging bridge and the open sea, with a waterfall, a river, a lake and eight roads of its own. The Strait Road leads there over the bridge, the Pine Road along the north coast.
+
+- **Lost Hat Falls** drop 58 metres into a round pool. A path runs behind the water, and there is a platform at the edge above and one below. A hat went over in 1903.
+- **Loon Lake Cabin** is always open. Sleep until the evening or the morning, change clothes at the wardrobe, put a log on the fire, sit on the porch or at the end of the jetty.
+- **Camp Marshmallow** has tents, picnic tables, an office and two camp fires. Sit down on a log and press the action key: forward and back move the stick, and the action key takes the marshmallow out. Golden brown pays best, three in a row pay three times as much.
+- **The Lookout Tower** stands on the ridge, **the Old Giant** has a road through its trunk, **Lost Hat Bridge** has a roof.
+- Deer graze at the edge of the woods, here and elsewhere on the island. They run from a car at fifty metres and from somebody who walks slowly at ten. Loons swim on the lake, and at night there are fireflies, frogs and an owl.
+- Four races, a speed trap, a zone and a drift, six places to find.
+
+| File | What |
+|---|---|
+| `src/world/size.js` | How large the map is. Everything that turns metres into cells or texture coordinates takes it from here |
+| `tools/world/north.py` | Makes the land: hills, cliff, river, lake, roads, plants, colours. It writes one tile, `assets/world/north*`, and runs last; without `look` as an argument it overwrites them |
+| `src/world/north.js` | Lays that tile over the older data, so that nothing on the old island moves |
+| `src/world/woods.js` | The plan of everything that was built: floors and stairs, solid parts, roofs, seats, lamps, people, signs |
+| `src/render/falls.js`, `woods.js`, `fires.js` | The rock and the falling water; the buildings and what is in them; flames, sparks, smoke and their light |
+| `src/game/wild.js`, `src/render/wild.js` | Deer and loons: where, when they run, and how they move; fireflies |
+| `src/ui/woods.js` | What one can do there, marshmallows, and which water, fire and voices one hears |
+
+`node tools/test/woods.test.mjs` checks that the old island is where it was, that water stays between its banks, that every place can be walked to, and that no deer ends up in the lake. `node tools/test/woods.mjs` plays it with real keys.
+
 ## Tunnels
 
 Three roads run underground: Orrin Tunnel through the mountain, with a cave and a lake halfway, Gull Key Tunnel under the sea, with a stretch of glass, and the Copper Mine. `tools/world/under.py` lays them and cuts the ground open at their mouths (it runs as part of `paint.py`); the rest is built from one plan:
@@ -285,7 +308,7 @@ Everything in the scene is put in its place once a frame, right after the system
 
 - Add a race: one entry in `src/data/events.js`, then run `node tools/test/events.test.mjs 0/1`.
 - Change a car's numbers: edit `tools/cars/data.mjs` and rerun it. Colours and prices live there too.
-- Change the island: edit `tools/world/*.py`, run `terrain.py`, `roads.py`, `carve.py`, `paint.py` in that order, then the tests. `grade.py` (used by `carve.py`) solves all road heights together so junctions are level and no crest launches a car; its limits are in `KMAX`.
+- Change the island: edit `tools/world/*.py`, run `terrain.py`, `roads.py`, `carve.py`, `paint.py`, `north.py` in that order, then the tests. `grade.py` (used by `carve.py`) solves all road heights together so junctions are level and no crest launches a car; its limits are in `KMAX`.
 
 ## Tests
 
@@ -314,6 +337,8 @@ Everything in the scene is put in its place once a frame, right after the system
     node tools/test/skyride.mjs           # the same in the real game: keys, two players, gamepad, fingers
     node tools/test/meet.test.mjs         # the car show: the guest list, the room, points and prizes, every wheel on the ground, the crowd
     node tools/test/meet.mjs              # "vote", "foot", "two" or "day": the same in the real game with real keys
+    node tools/test/woods.test.mjs        # Tall Pines: the land, the ways, marshmallows, deer
+    node tools/test/woods.mjs             # "cabin", "camp", "two", "wild" or the id of a race there: the same in the real game with real keys
     node tools/test/scope.test.mjs        # every telescope, every sight, and life in the street that is looked at
     node tools/test/scope.mjs             # the same with real key presses, mouse and wheel, alone and with two players
     node tools/test/tunnels.test.mjs      # "shape" or "drive": room, light, walls and benches below; every kind of vehicle through every tunnel

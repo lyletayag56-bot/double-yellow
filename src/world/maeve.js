@@ -20,7 +20,7 @@ export class Maeve extends Top {
   /** What there is to see from here: { t, x, z, up }, up is how high above the ground the name points. */
   places() {
     const on = (n, i, x, z) => { const r = this.w.byName[n]; return r ? { x: r.x[i], z: r.z[i] } : { x, z }; };
-    return [{ t: 'Mount Orrin', x: -390, z: -1315, up: 12 }, { t: 'Port Lantern', x: 330, z: 1700, up: 40 }, { t: 'Fennimore', x: -110, z: 420 }, { t: 'Whisper Wood', x: 1500, z: -330, up: 26 }, { t: 'Kettle Lake', x: 760, z: -640, up: 2 }, { t: 'Gull Key', x: 1968, z: 1950 }, { t: 'Longspan Bridge', ...on('Longspan Bridge', 20, 1700, 1500), up: 30 }];
+    return [{ t: 'Mount Orrin', x: -390, z: -1315, up: 12 }, { t: 'Port Lantern', x: 330, z: 1700, up: 40 }, { t: 'Fennimore', x: -110, z: 420 }, { t: 'Whisper Wood', x: 1500, z: -330, up: 26 }, { t: 'Kettle Lake', x: 760, z: -640, up: 2 }, { t: 'Gull Key', x: 1968, z: 1950 }, { t: 'Tall Pines', x: 2480, z: -3262, up: 26 }, { t: 'Longspan Bridge', ...on('Longspan Bridge', 20, 1700, 1500), up: 30 }];
   }
   /** Close enough to the bell to ring it? */
   ring(x, z, r = 3.9) { const [a, b] = this.local(x, z); return hypot2(a - BELL.a, b - BELL.b) < r; }

@@ -10,11 +10,13 @@ import { Airport } from './airport.js';
 import { Tunnels } from './tunnels.js';
 import { Shops } from './shops.js';
 import { Roofs } from './roofs.js';
+import { Woods } from './woods.js';
+import { N, PX, SPAN, X0, Z0 } from './size.js';
+import { widen, ground, TILE } from './north.js';
 
-export const WORLD = 5120, HALF = WORLD / 2, N = 2048, PX = WORLD / N;
 export const SURF = { asphalt: 0, dirt: 1, gravel: 2, grass: 3, sand: 4, snow: 5, rock: 6, water: 7, salt: 8, concrete: 9 };
 export const SURF_NAMES = Object.keys(SURF);
-const NONE = [], RAMP = { y: 0, dirt: false }, SHOULDER = 2.2, CS = 16, CG = WORLD / CS, PRIO = { highway: 3, main: 2, pass: 2, street: 2, circuit: 2, runway: 2, dirt: 0 };
+const NONE = [], RAMP = { y: 0, dirt: false }, SHOULDER = 2.2, CS = 16, CG = SPAN / CS, PRIO = { highway: 3, main: 2, pass: 2, street: 2, circuit: 2, runway: 2, dirt: 0 };
 
 export class Road {
   constructor(id, def, xyz, bank, bridge, tube) {
@@ -51,34 +53,36 @@ export class Road {
 
 export class World {
   static async load(base = './assets/world/', get = loadPack, json = async u => (await fetch(u)).json(), onProgress = () => { }) {
-    const w = new World(); let done = 0; const step = p => p.then(r => (onProgress(++done / 6), r));
-    const [height, control, splat, roads, plants, places] = await Promise.all([step(get(base + 'height.png')), step(get(base + 'control.png')), step(get(base + 'splat.png')), step(get(base + 'roads.png')), step(get(base + 'plants.png')), step(json(base + 'places.json'))]);
-    const h = height.arrays.h, k = height.meta.range / 65535, H = w.H = new Float32Array(h.length); for (let i = 0; i < h.length; i++) H[i] = h[i] * k + height.meta.min;
-    w.control = control.arrays; w.splat = splat.arrays; w.places = places; w.city = places.city; w.lake = places.lake; w.lakeY = 78;
-    w.roads = roads.meta.roads.map((d, i) => new Road(i, d, roads.arrays.xyz, roads.arrays.bank, roads.arrays.bridge, roads.arrays.tube)); w.byName = Object.fromEntries(w.roads.map(r => [r.name, r])); w.shops = new Shops(w); w.shops.grade(H, N, PX, HALF);
-    const rv = roads.arrays.river; w.river = []; for (let i = 0; i < rv.length; i += 4) w.river.push([rv[i] / 100, rv[i + 1] / 100, rv[i + 2] / 100, rv[i + 3] / 100]);
-    const p = plants.arrays, n = p.x.length; w.plants = { n, species: plants.meta.species, x: new Float32Array(n), z: new Float32Array(n), y: new Float32Array(n), sp: p.s, scale: new Float32Array(n), rot: new Float32Array(n) };
-    for (let i = 0; i < n; i++) { const P = w.plants; P.x[i] = p.x[i] / 65535 * WORLD - HALF; P.z[i] = p.z[i] / 65535 * WORLD - HALF; P.scale[i] = p.c[i] / 80; P.rot[i] = p.r[i] / 255 * Math.PI * 2; P.y[i] = w.terrain(P.x[i], P.z[i]); } w.shops.clear(w.plants);
+    const w = new World(); let done = 0; const step = p => p.then(r => (onProgress(++done / 8), r));
+    const [height, control, splat, roads, plants, places, north, skin] = await Promise.all([step(get(base + 'height.png')), step(get(base + 'control.png')), step(get(base + 'splat.png')), step(get(base + 'roads.png')), step(get(base + 'plants.png')), step(json(base + 'places.json')), step(get(base + 'north.png')), step(get(base + 'north_skin.png'))]), T = north.arrays, nm = north.meta;
+    const k = height.meta.range / 65535, metres = h => { const H = new Float32Array(h.length); for (let i = 0; i < h.length; i++) H[i] = h[i] * k + height.meta.min; return H; }, H = w.H = ground(metres(height.arrays.h), metres(T.h)), S = skin.arrays;
+    w.control = Object.fromEntries(Object.entries(control.arrays).map(([n, a]) => [n, widen(a, S[n], 1, n === 'rd' || n === 'ao' ? 255 : 0)])); w.splat = Object.fromEntries(Object.entries(splat.arrays).map(([n, a]) => [n, widen(a, S[n], 2)])); w.places = places; w.city = places.city; w.lake = places.lake; w.lakeY = 78;
+    w.roads = [[roads.meta.roads, roads.arrays], [nm.roads, T]].flatMap(([L, A]) => L.map(d => [d, A])).map(([d, A], i) => new Road(i, d, A.xyz, A.bank, A.bridge, A.tube)); w.byName = Object.fromEntries(w.roads.map(r => [r.name, r])); w.shops = new Shops(w); w.shops.grade(H);
+    const flow = (a, o, n) => Array.from({ length: n }, (_, i) => [0, 1, 2, 3].map(k => a[(o + i) * 4 + k] / 100)), rv = roads.arrays.river; w.river = flow(rv, 0, rv.length / 4); w.waters(nm.rivers.map(([name, o, n]) => ({ name, p: flow(T.river, o, n) })), nm.lakes);
+    const p = plants.arrays, n0 = p.x.length, n = n0 + T.px.length, F = () => new Float32Array(n); w.plants = { n, species: nm.species, x: F(), z: F(), y: F(), sp: new Uint8Array(n), scale: F(), rot: F() }; w.plants.sp.set(p.s); w.plants.sp.set(T.ps, n0);
+    for (let i = 0; i < n; i++) { const P = w.plants, k = i - n0; if (k < 0) { P.x[i] = p.x[i] / 65535 * 5120 - 2560; P.z[i] = p.z[i] / 65535 * 5120 - 2560; P.scale[i] = p.c[i] / 80; P.rot[i] = p.r[i] / 255 * Math.PI * 2; } else { P.x[i] = T.px[k] / 65535 * TILE.nx * PX + TILE.x; P.z[i] = T.pz[k] / 65535 * TILE.nz * PX + TILE.z; P.scale[i] = T.pc[k] / 80; P.rot[i] = T.pr[k] / 255 * Math.PI * 2; } P.y[i] = w.terrain(P.x[i], P.z[i]); } for (const i of T.gone) w.plants.scale[i] = 0; w.shops.clear(w.plants);
     w.buildings = places.buildings.map(b => ({ kind: b[0], x: b[1], y: b[2], z: b[3], yaw: b[4], w: b[5], d: b[6], h: b[7], seed: b[8] }));
-    w.city.hs = w.byName['Quay St'].hw; w.city.hb = w.byName.coast.hw; /* half widths of streets and boulevard */ w._index(); w._graph(); w._tight(); w._colliders(); w.tunnels = new Tunnels(w); w.summit = places.summit ? new Summit(w, places.summit) : null; w.maeve = places.maeve ? new Maeve(w, places.maeve) : null; w.cable = w.summit && w.maeve ? new Cable(w.summit, w.maeve) : null; w.tops = [w.summit, w.maeve].filter(Boolean); w.airport = new Airport(w); w.ramps = []; w.rampCells = new Map(); return w;
+    w.city.hs = w.byName['Quay St'].hw; w.city.hb = w.byName.coast.hw; /* half widths of streets and boulevard */ w._index(); w._graph(); w._tight(); w._colliders(); w.tunnels = new Tunnels(w); w.summit = places.summit ? new Summit(w, places.summit) : null; w.maeve = places.maeve ? new Maeve(w, places.maeve) : null; w.cable = w.summit && w.maeve ? new Cable(w.summit, w.maeve) : null; w.tops = [w.summit, w.maeve].filter(Boolean); w.airport = new Airport(w); w.woods = new Woods(w); w.woods.clear(w.plants); w.ramps = []; w.rampCells = new Map(); return w;
   }
   /** Raw terrain height, bilinear. */
   terrain(x, z) {
-    const u = clamp((x + HALF) / PX - 0.5, 0, N - 1.001), v = clamp((z + HALF) / PX - 0.5, 0, N - 1.001), i = u | 0, j = v | 0, a = u - i, b = v - j, H = this.H, o = j * N + i;
+    const u = clamp((x - X0) / PX - 0.5, 0, N - 1.001), v = clamp((z - Z0) / PX - 0.5, 0, N - 1.001), i = u | 0, j = v | 0, a = u - i, b = v - j, H = this.H, o = j * N + i;
     return (H[o] * (1 - a) + H[o + 1] * a) * (1 - b) + (H[o + N] * (1 - a) + H[o + N + 1] * a) * b;
   }
   _index() {
     const cells = this.cells = Array.from({ length: CG * CG });
     for (const r of this.roads) for (let i = 0; i < (r.closed ? r.n : r.n - 1); i++) {
-      if (r.dug(i)) continue; /* tunnels have their own index */ const j = r.next(i), m = r.hw + 16, x0 = clamp((Math.min(r.x[i], r.x[j]) - m + HALF) / CS | 0, 0, CG - 1), x1 = clamp((Math.max(r.x[i], r.x[j]) + m + HALF) / CS | 0, 0, CG - 1), z0 = clamp((Math.min(r.z[i], r.z[j]) - m + HALF) / CS | 0, 0, CG - 1), z1 = clamp((Math.max(r.z[i], r.z[j]) + m + HALF) / CS | 0, 0, CG - 1);
+      if (r.dug(i)) continue; /* tunnels have their own index */ const j = r.next(i), m = r.hw + 16, x0 = clamp((Math.min(r.x[i], r.x[j]) - m - X0) / CS | 0, 0, CG - 1), x1 = clamp((Math.max(r.x[i], r.x[j]) + m - X0) / CS | 0, 0, CG - 1), z0 = clamp((Math.min(r.z[i], r.z[j]) - m - Z0) / CS | 0, 0, CG - 1), z1 = clamp((Math.max(r.z[i], r.z[j]) + m - Z0) / CS | 0, 0, CG - 1);
       for (let c = z0; c <= z1; c++) for (let d = x0; d <= x1; d++) (cells[c * CG + d] ||= []).push(r.id << 16 | i);
     }
   }
-  _tight() { const G = this.TG = WORLD / 8, c = this.tcells = new Map(); for (const r of this.roads) for (let i = 0; i < (r.closed ? r.n : r.n - 1); i++) { if (r.dug(i)) continue; const j = r.next(i), m = Math.max(r.wl[i], r.wr[i], r.wl[j], r.wr[j]) + SHOULDER + .2, x0 = (Math.min(r.x[i], r.x[j]) - m + HALF) / 8 | 0, x1 = (Math.max(r.x[i], r.x[j]) + m + HALF) / 8 | 0, z0 = (Math.min(r.z[i], r.z[j]) - m + HALF) / 8 | 0, z1 = (Math.max(r.z[i], r.z[j]) + m + HALF) / 8 | 0; for (let a = z0; a <= z1; a++) for (let b = x0; b <= x1; b++) { const k = a * G + b, l = c.get(k); l ? l.push(r.id << 16 | i) : c.set(k, [r.id << 16 | i]); } } }
+  _tight() { const G = this.TG = SPAN / 8, c = this.tcells = new Map(); for (const r of this.roads) for (let i = 0; i < (r.closed ? r.n : r.n - 1); i++) { if (r.dug(i)) continue; const j = r.next(i), m = Math.max(r.wl[i], r.wr[i], r.wl[j], r.wr[j]) + SHOULDER + .2, x0 = (Math.min(r.x[i], r.x[j]) - m - X0) / 8 | 0, x1 = (Math.max(r.x[i], r.x[j]) + m - X0) / 8 | 0, z0 = (Math.min(r.z[i], r.z[j]) - m - Z0) / 8 | 0, z1 = (Math.max(r.z[i], r.z[j]) + m - Z0) / 8 | 0; for (let a = z0; a <= z1; a++) for (let b = x0; b <= x1; b++) { const k = a * G + b, l = c.get(k); l ? l.push(r.id << 16 | i) : c.set(k, [r.id << 16 | i]); } } }
+  /** Pieces of road in the square of 16 m around a place: (road << 16 | station). */
+  cellsAt(x, z) { return this.cells[clamp((z - Z0) / CS | 0, 0, CG - 1) * CG + clamp((x - X0) / CS | 0, 0, CG - 1)]; }
   /** Nearest road within reach. Fills q: road, i, t, u (left positive), d, y. yHint skips decks overhead and finds the road in a tunnel. */
   nearest(x, z, q = {}, yHint = 1e9, maxOver = 0) {
     if (yHint < 1e8 && this.tunnels?.near(x, z, yHint, q)) return q;
-    const c = this.cells[clamp((z + HALF) / CS | 0, 0, CG - 1) * CG + clamp((x + HALF) / CS | 0, 0, CG - 1)]; q.road = null; let best = 1e9; if (!c) return q;
+    const c = this.cellsAt(x, z); q.road = null; let best = 1e9; if (!c) return q;
     for (let k = 0; k < c.length; k++) {
       const r = this.roads[c[k] >> 16], i = c[k] & 65535, j = r.next(i), ax = r.x[i], az = r.z[i], dx = r.x[j] - ax, dz = r.z[j] - az, L2 = dx * dx + dz * dz; if (L2 < 1e-6) continue;
       let t = ((x - ax) * dx + (z - az) * dz) / L2; if (t < 0) t = 0; else if (t > 1) t = 1;
@@ -110,7 +114,7 @@ export class World {
   /** Every roof on the island, see roofs.js. */
   get roofs() { return this._roofs ||= new Roofs(this); }
   /** Keep a camera c inside the tunnel, hall or hangar that p, what it looks at, is in. */
-  indoors(c, p, m = .4) { return !!this.tunnels?.hold(c, p, m) || !!this.airport?.hold(c, p, m) || !!this.shops?.hold(c, p, m); }
+  indoors(c, p, m = .4) { return !!this.tunnels?.hold(c, p, m) || !!this.airport?.hold(c, p, m) || !!this.shops?.hold(c, p, m) || !!this.woods?.hold(c, p, m); }
   ground(x, z, yHint = 1e9, out = {}) {
     this._ground(x, z, yHint, out); const r = this.ramps?.length ? this.ramp(x, z) : null; if (r && r.y > out.y && (yHint > 1e8 || r.y < yHint + 1.2)) { out.y = r.y; out.surface = r.dirt ? 1 : 9; } return out;
   }
@@ -122,7 +126,7 @@ export class World {
     }
     // Blend every road whose corridor covers this point. Weights fall to zero at each road's edge,
     // so the surface is continuous where roads merge or cross.
-    const cl = this.tcells.get(((z + HALF) / 8 | 0) * this.TG + ((x + HALF) / 8 | 0));
+    const cl = this.tcells.get(((z - Z0) / 8 | 0) * this.TG + ((x - X0) / 8 | 0));
     if (cl) {
       const H = this._hits ||= []; let n = 0; for (let k = 0; k < cl.length; k++) {
         const id = cl[k] >> 16, r = this.roads[id], i = cl[k] & 65535, j = r.next(i), ax = r.x[i], az = r.z[i], dx = r.x[j] - ax, dz = r.z[j] - az, L2 = dx * dx + dz * dz; if (L2 < 1e-6 || (yHint < 1e8 && r.y[i] > yHint + 2.6)) continue; let t = ((x - ax) * dx + (z - az) * dz) / L2; t = t < 0 ? 0 : t > 1 ? 1 : t; const ex = x - ax - dx * t, ez = z - az - dz * t, d2 = ex * ex + ez * ez; if (d2 > 760) continue;
@@ -137,14 +141,20 @@ export class World {
     for (const top of this.tops || NONE) if (top.near(x, z)) { const f = top.floor(x, z); if (f === f && yHint + 2.6 > f) { y = f; out.surface = SURF.concrete; if (out.road && Math.abs(out.u) > out.road.hw) out.road = null; } } // the paving at the end of the mountain roads
     const port = this.airport; if (port && port.near(x, z)) { const f = port.floor(x, z); if (f === f && yHint + 2.6 > f && f > y - .6) { y = Math.max(y, f); if (out.surface < 0 || (out.road && Math.abs(out.u) > out.road.hw)) { out.surface = SURF.concrete; out.road = null; } } } // apron, taxiway and car park
     if (this.shops?.near(x, z)) { const F = this.shops.floor(x, z, y, yHint, this._fl ||= {}); if (F) { y = F.y; if (F.hard && (out.surface < 0 || !out.road || Math.abs(out.u) > out.road.hw)) { out.surface = SURF.concrete; out.road = null; } } } // a filling station, or the car park of a restaurant
+    if (this.woods?.near(x, z)) { const f = this.woods.floor(x, z, y, yHint); if (f === f) { y = f; out.surface = SURF.concrete; out.road = null; } } // boards, stairs and jetties in the woods, and the rock that hangs over the falls
     if (out.surface < 0) out.surface = this.surface(x, z, y);
     if (y < 0.0 && !out.road) out.surface = SURF.water;
     out.y = y; return out;
   }
   /** y: how high the one who asks is; it is dry in a tunnel. */
-  waterLevel(x, z, y) { if (y !== undefined && this.tunnels?.in(x, y, z)) return -1e3; if ((x - 760) ** 2 / 1.69 + (z + 640) ** 2 < 330 * 330) return 78; if (x > 280 && x < 1500 && z > -520 && z < 1900) { let b = 1e9, l = 0; for (let i = 0; i < this.river.length; i += 2) { const r = this.river[i], d = (r[0] - x) ** 2 + (r[1] - z) ** 2; if (d < b) { b = d; l = r[2]; } } if (b < 400) return l; } return 0; }
+  waterLevel(x, z, y) {
+    if (y !== undefined && this.tunnels?.in(x, y, z)) return -1e3;
+    for (const r of this.rivers) { const B = r.box; if (x < B[0] || x > B[1] || z < B[2] || z > B[3]) continue; let b = 1e9, q = null; for (const p of r.p) { const d = (p[0] - x) ** 2 + (p[1] - z) ** 2; if (d < b) { b = d; q = p; } } if (b < (q[3] + 4) ** 2 && q[2] > 0 && !(y < q[2] - 12)) return q[2]; } for (const L of this.lakes) if (((x - L.x) / L.rx) ** 2 + ((z - L.z) / L.rz) ** 2 < 1) return L.y;
+    if ((x - 760) ** 2 / 1.69 + (z + 640) ** 2 < 330 * 330) return 78; if (x > 280 && x < 1500 && z > -520 && z < 1900) { let b = 1e9, l = 0; for (let i = 0; i < this.river.length; i += 2) { const r = this.river[i], d = (r[0] - x) ** 2 + (r[1] - z) ** 2; if (d < b) { b = d; l = r[2]; } } if (b < 400) return l; } return 0; }
+  /** Rivers and lakes of the north: { name, p: [x, z, water, half width] } and { x, z, y, rx, rz }. */
+  waters(rivers, lakes) { this.lakes = lakes; this.rivers = rivers; for (const r of rivers) { const X = r.p.map(p => p[0]), Z = r.p.map(p => p[1]); r.box = [Math.min(...X) - 30, Math.max(...X) + 30, Math.min(...Z) - 30, Math.max(...Z) + 30]; } }
   surface(x, z, y) {
-    const i = clamp((x + HALF) / 5 | 0, 0, 1023), j = clamp((z + HALF) / 5 | 0, 0, 1023), o = j * 1024 + i, s = this.splat;
+    const i = clamp((x - X0) / 5 | 0, 0, N / 2 - 1), j = clamp((z - Z0) / 5 | 0, 0, N / 2 - 1), o = j * N / 2 + i, s = this.splat;
     if (s.snow[o] > 110) return SURF.snow; if (s.salt[o] > 120) return SURF.salt; if (s.sand[o] > 120) return SURF.sand; if (s.desert[o] > 120) return SURF.dirt; if (s.dirt[o] > 140) return SURF.dirt; return SURF.grass;
   }
   /** Is this in Port Lantern, or within m metres of it? */
@@ -206,14 +216,14 @@ export class World {
   }
   _colliders() {
     // Trees and rocks as circles in a uniform grid, buildings as oriented boxes.
-    const P = this.plants, solid = P.species.map(s => ({ spruce: .32, pine: .30, oak: .45, maple: .36, birch: .20, palm: .24, poplar: .30, juniper: .26, cactus: .34, blossom: .26, snag: .24, rockA: 1.1, rockB: 1.0, rockC: 1.2 })[s] || 0), G = this.G = 24, W = this.GW = Math.ceil(WORLD / G), cnt = new Uint32Array(W * W + 1), cell = i => clamp((P.z[i] + HALF) / G | 0, 0, W - 1) * W + clamp((P.x[i] + HALF) / G | 0, 0, W - 1);
+    const P = this.plants, solid = P.species.map(s => ({ spruce: .32, pine: .30, giant: 1.7, oak: .45, maple: .36, birch: .20, palm: .24, poplar: .30, juniper: .26, cactus: .34, blossom: .26, snag: .24, rockA: 1.1, rockB: 1.0, rockC: 1.2 })[s] || 0), G = this.G = 24, W = this.GW = Math.ceil(SPAN / G), cnt = new Uint32Array(W * W + 1), cell = i => clamp((P.z[i] - Z0) / G | 0, 0, W - 1) * W + clamp((P.x[i] - X0) / G | 0, 0, W - 1);
     for (let i = 0; i < P.n; i++) if (solid[P.sp[i]]) cnt[cell(i) + 1]++; for (let i = 0; i < W * W; i++) cnt[i + 1] += cnt[i]; const at = cnt.slice(), list = this.treeList = new Uint32Array(cnt[W * W]); for (let i = 0; i < P.n; i++) if (solid[P.sp[i]]) list[at[cell(i)]++] = i; this.treeIdx = cnt; this.solid = solid;
     this.boxes = []; this.boxCells = new Map(); this.walls = []; this.wallCells = new Map();
   }
   /** The summit this place belongs to, if any. m: that many metres around it, too. */
   topAt(x, z, m = 0) { for (const t of this.tops || NONE) if (t.near(x, z, m)) return t; return null; }
   /** Nobody on foot gets there: over a parapet on one of the summits, or in front of a cabin of the cable car. */
-  barred(x, z, r, y) { for (const t of this.tops || NONE) if (t.off(x, z, r, y)) return true; return false; }
+  barred(x, z, r, y) { for (const t of this.tops || NONE) if (t.off(x, z, r, y)) return true; return !!this.woods?.off(x, z, r, y); }
   addBox(b) { b.r = hypot2(b.hx, b.hz); const k = this.boxes.push(b) - 1, G = 32; b.c = Math.cos(b.yaw || 0); b.s = Math.sin(b.yaw || 0); for (let i = Math.floor((b.x - b.r) / G); i <= Math.floor((b.x + b.r) / G); i++) for (let j = Math.floor((b.z - b.r) / G); j <= Math.floor((b.z + b.r) / G); j++) { const key = i * 4096 + j; let l = this.boxCells.get(key); if (!l) this.boxCells.set(key, l = []); l.push(k); } return b; }
   addWall(x0, z0, x1, z1, y, h, kind = 0) { const w = { x0, z0, x1, z1, y, h, kind }, k = this.walls.push(w) - 1, G = 32; const n = Math.ceil(hypot2(x1 - x0, z1 - z0) / 8) + 1, seen = new Set(); for (let q = 0; q <= n; q++) { const key = Math.floor(lerp(x0, x1, q / n) / G) * 4096 + Math.floor(lerp(z0, z1, q / n) / G); if (seen.has(key)) continue; seen.add(key); let l = this.wallCells.get(key); if (!l) this.wallCells.set(key, l = []); l.push(k); } }
 }

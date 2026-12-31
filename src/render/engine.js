@@ -9,6 +9,7 @@ import { Post } from './post.js';
 import { Shadows } from './shadows.js';
 import { Horizon, Lowlands } from './occlude.js';
 import { SIGHT, veil } from './pieces.js';
+import { picture } from '../world/north.js';
 
 export const QUALITY = {
   low: { name: 'Low', scale: .72, msaa: 0, fxaa: true, shadow: 2048, ao: false, rays: false, blur: true, ca: false, lod: 150, grass: .30, trees: .55, tex: 512, sky: [1024, 384], probe: 0, near: 90, mirror: 0 },
@@ -23,8 +24,8 @@ export class Engine {
   }
   async init(world, onStep = () => { }) {
     const r = this.r, q = this.q, tex = this.tex = {}; this.world = world; const L = n => LAYERS.map(l => `./assets/tex/${l}_${n}.webp`), ld = new THREE.TextureLoader(); let k = 0; const st = () => onStep(++k / (LAYERS.length * 2 + 1));
-    [tex.detC, tex.detN, tex.macro] = await Promise.all([textureArray(r, L('c'), { srgb: true, size: q.tex, onStep: st }), textureArray(r, L('n'), { size: q.tex, onStep: st }), ld.loadAsync('./assets/world/ground.webp').then(t => { st(); t.flipY = false; t.anisotropy = 4; t.colorSpace = THREE.NoColorSpace; t.needsUpdate = true; return t; })]);
-    this.sky = new Sky(r, { w: q.sky[0], h: q.sky[1] }); this.scene.add(this.sky.dome); this.terrain = new Terrain(r, world, tex); this.terrain.meshes.forEach(m => this.scene.add(m)); this.tshadow = new TerrainShadow(r, this.terrain); this.roads = buildRoads(world, tex); this.scene.add(this.roads); const land = new Lowlands(world.H, 2048, 2.5, 2560); if (world.tunnels) land.open(world.tunnels.open()); this.horizon = new Horizon(land); this.water = new Water(r, this.terrain, world); this.scene.add(this.water.group); this.shadows = new Shadows(r, q.shadow); this.post = new Post(r); this.keep = new Pass(`uniform sampler2D tCol, tDep; uniform vec2 uNF; void main(){ vec3 c = texture(tCol, vUv).rgb; if (any(isnan(c))) c = vec3(0); oCol = vec4(min(c, vec3(30.0)), min(uNF.x * uNF.y / (uNF.y - texture(tDep, vUv).r * (uNF.y - uNF.x)), 9000.0)); }`, { tCol: { value: null }, tDep: { value: null }, uNF: { value: new THREE.Vector2() } });
+    [tex.detC, tex.detN, tex.macro] = await Promise.all([textureArray(r, L('c'), { srgb: true, size: q.tex, onStep: st }), textureArray(r, L('n'), { size: q.tex, onStep: st }), picture().then(c => { st(); const t = new THREE.CanvasTexture(c); t.flipY = false; t.anisotropy = 4; t.colorSpace = THREE.NoColorSpace; t.needsUpdate = true; return t; })]);
+    this.sky = new Sky(r, { w: q.sky[0], h: q.sky[1] }); this.scene.add(this.sky.dome); this.terrain = new Terrain(r, world, tex); this.terrain.meshes.forEach(m => this.scene.add(m)); this.tshadow = new TerrainShadow(r, this.terrain); this.roads = buildRoads(world, tex); this.scene.add(this.roads); const land = new Lowlands(world.H); if (world.tunnels) land.open(world.tunnels.open()); this.horizon = new Horizon(land); this.water = new Water(r, this.terrain, world); this.scene.add(this.water.group); this.shadows = new Shadows(r, q.shadow); this.post = new Post(r); this.keep = new Pass(`uniform sampler2D tCol, tDep; uniform vec2 uNF; void main(){ vec3 c = texture(tCol, vUv).rgb; if (any(isnan(c))) c = vec3(0); oCol = vec4(min(c, vec3(30.0)), min(uNF.x * uNF.y / (uNF.y - texture(tDep, vUv).r * (uNF.y - uNF.x)), 9000.0)); }`, { tCol: { value: null }, tDep: { value: null }, uNF: { value: new THREE.Vector2() } });
     const nt = new THREE.DataTexture(new Uint8Array(4), 1, 1); nt.needsUpdate = true; U.uNightTex.value = nt;
   }
   /** Compile every shader before play, in parallel where the browser can, so nothing stalls mid-drive. */

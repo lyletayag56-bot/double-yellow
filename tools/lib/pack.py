@@ -20,3 +20,17 @@ def write(path, arrays, meta=None):
         by = d.view(np.uint8).reshape(-1, st, a.dtype.itemsize); enc = b''.join(by[:, s, b].tobytes() for s in range(st) for b in range(a.dtype.itemsize))
         items.append({'n': name, 't': JS[a.dtype.name], 'l': int(u.size), 's': st, 'o': off, **it}); blobs.append(enc); off += len(enc)
     h = json.dumps({'meta': meta or {}, 'items': items}).encode(); out = png(b'DYPK' + struct.pack('<I', len(h)) + h + b''.join(blobs)); open(path, 'wb').write(out); return len(out)
+def read(path):
+    """What write() has written: ({name: array}, meta). Planes come back in two dimensions."""
+    b = open(path, 'rb').read(); i, raw, width = 8, b'', 0
+    while i < len(b):
+        n, t = struct.unpack('>I4s', b[i:i + 8]); d = b[i + 8:i + 8 + n]; i += 12 + n
+        if t == b'IHDR': width, height = struct.unpack('>II', d[:8])
+        elif t == b'IDAT': raw += d
+    a = np.frombuffer(zlib.decompress(raw), np.uint8).reshape(height, width + 1); assert not a[:, 0].any(); a = a[:, 1:].tobytes(); assert a[:4] == b'DYPK'; n = struct.unpack('<I', a[4:8])[0]; h = json.loads(a[8:8 + n]); a = a[8 + n:]; out = {}
+    for it in h['items']:
+        T = np.dtype(it['t'][:-5].lower()); k = T.itemsize; st = it['s']; m = it['l']; by = np.frombuffer(a, np.uint8, m * k, it['o']); u = by.reshape(st, k, m // st).transpose(2, 0, 1).reshape(-1).copy().view({1: np.uint8, 2: np.uint16, 4: np.uint32}[k])
+        if it.get('p') == 2: w = it['w']; d = u.astype(np.int64).reshape(-1, w); d = np.where(d & 1, -(d + 1) // 2, d // 2); u = (np.cumsum(np.cumsum(d, 0), 1) % (1 << (8 * k))).astype(u.dtype)
+        else: u = (np.cumsum(u.reshape(-1, st).astype(np.uint64), 0) % (1 << (8 * k))).astype(u.dtype).reshape(-1)
+        out[it['n']] = u.view(T)
+    return out, h['meta']

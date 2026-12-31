@@ -2,6 +2,7 @@
 // Runs at a fixed 120 Hz. No DOM and no three.js, so Node can drive it in tests.
 import { clamp, sat, lerp, smooth, wrapPi } from '../core/math.js';
 import { SURF } from '../world/world.js';
+import { X0, Z0 } from '../world/size.js';
 
 export const STEP = 1 / 120, G = 9.81;
 // [grip, slide retention, rolling drag, bumpiness] per surface, and how each tyre type copes off tarmac
@@ -99,7 +100,7 @@ export class Car {
   }
   /** Trees, rocks, buildings, barriers. */
   _static(world) {
-    const { k, p, l, f } = this, hx = k.hx, hz = k.hz, far = Math.max(4.5, hz + 2), base = p[1] - k.h, G_ = world.G, W = world.GW, P = world.plants, ci = clamp((p[0] + 2560) / G_ | 0, 1, W - 2), cj = clamp((p[2] + 2560) / G_ | 0, 1, W - 2); const fl = Math.hypot(f[0], f[2]) || 1, fx = f[0] / fl, fz = f[2] / fl, lx = fz, lz = -fx;
+    const { k, p, l, f } = this, hx = k.hx, hz = k.hz, far = Math.max(4.5, hz + 2), base = p[1] - k.h, G_ = world.G, W = world.GW, P = world.plants, ci = clamp((p[0] - X0) / G_ | 0, 1, W - 2), cj = clamp((p[2] - Z0) / G_ | 0, 1, W - 2); const fl = Math.hypot(f[0], f[2]) || 1, fx = f[0] / fl, fz = f[2] / fl, lx = fz, lz = -fx;
     for (let j = cj - 1; j <= cj + 1; j++) for (let i = ci - 1; i <= ci + 1; i++) for (let a = world.treeIdx[j * W + i], b = world.treeIdx[j * W + i + 1]; a < b; a++) { const t = world.treeList[a]; if (P.scale[t] < .02) continue; const dx = P.x[t] - p[0], dz = P.z[t] - p[2]; if (dx * dx + dz * dz > far * far) continue; if (Math.abs(P.y[t] - base) > 4) continue; this._circle(dx * lx + dz * lz, dx * fx + dz * fz, world.solid[P.sp[t]] * P.scale[t], lx, lz, fx, fz, P.y[t] + .6, P.sp[t] > 12 ? 'rock' : 'tree'); }
     let cells = c => c.get(Math.floor(p[0] / 32) * 4096 + Math.floor(p[2] / 32)); if (hz > 3.2) { const K = [0, 1, -1].map(q => Math.floor((p[0] + fx * hz * q) / 32) * 4096 + Math.floor((p[2] + fz * hz * q) / 32)); cells = c => [...new Set(K.flatMap(q => c.get(q) || []))]; } /* long vehicles may reach into the next cells */ const bx = cells(world.boxCells); if (bx) for (const id of bx) { const B = world.boxes[id]; if (base > B.y + B.h - .1 || base + 1.4 < B.y) continue; const dx = p[0] - B.x, dz = p[2] - B.z; if (dx * dx + dz * dz > (B.r + far) ** 2) continue; this._obb(B, dx, dz, lx, lz, fx, fz); }
     if (world.movers) for (const B of world.movers) { /* planes and tugs: solid boxes that move; what counts is how fast one comes at the other */ if (base > B.y + B.h - .1 || base + 1.4 < B.y) continue; const dx = p[0] - B.x, dz = p[2] - B.z; if (dx * dx + dz * dz > (B.r + far) ** 2) continue; const v = this.v; v[0] -= B.vx; v[2] -= B.vz; this._obb(B, dx, dz, lx, lz, fx, fz); v[0] += B.vx; v[2] += B.vz; }

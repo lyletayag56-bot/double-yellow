@@ -1,5 +1,6 @@
 // The front doors of all the houses on the island: which wall they are in, how high the sill lies and what they look like. The walls leave a gap there
 // (src/render/structures.js), a door hangs in it and opens when somebody rings (src/render/homes.js), and the phone knows the way to it (src/game/addresses.js). No three.js.
+import { N, PX, X0, Z0 } from './size.js';
 export const DOOR = { w: .94, h: 2.05 }, PORCH = 2.1; // the door itself, and how far a porch stands out in front of a house
 const KINDS = new Set(['house', 'villa', 'cottage', 'cabin', 'row']);
 /**
@@ -14,7 +15,7 @@ export function frontDoor(world, b) {
  * Gardens outside the town: no wheat up to the windows, and a path of flagstones from the road to every front door, the way people really walk it (homes: from
  * src/game/addresses.js). Changes the map of the grass, so it has to happen before that is drawn; the paths are laid by src/render/shops.js.
  */
-export function gardens(world, homes, half = 2560, n = 2048) {
-  const G = world.control.gh, px = 2 * half / n, spot = (x, z, r, most) => { for (let j = Math.floor((z - r + half) / px); j <= (z + r + half) / px; j++) for (let i = Math.floor((x - r + half) / px); i <= (x + r + half) / px; i++) { const k = j * n + i; if (G[k] > most && Math.hypot((i + .5) * px - half - x, (j + .5) * px - half - z) < r + .4) G[k] = most; } }, out = world.paths = []; for (const b of world.props.buildings) { if (!frontDoor(world, b) || b.kind === 'row' || world.inCity(b.x, b.z)) continue; const S = Math.sin(b.yaw), C = Math.cos(b.yaw), hw = b.w / 2 + 3, hd = b.d / 2 + 4; for (let u = -hw; u <= hw + .1; u += px) for (let f = -hd; f <= hd + 1.6; f += px) spot(b.x + u * C + f * S, b.z - u * S + f * C, 1.6, 46); }
+export function gardens(world, homes) {
+  const G = world.control.gh, n = N, px = PX, spot = (x, z, r, most) => { for (let j = Math.floor((z - r - Z0) / px); j <= (z + r - Z0) / px; j++) for (let i = Math.floor((x - r - X0) / px); i <= (x + r - X0) / px; i++) { const k = j * n + i; if (G[k] > most && Math.hypot((i + .5) * px + X0 - x, (j + .5) * px + Z0 - z) < r + .4) G[k] = most; } }, out = world.paths = []; for (const b of world.props.buildings) { if (!frontDoor(world, b) || b.kind === 'row' || world.inCity(b.x, b.z)) continue; const S = Math.sin(b.yaw), C = Math.cos(b.yaw), hw = b.w / 2 + 3, hd = b.d / 2 + 4; for (let u = -hw; u <= hw + .1; u += px) for (let f = -hd; f <= hd + 1.6; f += px) spot(b.x + u * C + f * S, b.z - u * S + f * C, 1.6, 46); }
   for (const a of homes) { if (a.door.row || world.inCity(a.x, a.z)) continue; const S = Math.sin(a.door.yaw), C = Math.cos(a.door.yaw), P = [[a.x, a.z], ...a.via, [a.at.x + S * .5, a.at.z + C * .5], [a.door.x + S * .16, a.door.z + C * .16]]; out.push(P); for (let i = 1; i < P.length; i++) { const l = Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]), m = Math.ceil(l / 1.2); for (let k = 0; k <= m; k++) spot(P[i - 1][0] + (P[i][0] - P[i - 1][0]) * k / (m || 1), P[i - 1][1] + (P[i][1] - P[i - 1][1]) * k / (m || 1), 1.5, 0); } } return out;
 }

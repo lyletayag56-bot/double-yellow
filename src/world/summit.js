@@ -28,7 +28,7 @@ export class Summit extends Top {
   /** What there is to see from here, for the brass table and for the names in the view: { t, x, z, up }, up is how high above the ground the name points. */
   places() {
     const on = (n, i, x, z) => { const r = this.w.byName[n]; return r ? { x: r.x[i], z: r.z[i] } : { x, z }; };
-    return [{ t: 'Mount Maeve', x: 500, z: -1294, up: 12 }, { t: 'Port Lantern', x: 330, z: 1700, up: 40 }, { t: 'Fennimore', x: -110, z: 420 }, { t: 'Whisper Wood', x: 1500, z: -330, up: 26 }, { t: 'Amber Mesa', x: -1560, z: -260 }, { t: 'The Pan', x: -1290, z: 1250, up: 2 }, { t: 'Kettle Lake', x: 760, z: -640, up: 2 }, { t: 'Gull Key', x: 1968, z: 1950 }, { t: 'Longspan Bridge', ...on('Longspan Bridge', 20, 1700, 1500), up: 30 }, { t: 'Saltmarsh Ring', ...on('Saltmarsh Ring', 0, -900, 1700) }];
+    return [{ t: 'Mount Maeve', x: 500, z: -1294, up: 12 }, { t: 'Port Lantern', x: 330, z: 1700, up: 40 }, { t: 'Fennimore', x: -110, z: 420 }, { t: 'Whisper Wood', x: 1500, z: -330, up: 26 }, { t: 'Amber Mesa', x: -1560, z: -260 }, { t: 'The Pan', x: -1290, z: 1250, up: 2 }, { t: 'Kettle Lake', x: 760, z: -640, up: 2 }, { t: 'Gull Key', x: 1968, z: 1950 }, { t: 'Tall Pines', x: 2480, z: -3262, up: 26 }, { t: 'Longspan Bridge', ...on('Longspan Bridge', 20, 1700, 1500), up: 30 }, { t: 'Saltmarsh Ring', ...on('Saltmarsh Ring', 0, -900, 1700) }];
   }
 
   /** Everything that stands up here. Colliders go to the world, furniture and people to out; the renderer reads what is left in this. */

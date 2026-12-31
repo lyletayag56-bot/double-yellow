@@ -3,6 +3,7 @@
 // Every shop has a frame of its own: u to the left of somebody who stands in its door and looks out, f out towards the street (inside it is negative).
 import { BRANDS, BRANCHES } from '../data/shops.js';
 import { clamp, lerp, smooth, hypot2, hash2 } from '../core/math.js';
+import { N, PX, X0, Z0 } from './size.js';
 
 /** Height of the ceiling, height of a ground floor in town, thickness of a wall. */
 export const CEIL = 3.35, STOREY = 4.4, WALL = .2;
@@ -27,11 +28,11 @@ export class Shops {
 
   // ---- the land
   /** Grade the lots, and let nothing grow on them. H: the heights of the terrain; ps: how wide one of them is; n: how many in a row. */
-  grade(H, n, ps, half) {
+  grade(H) {
     const W = this.w; for (const q of this.lots) {
       const R = Math.hypot(q.L, q.D) / 2 + MARGIN + 3, [cx, cz] = q.at(0, q.D / 2), near = []; for (const r of W.roads) if (r !== q.r) for (let i = 0; i < r.n; i++) if (Math.abs(r.x[i] - cx) < R + 30 && Math.abs(r.z[i] - cz) < R + 30) near.push([r.x[i], r.z[i], r.hw + 5]);
-      const G = W.control.gh; for (let j = Math.floor((cz - R + half) / ps); j <= (cz + R + half) / ps; j++) for (let i = Math.floor((cx - R + half) / ps); i <= (cx + R + half) / ps; i++) {
-        const x = (i + .5) * ps - half, z = (j + .5) * ps - half, [u, d] = q.local(x, z), o = Math.max(Math.abs(u) - q.L / 2, d - q.D), k = (1 - smooth(0, MARGIN, o)) * smooth(-1, 2.4, d); if (k <= 0 || near.some(a => hypot2(a[0] - x, a[1] - z) < a[2])) continue; const c = j * n + i, to = q.h(clamp(u, -q.L / 2, q.L / 2)) - (o < -1 && d > 2.4 ? .12 : .02); H[c] = lerp(H[c], to, k); if (G && o < .8 && d > -.5) G[c] = 0;
+      const G = W.control.gh; for (let j = Math.floor((cz - R - Z0) / PX); j <= (cz + R - Z0) / PX; j++) for (let i = Math.floor((cx - R - X0) / PX); i <= (cx + R - X0) / PX; i++) {
+        const x = (i + .5) * PX + X0, z = (j + .5) * PX + Z0, [u, d] = q.local(x, z), o = Math.max(Math.abs(u) - q.L / 2, d - q.D), k = (1 - smooth(0, MARGIN, o)) * smooth(-1, 2.4, d); if (k <= 0 || near.some(a => hypot2(a[0] - x, a[1] - z) < a[2])) continue; const c = j * N + i, to = q.h(clamp(u, -q.L / 2, q.L / 2)) - (o < -1 && d > 2.4 ? .12 : .02); H[c] = lerp(H[c], to, k); if (G && o < .8 && d > -.5) G[c] = 0;
       }
     }
   }

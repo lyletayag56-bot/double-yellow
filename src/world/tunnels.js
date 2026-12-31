@@ -2,8 +2,9 @@
 // Pure data and maths: the physics, the people, the traffic and the renderer all read the same plan. Places inside are given
 // along the road: s metres from its start, u metres to the left of its centre line, h metres above it.
 import { clamp, lerp, smooth, hypot2 } from '../core/math.js';
+import { SPAN, X0, Z0 } from './size.js';
 
-const HALF = 2560, CS = 16, CG = 320, SHOULDER = 2.2;
+const CS = 16, CG = SPAN / CS, SHOULDER = 2.2;
 /** Cross-sections. wall: from the centre line to either wall; top: height of the roof in the middle; side: where it starts to curve; kerb: the path along the wall starts here and is up metres high (up 0: there is none). */
 export const BORE = { main: { wall: 10.4, top: 7.2, side: 3.4, kerb: 9.0, up: .18 }, mine: { wall: 7.7, top: 5.9, side: 3.1, kerb: 7.7, up: 0 } };
 /** What is special about each of them. hall: a cave the road runs through, from s0 to s1; open: the side without a wall, 1 left or -1 right; bay: where that side is wider, room to stop; water: how high the lake in it stands. */
@@ -24,7 +25,7 @@ export class Tunnels {
       if (!r.tu) continue; const P = PLAN[r.name] || { id: r.name, bore: r.dirt ? 'mine' : 'main' }, B = BORE[P.bore], T = r.T = { ...P, name: r.title || r.name, r, B, k: this.list.length, s0: r.s[r.t0], s1: r.s[r.t1], glass: null }; this.list.push(T);
       let a = -1, b = -1; for (let i = r.t0; i <= r.t1; i++) if (r.tu[i] === 2) { if (a < 0) a = i; b = i; } if (a >= 0) T.glass = { s0: r.s[a], s1: r.s[b] };
       for (const [i, q] of [[r.t0, 1], [r.t1, -1]]) { const y = r.y[i], dx = r.tx[i] * q, dz = r.tz[i] * q; this.mouths.push({ T, q, i, s: r.s[i], x: r.x[i], y, z: r.z[i], dx, dz, yaw: Math.atan2(dx, dz) }); }
-      const m = B.wall + (T.hall ? T.hall.more : 0) + 8; for (let i = r.t0; i < r.t1; i++) { const c = v => clamp((v + HALF) / CS | 0, 0, CG - 1), x0 = c(Math.min(r.x[i], r.x[i + 1]) - m), x1 = c(Math.max(r.x[i], r.x[i + 1]) + m), z0 = c(Math.min(r.z[i], r.z[i + 1]) - m), z1 = c(Math.max(r.z[i], r.z[i + 1]) + m); for (let v = z0; v <= z1; v++) for (let u = x0; u <= x1; u++) { const k = v * CG + u, l = this.cells.get(k); this.flag[k] = 1; l ? l.push(r.id << 16 | i) : this.cells.set(k, [r.id << 16 | i]); } }
+      const m = B.wall + (T.hall ? T.hall.more : 0) + 8; for (let i = r.t0; i < r.t1; i++) { const c = v => clamp(v / CS | 0, 0, CG - 1), x0 = c(Math.min(r.x[i], r.x[i + 1]) - m - X0), x1 = c(Math.max(r.x[i], r.x[i + 1]) + m - X0), z0 = c(Math.min(r.z[i], r.z[i + 1]) - m - Z0), z1 = c(Math.max(r.z[i], r.z[i + 1]) + m - Z0); for (let v = z0; v <= z1; v++) for (let u = x0; u <= x1; u++) { const k = v * CG + u, l = this.cells.get(k); this.flag[k] = 1; l ? l.push(r.id << 16 | i) : this.cells.set(k, [r.id << 16 | i]); } }
       this._walls(T);
     }
     for (const M of this.mouths) this._portal(M); this.seats = []; for (const T of this.list) this._things(T);
@@ -45,7 +46,7 @@ export class Tunnels {
   // ---- where is that?
   /** The place along the nearest tunnel: { T, road, i, t, s, u, y, a, w }, where y is the height of the road there, a the distance from the nearer mouth and w that to the wall. Null in front of a mouth, or more than m metres behind a wall. How high x, z is does not matter here. */
   loc(x, z, m = 0, o = this._o ||= {}) {
-    const cx = (x + HALF) / CS | 0, cz = (z + HALF) / CS | 0, k = cz * CG + cx; if (cx < 0 || cz < 0 || cx >= CG || cz >= CG || !this.flag[k]) return null; const W = this.w; let best = 1e9;
+    const cx = (x - X0) / CS | 0, cz = (z - Z0) / CS | 0, k = cz * CG + cx; if (cx < 0 || cz < 0 || cx >= CG || cz >= CG || !this.flag[k]) return null; const W = this.w; let best = 1e9;
     for (const id of this.cells.get(k)) { const r = W.roads[id >> 16], i = id & 65535, ax = r.x[i], az = r.z[i], dx = r.x[i + 1] - ax, dz = r.z[i + 1] - az; let t = ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1); t = t < 0 ? 0 : t > 1 ? 1 : t; const ex = x - ax - dx * t, ez = z - az - dz * t, d = ex * ex + ez * ez; if (d < best) { best = d; o.road = r; o.i = i; o.t = t; } }
     W.square(o, x, z); const r = o.road, T = o.T = r.T; o.s = lerp(r.s[o.i], r.s[r.next(o.i)], o.t); if (o.s < T.s0 || o.s > T.s1) return null; o.w = this.wall(T, o.s, o.u > 0 ? 1 : -1); if (Math.abs(o.u) > o.w + m) return null; o.a = Math.min(o.s - T.s0, T.s1 - o.s); o.y = W.roadY(o); return o;
   }
