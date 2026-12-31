@@ -226,13 +226,28 @@ Every night from eight to five there is a car show on the big car park on Weaver
 
 | File | What |
 |---|---|
-| `src/data/meet.js` | The guest list: who comes, in what, and what has been done to it; the DJ's songs with their beats a minute |
-| `src/world/meet.js` | The plan: gates, stage, turntable, portal, bays, ring, a place for every car and everybody on foot, solid parts |
+| `src/data/meet.js` | The guest list of the very first evening; the DJ's songs with their beats a minute |
+| `src/data/builds.js` | What all other evenings are drawn from: regulars and their cars, 39 sets of colours, nine ways to build a car, sixteen mottos, what people say |
+| `src/game/lineup.js` | Draws an evening from its number: the same number always gives the same cars, and no car comes as it was the night before |
+| `src/world/meet.js` | The plan: gates, stage, turntable, portal, bays, ring, places to park and solid parts; `plan()` says who stands where on a certain night |
 | `src/game/meet.js` | What a look is worth, tonight's order, a vote, the beat, the car in the ring, and an evening from start to end |
 | `src/render/meet.js` | The structures, the picture wall, neon, beams, glow under the cars, five real spotlights (`uGigP` in `shared.js`) |
 | `src/ui/meet.js`, `src/audio/party.js` | Cards, bays, the vote with its camera, copying a look, two players, the phone message; the music from the stage |
 
-Walk up to a car to see its card, and press the action key to give your own car of that model the same look, or its old one back. Drive into a bay and press it to have your car looked at: paint, wheels, body, lights and stance bring up to twenty points each, a look nobody has seen yet a few more, dents and dirt cost some. First place goes on the turntable until the next evening. To add a car, write a line into `CREW`; the test says whether its parts exist and whether it stands in anybody's way.
+Walk up to a car to see its card, and press the action key to give your own car of that model the same look, or its old one back. Drive into a bay and press it to have your car looked at: paint, wheels, body, lights and stance bring up to twenty points each, a look nobody has seen yet a few more, dents and dirt cost some. Three nights out of four have a motto (chrome, big wings, everything green …): whoever fits gets six points more, and the phone says by day what the next one will be. First place goes on the turntable until the next evening. To add somebody, write a line into `REGULARS`; new colours go into `PALETTES`, a new motto into `MOTTOS` with its rule in `fits()`. The test draws two hundred evenings and says what does not fit.
+
+## Underglow
+
+Under the sills and bumpers of a car runs a strip of 96 lights. There are 23 patterns, one colour, two or all of them, four paths, both directions or there and back, speed, length, number and brightness; the lights can go by the road (then they stand still on it while the car drives over them), by the music or by the engine, turn red when the driver brakes, and carry on in the wheels and the footwells. Choose in the garage under Paint and style, or on the phone under My car.
+
+| File | What |
+|---|---|
+| `src/game/glow.js` | The patterns and what every single light shows at any moment. Everything else asks this file |
+| `src/ui/glow.js` | The page in the garage with its small moving cars; the page on the phone is in `phoneapps.js` |
+| `src/audio/pulse.js` | Finds the beat in what the radio plays; without music it counts for itself |
+| `src/render/cars.js`, `src/render/shared.js` | One small texture holds all strips, four rows for each car, every row more blurred than the last (`_strips()`, `strip()`, `neon()`): the nearest six cars really light up the ground |
+
+A pattern is one entry in `PATTERNS`: a function that says how much of the first and of the second colour there is at a place along the path. Whatever flashes stays at three flashes a second or fewer, because faster ones can bring on a fit in some people, and the setting for flashes turns them into a slow swell; the test measures it.
 
 ## Tall Pines
 
@@ -335,7 +350,9 @@ Everything in the scene is put in its place once a frame, right after the system
     node tools/test/lookout.mjs           # real key presses at the lookout, alone and with two players
     node tools/test/cable.test.mjs        # "rope", "door", "walk", "square" or "road": the cable car and the second summit
     node tools/test/skyride.mjs           # the same in the real game: keys, two players, gamepad, fingers
-    node tools/test/meet.test.mjs         # the car show: the guest list, the room, points and prizes, every wheel on the ground, the crowd
+    node tools/test/meet.test.mjs         # the car show: two hundred evenings, the room, points and prizes, every wheel on the ground, the crowd
+    node tools/test/glow.test.mjs         # the light under the cars: every pattern with every setting, speed, flashes, colours, the texture
+    node tools/test/glow.mjs              # "garage", "phone", "show" or "traffic": the same in the real game with real keys
     node tools/test/meet.mjs              # "vote", "foot", "two" or "day": the same in the real game with real keys
     node tools/test/woods.test.mjs        # Tall Pines: the land, the ways, marshmallows, deer
     node tools/test/woods.mjs             # "cabin", "camp", "two", "wild" or the id of a race there: the same in the real game with real keys

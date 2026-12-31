@@ -6,6 +6,7 @@ import { PEOPLE } from '../data/missions.js';
 import { Roadmap, plan, follow } from './nav.js';
 import { Pen, W, H, C } from './phonekit.js';
 import { h } from './hud.js';
+import { moves } from '../game/glow.js';
 import { hull, at as point } from '../game/lift.js';
 import { clamp, damp, lerp } from '../core/math.js';
 
@@ -112,9 +113,9 @@ export class Phones {
     return { el, c, box, on: false, key: '', fit: () => { const s = p.hud.el.style, k = s.cssText; if (k !== was) { was = k; for (const n of ['left', 'top', 'width', 'height', 'display']) box.style[n] = s[n]; } } };
   }
 
-  /** Whoever has never used it hears from Mags, once a visit. */
+  /** Whoever has never used it hears from Mags, once a visit. Everybody else hears from her once what she can do with the light under a car. */
   hello(dt) {
-    const g = this.g, d = g.pf.d; if (d.phoned || this.hi || g.mode !== 'roam' || g.mission || g.race || g.versus || g.players.some(p => p.trip) || (this.ht = (this.ht || 0) + dt) < 12) return; this.hi = true; const M = PEOPLE.mags, k = p => g.input.lastDev === 'touch' && !p.i ? 'Tap here.' : `Press ${g.input.hint('phone', p.i)}.`; for (const p of g.players) { g.audio.play('phone_ring', { gain: .7 }); this.of(p).tell({ app: C.blue, icon: (c, x, y, s) => c.drawImage(avatar('mags', M.colour), x, y, s, s), title: M.name, text: `Two new apps on your phone. People pay for lifts and for dinner. ${k(p)}`, ask: home, ttl: 12 }); }
+    const g = this.g, d = g.pf.d, news = d.phoned; if ((news && (d.glowed || g.players.some(p => moves(p.own?.custom) || this.of(p).note || this.of(p).focus))) || this.hi || g.mode !== 'roam' || g.mission || g.race || g.versus || g.players.some(p => p.trip) || (this.ht = (this.ht || 0) + dt) < 12) return; this.hi = true; const M = PEOPLE.mags, k = p => g.input.lastDev === 'touch' && !p.i ? 'Tap here.' : `Press ${g.input.hint('phone', p.i)}.`; for (const p of g.players) { g.audio.play('phone_ring', { gain: .7 }); this.of(p).tell({ app: C.blue, icon: (c, x, y, s) => c.drawImage(avatar('mags', M.colour), x, y, s, s), title: M.name, text: news ? `I can make the light under your car move now. Have a look. ${k(p)}` : `Two new apps on your phone. People pay for lifts and for dinner. ${k(p)}`, ask: news ? PAGES.glow : home, ttl: 12 }); } if (news) { d.glowed = true; g.pf.save(); }
   }
 
   // ---- the way

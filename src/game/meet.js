@@ -1,6 +1,8 @@
 // The Night Shift, the rules: what people think of a car, where that puts it among tonight's cars, and how a vote runs. No DOM, no three.js.
 // What somebody has done to a car counts, not what it cost. A wreck, a dirty one or one straight from the factory leaves everybody cold.
-import { CREW, DONUT, HOURS, SET } from '../data/meet.js';
+import { HOURS, SET } from '../data/meet.js';
+import { lineup, fits, BONUS } from './lineup.js';
+import { KEYS, inWords, moves, settings } from './glow.js';
 import { CARS } from '../data/cars.js';
 import { Car } from '../vehicles/physics.js';
 import { setupFor } from './profile.js';
@@ -16,25 +18,25 @@ const lum = h => { const n = parseInt(h.slice(1), 16); return ((n >> 16) * .3 + 
 
 /** What has been done to a car, in words, the most striking things first. c: its look, D: how it left the factory. */
 export function mods(id, c) {
-  const S = CAR(id), D = S.defaults, L = [], put = (k, v) => { if (v) L.push(v); }; if (c.glow) L.push('Underglow'); if (c.spoiler !== D.spoiler) put('spoiler', NAMES.spoiler[c.spoiler]); if (c.kit !== D.kit) put('kit', NAMES.kit[c.kit]); if (c.finish !== D.finish) put('finish', NAMES.finish[c.finish]); if (c.hood && c.hood !== D.hood) put('hood', NAMES.hood[c.hood]); if (c.rim && c.rim !== D.rim) put('rim', RIMS[c.rim]); else if (c.rimColor !== D.rimColor) L.push('Painted rims'); if (c.livery) L.push('Own design'); if ((c.tint ?? .45) >= .75) L.push('Dark glass'); if (c.tyre && c.tyre !== S.tyre) put('tyre', NAMES.tyre[c.tyre]); return L;
+  const S = CAR(id), D = S.defaults, L = [], put = (k, v) => { if (v) L.push(v); }; if (c.glow) L.push(inWords(c)); if (c.spoiler !== D.spoiler) put('spoiler', NAMES.spoiler[c.spoiler]); if (c.kit !== D.kit) put('kit', NAMES.kit[c.kit]); if (c.finish !== D.finish) put('finish', NAMES.finish[c.finish]); if (c.hood && c.hood !== D.hood) put('hood', NAMES.hood[c.hood]); if (c.rim && c.rim !== D.rim) put('rim', RIMS[c.rim]); else if (c.rimColor !== D.rimColor) L.push('Painted rims'); if (c.livery) L.push('Own design'); if ((c.tint ?? .45) >= .75) L.push('Dark glass'); if (c.tyre && c.tyre !== S.tyre) put('tyre', NAMES.tyre[c.tyre]); return L;
 }
-/** Points for a car, 0 to 20 for each part and 100 in all. o: { id, custom, up, tune }, state: { damage, dirt } 0..1, fresh: nobody here has seen this look before. */
-export function rate(o, { damage = 0, dirt = 0, fresh = false } = {}) {
+/** Points for a car, 0 to 20 for each part and 100 in all. o: { id, custom, up, tune }, state: { damage, dirt } 0..1, fresh: nobody here has seen this look before, fit: it goes with the motto of the night. */
+export function rate(o, { damage = 0, dirt = 0, fresh = false, fit = false } = {}) {
   const S = CAR(o.id), D = S.defaults, c = { ...D, ...o.custom }, P = S.parts || {}, r = {}, has = k => (P[k] || []).length > 1, bike = S.kind === 'bike', truck = S.kind === 'truck'; const own = c.paint !== D.paint || c.finish !== D.finish;
   r.paint = own ? 3 + LOUD[c.finish] + (S.colors.some(q => q.hex === c.paint) ? 0 : 2) : 0; if (c.paint2 !== D.paint2) r.paint += 1; if (c.livery) r.paint += 3 + Math.round(clamp(apart(c.livColor || '#f2f0ea', c.paint) * 4, 0, 2)); r.paint = clamp(r.paint * (bike ? 1.5 : 1), 0, 20);
   let w = 0, W = 0; const add = (yes, n, can = true) => { if (!can) return; W += n; if (yes) w += n; }; add(c.rim !== D.rim, 8, !S.kind); add(c.rimColor !== D.rimColor, 6); add(c.caliper !== D.caliper, 3, !bike); add(c.tyre && c.tyre !== S.tyre, 1, !bike && !truck); add([c.livColor, c.glow, c.paint, c.paint2].some(q => q && apart(q, c.rimColor) < .16) || lum(c.rimColor) < .16 || lum(c.rimColor) > .78, 2, c.rimColor !== D.rimColor); r.wheels = W ? 20 * w / Math.max(W, 14) : 0;
   let b = 0, B = 0; if (has('spoiler')) { B += 9; if (c.spoiler !== D.spoiler) b += { gt: 9, duck: 6, lip: 4, none: 1 }[c.spoiler] ?? 3; } if (has('kit')) { B += 7; b += { race: 7, sport: 4 }[c.kit] || 0; } if (has('hood')) { B += 4; if (c.hood !== D.hood) b += 4; } r.body = B ? 20 * b / Math.max(B, 11) : null;
-  r.lights = (c.glow ? 13 : 0) + ((c.tint ?? .45) >= .75 && !bike ? 4 : bike && c.glow ? 4 : 0) + (c.plate ? 3 : 0);
+  { const g = settings(c); r.lights = clamp((g ? 10 + (moves(c) ? 4 : 0) + (g.C > 1 ? 1 : 0) + (g.wheels && !bike ? 2 : 0) : 0) + ((c.tint ?? .45) >= .75 && !bike ? 4 : bike && g ? 3 : 0) + (c.plate ? 3 : 0), 0, 20); }
   const ride = Math.abs(o.tune?.ride || 0), up = Object.values(o.up || {}).reduce((a, v) => a + (v || 0), 0); r.stance = clamp((bike ? 6 * Math.min(1, ride * 2 + (up ? .5 : 0)) : 9 * Math.min(1, ride * 1.6)) + Math.min(9, up * .9) + (c.horn ? 2 : 0) + (c.trailer && c.trailer !== 'none' ? 4 : 0), 0, 20);
-  const ks = PARTS.map(p => p[0]).filter(k => r[k] !== null); for (const k of ks) r[k] = 3 + r[k] * .85; /* a car as it came from the factory is still a car */ let total = ks.reduce((a, k) => a + r[k], 0) / ks.length * 5; for (const k of ks) r[k] = Math.round(r[k]); const notes = []; if (damage > .22) { total -= 10; notes.push('dents'); } if (dirt > .5 && !['offroad', 'rally'].includes(c.tyre)) { total -= 6; notes.push('dirt'); } if (fresh && total > 25) { total += 4; notes.push('fresh'); }
+  const ks = PARTS.map(p => p[0]).filter(k => r[k] !== null); for (const k of ks) r[k] = 3 + r[k] * .85; /* a car as it came from the factory is still a car */ let total = ks.reduce((a, k) => a + r[k], 0) / ks.length * 5; for (const k of ks) r[k] = Math.round(r[k]); const notes = []; if (damage > .22) { total -= 10; notes.push('dents'); } if (dirt > .5 && !['offroad', 'rally'].includes(c.tyre)) { total -= 6; notes.push('dirt'); } if (fresh && total > 25) { total += 4; notes.push('fresh'); } if (fit && total > 25) { total += BONUS; notes.push('motto'); } if (c.glow && !moves(c)) notes.push('still');
   return { ...r, total: Math.round(clamp(total, 0, 100)), notes };
 }
-/** Everybody on the list with their points tonight, best first. Moods change a little from night to night. */
-export function tonight(night) { return CREW.map((e, i) => { const q = rate({ id: e.id, custom: e.c, tune: { ride: e.low ?? 0 }, up: { engine: 2, tyres: 2, brakes: 1 } }); return { i, e, total: clamp(q.total - 5 + Math.round((hash2(i * 3 + 1, night) - .5) * 9) + (i ? 0 : 5), 20, 96), q }; }).sort((a, b) => b.total - a.total || a.i - b.i); }
+/** Everybody who is here with their points, best first. L: the night, from lineup(). */
+export function tonight(L) { return L.crew.map((e, i) => { const c = { ...CAR(e.id).defaults, ...e.c }, q = rate({ id: e.id, custom: c, tune: { ride: e.low ?? 0 }, up: { engine: 2, tyres: 2, brakes: 1 } }, { fit: fits(L.motto, e.id, c, e.low) }); return { i, e, total: clamp(q.total - 5 - (L.motto ? 4 : 0) + Math.round((hash2(i * 3 + 1, L.n) - .5) * 9) + (i ? 0 : 5), 20, 96), q }; }).sort((a, b) => b.total - a.total || a.i - b.i); }
 /** What people say about it: about the best part, and about the one that lets it down. */
 const GOOD = { paint: 'People keep walking round the paint.', wheels: 'Somebody asked where the wheels are from.', body: 'The body has its own queue.', lights: 'The glow does it.', stance: 'It sits just right.' };
 const POOR = { paint: 'The paint came with the car. It shows.', wheels: 'Nobody looked at the wheels.', body: 'It could do with a wing. Everybody said so.', lights: 'It is dark underneath. Put some light there.', stance: 'It stands there like a bus stop. Bring it down a little.' };
-export function verdict(q) { const L = PARTS.map(p => p[0]).filter(k => q[k] !== null).sort((a, b) => q[b] - q[a]), top = L[0], low = L.at(-1); if (q.notes.includes('dents')) return 'They noticed the dents. Reset the car or drive it through the garage first.'; if (q.notes.includes('dirt')) return 'They wrote "wash me" on the back window.'; if (q.total < 22) return 'Nice car. What have you done to it? Nothing yet. The garage can help.'; return q[low] < 11 ? `${GOOD[top]} ${POOR[low]}` : `${GOOD[top]} There is nothing left to moan about.`; }
+export function verdict(q, motto = null) { const L = PARTS.map(p => p[0]).filter(k => q[k] !== null).sort((a, b) => q[b] - q[a]), top = L[0], low = L.at(-1); if (q.notes.includes('dents')) return 'They noticed the dents. Reset the car or drive it through the garage first.'; if (q.notes.includes('dirt')) return 'They wrote "wash me" on the back window.'; if (q.total < 22) return 'Nice car. What have you done to it? Nothing yet. The garage can help.'; const more = !motto ? '' : q.notes.includes('motto') ? ' And it fits the night.' : ` Tonight’s motto is ${motto.t}. That would have been ${BONUS} points more.`; return (q[low] < 11 ? `${GOOD[top]} ${POOR[low]}` : q.notes.includes('still') ? `${GOOD[top]} But the light just sits there. Make it move.` : `${GOOD[top]} There is nothing left to moan about.`) + more; }
 /** What a place is worth. */
 export const PRIZE = [12000, 8000, 5000], pay = rank => PRIZE[rank - 1] || (rank <= 10 ? 2500 : 800);
 
@@ -74,19 +76,22 @@ function lay(c, x, y, z, yaw, sl = 0, roll = 0, pitch = 0) { const t = Math.atan
 export class Show {
   /** saved: what the profile remembers of earlier nights: { n, top, best, won, seen }. */
   constructor(world, folk, saved = {}) {
-    this.w = world; this.M = world.meet; this.folk = folk; this.disc = new Disc(); this.on = false; this.t = 0; this.turn = 0; this.level = 1; this.cars = []; this.votes = [null, null]; this.last = [null, null]; this.shown = []; this.due = []; this.load(saved); this.ringT = 0; this.round = donut(0, this.M.ring, {}); this.flash = []; this.was = null; this.near = 1e9;
-    for (const q of this.M.spots) if (!q.box) { const D = q.spec.dims; q.box = world.addBox({ x: q.x, z: q.z, yaw: q.yaw, hx: D.width / 2, hz: D.length / 2, y: OFF, h: D.height, kind: 'car' }); }
+    this.w = world; this.M = world.meet; this.folk = folk; for (const p of this.M.places) p.box ||= world.addBox({ x: p.x, z: p.z, yaw: p.yaw, hx: 1.3, hz: 2.9, y: OFF, h: 1.4, kind: 'car' }); this.disc = new Disc(); this.on = false; this.t = 0; this.turn = 0; this.level = 1; this.cars = []; this.votes = [null, null]; this.last = [null, null]; this.shown = []; this.due = []; this.load(saved); this.ringT = 0; this.round = donut(0, this.M.ring, {}); this.flash = []; this.was = null; this.near = 1e9;
   }
-  load(d) { this.d = d; d.n ||= 0; d.seen ||= {}; this.shown.length = 0; this.board = tonight(d.n); }
+  load(d) { this.d = d; d.n ||= 0; d.seen ||= {}; this._draw(); }
+  /** Who comes tonight, in what, and where they stand. */
+  _draw() { const L = this.line = lineup(this.d.n), P = this.M.plan(L.crew, L.n); this.shown.length = 0; this.spots = P.spots; this.people = P.people; for (const q of this.spots) q.box = q.place.box; this.board = tonight(L); this.disc.i = L.song; this.disc.t = 0; this.disc.turn++; }
+  /** Does this car go with the motto of the night? o: as in rate(). */
+  fits(o) { return fits(this.line.motto, o.id, { ...CAR(o.id).defaults, ...o.custom }, o.tune?.ride || 0); }
   /** hour: of the day. eyes: [{x, z}], where the players are. jump: the clock has just been set, nobody was watching. */
   update(dt, hour, eyes, jump = false) {
     const M = this.M, want = hour >= HOURS[0] || hour < HOURS[1]; this.t += dt; this.near = eyes.reduce((d, a) => Math.min(d, M.far(a.x, a.z)), 1e9); if (this.was !== null && want && !this.was) this.dusk(); this.was = this.want = want; this.disc.update(dt);
     if (!this.on) { if (want && this.near < 300 && this.level) this.start(); else return; } else if (this.near > 340 || !this.level || (!want && (jump || this.near > 120 || hour > 7 && hour < 19))) { this.stop(); return; }
     if (this.due.length) { this._park(this.due.shift()); } this.turn = (this.turn + dt * .26) % (Math.PI * 2); this.ringT += dt; this._dance(); this._table(); this._ring(dt); this.votes.forEach((v, i) => { if (v?.update(dt)) { this.last[i] = v; this.votes[i] = null; v.over?.(v); } });
   }
-  /** Another evening: other moods, another list. */
-  dusk() { this.d.n++; this.d.seen = {}; this.shown.length = 0; this.last[0] = this.last[1] = null; this.board = tonight(this.d.n); this.news = true; }
-  start() { this.on = true; this.due = this.M.spots.filter(q => this.level > 1 || q.i % 3 !== 2 || q.table).sort((a, b) => a.i - b.i); this.ringT = 0; /* on Low fewer come, and nobody waits beside a car that is not there */ const here = new Set(this.due.map(q => q.i)), part = { dance: .75, look: .5, ring: .55, bay: .7 }; this.folk?.show(this.M.people.filter(p => (p.i === undefined || here.has(p.i)) && (this.level > 1 || hash2(p.seed, 9) < (part[p.do] ?? 1))), this); }
+  /** Another evening: other cars, other people, another motto. */
+  dusk() { if (this.on) this.stop(); this.d.n++; this.d.seen = {}; this.last[0] = this.last[1] = null; this._draw(); this.news = true; }
+  start() { this.on = true; this.due = this.spots.filter(q => this.level > 1 || q.i % 3 !== 2 || q.table).sort((a, b) => a.i - b.i); this.ringT = 0; /* on Low fewer come, and nobody waits beside a car that is not there */ const here = new Set(this.due.map(q => q.i)), part = { dance: .75, look: .5, ring: .55, bay: .7 }; this.folk?.show(this.people.filter(p => (p.i === undefined || here.has(p.i)) && (this.level > 1 || hash2(p.seed, 9) < (part[p.do] ?? 1))), this); }
   /** How many cars are here tonight. */
   get count() { return this.cars.length + this.due.length; }
   stop() { this.on = false; this.due.length = 0; for (const c of this.cars) c.q.box.y = OFF; this.cars.length = 0; this.ring = null; this.votes[0] = this.votes[1] = null; this.flash.length = 0; this.folk?.show([], this); }
@@ -106,7 +111,7 @@ export class Show {
   _table() { const n = this.cars.find(c => c.q.table); if (!n) return; const q = n.q, c = n.car, B = q.box; lay(c, q.x, q.y, q.z, this.turn); if (n.lean) for (const w of c.wheels) w.cy = q.y; for (const [i, w] of c.wheels.entries()) { const K = c.k.wheel[i]; w.cx = c.p[0] + c.l[0] * K.x + c.f[0] * K.z; w.cz = c.p[2] + c.l[2] * K.x + c.f[2] * K.z; w.cy = q.y; } B.yaw = this.turn; B.c = Math.cos(this.turn); B.s = Math.sin(this.turn); }
   /** Rubber Bill, round and round. */
   _ring(dt) {
-    let r = this.ring; if (!r) { const S = CAR(DONUT.id); r = this.ring = { e: DONUT, spec: S, car: new Car(S, setupFor({ id: S.id, custom: { ...S.defaults, ...DONUT.c }, up: {}, tune: { ride: DONUT.low } })), box: { hx: S.dims.width / 2, hz: S.dims.length / 2, h: S.dims.height, vx: 0, vz: 0, r: hypot2(S.dims.width, S.dims.length) / 2 }, vis: null, id: 'ring', kind: 'show', ctl: { ...HOLD }, k: 0 }; }
+    let r = this.ring; if (!r) { const e = this.line.donut, S = CAR(e.id); r = this.ring = { e, spec: S, car: new Car(S, setupFor({ id: S.id, custom: { ...S.defaults, ...e.c }, up: {}, tune: { ride: e.low } })), box: { hx: S.dims.width / 2, hz: S.dims.length / 2, h: S.dims.height, vx: 0, vz: 0, r: hypot2(S.dims.width, S.dims.length) / 2 }, vis: null, id: 'ring', kind: 'show', ctl: { ...HOLD }, k: 0 }; }
     const R = this.M.ring, o = donut(this.ringT, R, this.round), c = r.car, sl = citySlope(o.z), y = this.w.ground(o.x, o.z, 1e9, this._g ||= {}).y, vx = -Math.cos(o.a) * o.v, vz = Math.sin(o.a) * o.v, S = o.k; lay(c, o.x, y, o.z, o.yaw, sl, .055 * S * Math.sin(this.ringT * 2.3 + 1) * .4 - .045 * S); c.v[0] = vx; c.v[2] = vz; c.v[1] = vz * sl; c.speed = o.v; c.w[1] = -1.18 * S; c.steer = -.62 * S + .1 * Math.sin(this.ringT * 3.1) * S; c.throttle = S ? .55 + .4 * Math.sin(this.ringT * 2.7) ** 2 : 0; c.brake = 0; c.hand = S ? 0 : 1; const E = r.spec.engine; c.rpm += ((S ? lerp(.55, .96, .5 + .5 * Math.sin(this.ringT * 1.9)) * E.redline : E.idle) - c.rpm) * Math.min(1, dt * 5); c.gear = 2; c.limiter = c.rpm > E.redline * .94;
     for (const [i, w] of c.wheels.entries()) { const K = c.k.wheel[i], spin = i < 2 ? o.v * .62 / K.R : S * 58; w.w = spin; w.a += spin * dt; w.on = true; w.surf = SURF.asphalt; w.x = K.x0; w.cx = c.p[0] + c.l[0] * K.x + c.f[0] * K.z; w.cz = c.p[2] + c.l[2] * K.x + c.f[2] * K.z; w.cy = y + (w.cz - o.z) * sl; w.slip = i < 2 ? .7 : S * 2.2; w.slipX = i < 2 ? 0 : S * 15; w.slipY = i < 2 ? S * 1.5 : S * 8; } c.slipMax = S * 2.2;
     const B = r.box, yaw = o.yaw; B.x = o.x; B.z = o.z; B.y = y; B.yaw = yaw; B.c = Math.cos(yaw); B.s = Math.sin(yaw); B.vx = vx; B.vz = vz;
@@ -122,10 +127,10 @@ export class Show {
   /** Everybody who has had points tonight, players included, best first. */
   list() { return [...this.board, ...this.shown].sort((a, b) => b.total - a.total); }
   /** One look of one car counts once a night. */
-  static key(o) { const c = o.custom || {}; return [o.id, c.paint, c.finish, c.paint2, c.livery, c.livColor, c.rim, c.rimColor, c.caliper, c.tyre, c.spoiler, c.kit, c.hood, c.tint, c.glow, c.trailer, o.tune?.ride || 0].join('|'); }
+  static key(o) { const c = o.custom || {}; return [o.id, c.paint, c.finish, c.paint2, c.livery, c.livColor, c.rim, c.rimColor, c.caliper, c.tyre, c.spoiler, c.kit, c.hood, c.tint, ...KEYS.map(k => c[k]), c.trailer, o.tune?.ride || 0].join('|'); }
   /** who: 'Player 1'. o: their car, state: see rate(). over(v) hears the result. */
   begin(bay, who, o, state, over) {
-    const key = Show.key(o), again = !!this.d.seen[key], v = new Vote(o, { ...state, fresh: !again }, this.board); v.who = who; v.bay = bay; v.key = key; v.again = again; v.over = v => { v.done = true; this._count(v); over?.(v); }; this.votes[bay] = v; this.last[bay] = null; return v;
+    const key = Show.key(o), again = !!this.d.seen[key], v = new Vote(o, { ...state, fresh: !again, fit: this.fits(o) }, this.board); v.who = who; v.bay = bay; v.key = key; v.again = again; v.over = v => { v.done = true; this._count(v); over?.(v); }; this.votes[bay] = v; this.last[bay] = null; return v;
   }
   _count(v) {
     const mine = this.shown.findIndex(s => s.key === v.key); if (mine >= 0) this.shown.splice(mine, 1); v.rank = 1 + this.list().filter(b => b.total > v.q.total).length; const e = { key: v.key, i: -1, who: v.who, total: v.q.total, q: v.q, e: { id: v.o.id, own: v.who, name: CAR(v.o.id).name } }; this.shown.push(e); v.of = this.board.length + this.shown.length; v.pay = v.again || v.q.total < 1 ? 0 : pay(v.rank); this.d.seen[v.key] = v.rank; this.d.best = Math.max(this.d.best || 0, v.q.total);

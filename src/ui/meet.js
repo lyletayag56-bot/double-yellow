@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { Show, mods, verdict, Vote, PARTS } from '../game/meet.js';
 import { HOURS } from '../data/meet.js';
+import { settings } from '../game/glow.js';
 import { CARS } from '../data/cars.js';
 import { setupFor } from '../game/profile.js';
 import { APPS as PAGES } from './phoneapps.js';
@@ -14,6 +15,8 @@ export class Nights {
   constructor(game) { this.g = game; this.M = game.world.meet; this.show = new Show(game.world, game.folk, game.pf.d.meet ||= {}); if (game.engine.meet) game.engine.meet.show = this.show; this.show.in = [null, null]; this.x = this.M.x; this.z = this.M.z; }
   _of(p) { return p.night ||= { bay: null, card: null, el: null, push: 0, dip: null, cam: null, fade: new THREE.Vector4(.012, .012, .014, 0), inside: false }; }
   get open() { return !!this.show.want; }
+  /** The DJ, if somebody is near enough to hear him over their own radio. */
+  get near() { const S = this.show; return S.on && S.want && S.near < 110 ? S.disc : null; }
   /** The cars that make a noise of their own, besides those in the simulation. */
   get loud() { const r = this.show.on && this.show.ring; return r?.voice ? [r] : []; }
 
@@ -27,7 +30,7 @@ export class Nights {
   leave() { const S = this.show, r = S.ring; if (S.on) S.stop(); if (r) this._hush(r); S.in[0] = S.in[1] = S.last[0] = S.last[1] = null; this.pair = {}; this.hour = undefined; }
   _hush(r) { r.voice?.dispose?.(); r.voice = null; }
   /** Somebody writes when it begins: the first evenings, and only to people who have nothing else to do. */
-  _call() { const g = this.g; if (g.mode !== 'roam' || g.mission || g.race || g.versus || this.show.near < 60) return; for (const p of g.players) { if (p.trip || g.jobs.desks[p.i]?.job) continue; const k = g.input.lastDev === 'touch' && !p.i ? 'Tap here' : `Press ${g.input.hint('phone', p.i)}`; g.audio.play('phone_ring', { gain: .6 }); g.phones.of(p).tell({ app: '#ff2f8a', icon: badge, title: 'The Night Shift', text: `The car park on Weaver Street is filling up. ${k} to see who is there.`, ask: PAGES.night, ttl: 9 }); } }
+  _call() { const g = this.g; if (g.mode !== 'roam' || g.mission || g.race || g.versus || this.show.near < 60) return; for (const p of g.players) { if (p.trip || g.jobs.desks[p.i]?.job) continue; const k = g.input.lastDev === 'touch' && !p.i ? 'Tap here' : `Press ${g.input.hint('phone', p.i)}`; g.audio.play('phone_ring', { gain: .6 }); g.phones.of(p).tell({ app: '#ff2f8a', icon: badge, title: 'The Night Shift', text: `The car park on Weaver Street is filling up. ${this.show.line.motto ? `Tonight: ${this.show.line.motto.t}. ` : ''}${k} to see who is there.`, ask: PAGES.night, ttl: 9 }); } }
   /** One player: what they stand in front of, which bay they are in. */
   _watch(p, dt) {
     const g = this.g, S = this.show, N = this._of(p), at = g.at(p), foot = !!p.foot && !g.guest.seated(p), c = p.e.car, v = Math.abs(g.pace(p)), here = this.M.on(at[0], at[2], 2) && g.mode === 'roam' && !p.trip && !g.guest.seated(p);
@@ -36,7 +39,7 @@ export class Nights {
     if (here && S.on && S.want && !N.inside) { N.inside = true; if (N.greeted !== S.d.n) { N.greeted = S.d.n; this._greet(p); } } else if (!this.M.on(at[0], at[2], 40)) N.inside = false;
     const n = here && S.on && !voting && N.bay === null && (foot ? v < 6 : v < 2.6) ? S.at(at[0], at[2], foot ? 2.4 : 3.1) : null; if (n !== N.card) { N.card = n; this._card(p, n); } if (voting) this._count(p, S.votes[N.bay]);
   }
-  _greet(p) { const S = this.show, n = S.count; if (!(this.g.pf.d.places || []).includes('night')) return; /* the sign for a new find says it all */ p.hud.message('The Night Shift', S.d.top?.n === S.d.n ? 'Your car is on the turntable' : `${n} cars tonight`, 'brown', 3600); this.g.audio.play('checkpoint', { gain: .7 }); }
+  _greet(p) { const S = this.show, n = S.count; if (!(this.g.pf.d.places || []).includes('night')) return; /* the sign for a new find says it all */ const m = S.line.motto; p.hud.message('The Night Shift', S.d.top?.n === S.d.n ? 'Your car is on the turntable' : (m ? `${m.t}. ${n} cars` : `${n} cars tonight`) + (S.line.n > 1 ? ', and none of them like last night' : ''), 'brown', 4200); this.g.audio.play('checkpoint', { gain: .7 }); }
 
   // ---- what the action key does here
   offer(p) {
@@ -53,8 +56,8 @@ export class Nights {
 
   // ---- the card in front of a car
   _card(p, n) {
-    const N = this._of(p); N.el?.remove(); N.el = null; if (!n) return; const S = this.show, s = n.spec, r = n.i >= 0 && !n.mine ? S.rank(n.i) : null, L = mods(s.id, { ...s.defaults, ...n.e.c }), top = n.mine && S.shown.find(q => q.who === n.mine && q.e.id === s.id);
-    N.el = h('div', { class: 'showcard', style: `--g:${n.e.c.glow || '#f4f1e8'}` }, h('b', {}, n.e.name), h('p', {}, n.mine ? `${n.mine === 'You' ? 'Yours' : n.mine}, ${full(s)}` : `${poss(n.e.own)} ${full(s)}`), h('q', {}, n.e.say), h('ul', {}, L.slice(0, 6).map(t => h('li', {}, t))), r || top ? h('div', { class: 'pts' }, h('b', {}, String(r ? r.total : top.total)), h('span', {}, r ? `points, ${ordinal(r.rank)} tonight` : 'points')) : null); p.hud.el.append(N.el);
+    const N = this._of(p); N.el?.remove(); N.el = null; if (!n) return; const S = this.show, s = n.spec, r = n.i >= 0 && !n.mine ? S.rank(n.i) : null, L = [S.fits({ id: s.id, custom: n.e.c, tune: { ride: n.e.low } }) && 'Fits the motto', ...mods(s.id, { ...s.defaults, ...n.e.c })].filter(Boolean), G = settings(n.e.c), top = n.mine && S.shown.find(q => q.who === n.mine && q.e.id === s.id);
+    N.el = h('div', { class: 'showcard', style: `--g:${n.e.c.glow || '#f4f1e8'};--h:${G?.C === 2 ? G.b : n.e.c.glow || '#f4f1e8'}` }, h('b', {}, n.e.name), h('p', {}, n.mine ? `${n.mine === 'You' ? 'Yours' : n.mine}, ${full(s)}` : `${poss(n.e.own)} ${full(s)}`), h('q', {}, n.mine || S.line.n < 2 ? n.e.say : `“${n.e.say}”`), h('ul', {}, L.slice(0, 6).map(t => h('li', {}, t))), r || top ? h('div', { class: 'pts' }, h('b', {}, String(r ? r.total : top.total)), h('span', {}, r ? `points, ${ordinal(r.rank)} tonight` : 'points')) : null); p.hud.el.append(N.el);
   }
   /** Which of the player's cars gets the look: the one they drive, if it is the same model, or the one in the garage. */
   _own(p, id) { return p.own.id === id ? p.own : this.g.pf.own(id) || this.g.carFor(id); }
@@ -74,7 +77,7 @@ export class Nights {
   }
   /** Everybody has made up their mind. */
   _over(p, v) {
-    const g = this.g, S = this.show, N = this._of(p); v.end = S.t; this._count(p, v); const el = N.el; N.el = null; setTimeout(() => el?.remove(), 5200); el?.append(h('p', { class: 'say' }, verdict(v.q))); g.pf.pay(v.pay); S.in[v.bay] = null; const at = this._bayAt(v.bay), first = v.first && !v.again; if (first && S.d.won === 1) g.pf.d.stripes += 2; g.pf.save();
+    const g = this.g, S = this.show, N = this._of(p); v.end = S.t; this._count(p, v); const el = N.el; N.el = null; setTimeout(() => el?.remove(), 5200); el?.append(h('p', { class: 'say' }, verdict(v.q, S.line.motto))); g.pf.pay(v.pay); S.in[v.bay] = null; const at = this._bayAt(v.bay), first = v.first && !v.again; if (first && S.d.won === 1) g.pf.d.stripes += 2; g.pf.save();
     g.audio.play(v.rank <= 3 ? 'finish_win' : 'finish_ok', { gain: .8 }); g.audio.play(v.q.total > 45 ? 'roar' : 'cheer', { pos: at, gain: v.q.total > 45 ? 1 : .5 }); const pay = v.pay ? `${v.q.total} points, ${cr(v.pay)}${first && S.d.won === 1 ? ' and 2 stripes' : ''}` : `${v.q.total} points. ${v.again ? 'They had seen it tonight, so there is no money' : ''}`; p.hud.message(v.rank === 1 ? 'Car of the night' : `${ordinal(v.rank)} of ${v.of}`, pay, v.rank === 1 ? 'yellow' : '', 6000);
     if (v.rank === 1) { N.cam = { ...(N.cam || { bay: v.bay }), end: 3.2 }; this._later(p, 3.2, () => this._blink(p, () => { S.crown(); N.cam = { t: 0, table: true }; this._later(p, 6.5, () => this._end(p)); })); g.audio.play('airhorn', { gain: .7, pos: this._desk() }); } else this._later(p, 4.2, () => this._end(p)); this._duel(v);
   }

@@ -8,6 +8,8 @@ const BOLTS = 3, SEG = 96; // strikes on show at once, pieces each one is made o
 const ADD = { transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor };
 /** The light in the showroom and behind the title: a dry, late afternoon. */
 export const STUDIO = { hour: 17.15, air: { cover: .58, cirrus: .5, fog: 0, storm: 0, wind: 1, rain: 0, snow: 0 }, wet: 0, white: 0, flash: 0, strikes: [] };
+/** The same place after dark, for work on the lights. */
+export const DIM = { ...STUDIO, hour: 21.35, air: { ...STUDIO.air, cover: .22, cirrus: .3 } };
 
 export class WeatherView {
   constructor(engine, world) {
