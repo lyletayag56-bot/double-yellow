@@ -220,6 +220,20 @@ A cable car runs between the two summits all day: twenty glass cabins on one rop
 
 Where a cabin is depends on nothing but `cable.clock`, so the physics, the people, the picture and the passengers always agree. To move the rope, change `AT` in `cable.js` and `ROPE` in `maeve.py` together. `node tools/test/cable.test.mjs` checks the room around the rope, the doors, the platforms and the road, `node tools/test/skyride.mjs` plays it with keys, gamepad and fingers.
 
+## The Night Shift
+
+Every night from eight to five there is a car show on the big car park on Weaver Street: two rows of cars somebody has worked on, a stage with a DJ, a car of the night on a turntable, a ring of tyres for doughnuts, and two bays for the players. By day the stage is dark and one can wait for the evening there.
+
+| File | What |
+|---|---|
+| `src/data/meet.js` | The guest list: who comes, in what, and what has been done to it; the DJ's songs with their beats a minute |
+| `src/world/meet.js` | The plan: gates, stage, turntable, portal, bays, ring, a place for every car and everybody on foot, solid parts |
+| `src/game/meet.js` | What a look is worth, tonight's order, a vote, the beat, the car in the ring, and an evening from start to end |
+| `src/render/meet.js` | The structures, the picture wall, neon, beams, glow under the cars, five real spotlights (`uGigP` in `shared.js`) |
+| `src/ui/meet.js`, `src/audio/party.js` | Cards, bays, the vote with its camera, copying a look, two players, the phone message; the music from the stage |
+
+Walk up to a car to see its card, and press the action key to give your own car of that model the same look, or its old one back. Drive into a bay and press it to have your car looked at: paint, wheels, body, lights and stance bring up to twenty points each, a look nobody has seen yet a few more, dents and dirt cost some. First place goes on the turntable until the next evening. To add a car, write a line into `CREW`; the test says whether its parts exist and whether it stands in anybody's way.
+
 ## Tunnels
 
 Three roads run underground: Orrin Tunnel through the mountain, with a cave and a lake halfway, Gull Key Tunnel under the sea, with a stretch of glass, and the Copper Mine. `tools/world/under.py` lays them and cuts the ground open at their mouths (it runs as part of `paint.py`); the rest is built from one plan:
@@ -298,6 +312,8 @@ Everything in the scene is put in its place once a frame, right after the system
     node tools/test/lookout.mjs           # real key presses at the lookout, alone and with two players
     node tools/test/cable.test.mjs        # "rope", "door", "walk", "square" or "road": the cable car and the second summit
     node tools/test/skyride.mjs           # the same in the real game: keys, two players, gamepad, fingers
+    node tools/test/meet.test.mjs         # the car show: the guest list, the room, points and prizes, every wheel on the ground, the crowd
+    node tools/test/meet.mjs              # "vote", "foot", "two" or "day": the same in the real game with real keys
     node tools/test/scope.test.mjs        # every telescope, every sight, and life in the street that is looked at
     node tools/test/scope.mjs             # the same with real key presses, mouse and wheel, alone and with two players
     node tools/test/tunnels.test.mjs      # "shape" or "drive": room, light, walls and benches below; every kind of vehicle through every tunnel

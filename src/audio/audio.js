@@ -5,6 +5,7 @@ import { Builder } from './builder.js';
 import { LAYOUT_IDS, BANK_IDS, SHOT_IDS, LOOP_IDS } from './jobs.js';
 import { LAYOUTS, eventsPerRev } from './engines.js';
 import { EngineVoice, TyreVoice, PlaneVoice, gainNode } from './voices.js';
+import { Party } from './party.js';
 import { Radio } from './music.js';
 import { clamp, smooth, SR } from './dsp.js';
 
@@ -31,7 +32,7 @@ export class AudioEngine {
     this.base = base.endsWith('/') ? base : base + '/'; this.ctx = null; this.given = context; this.offline = !!context && typeof context.startRendering === 'function'; this.workers = workers;
     this.levels = { ...LEVELS }; this.listeners = [{ pos: [0, 0, 0], fwd: [0, 0, -1], up: [0, 1, 0], right: [1, 0, 0], vel: ZERO }]; this.split = 'v';
     this.shots = new Map(); this.loops = new Map(); this.banks = new Map(); this.bodies = new Map(); this.waiting = []; this.voices = new Set(); this.playing = 0; this.lastAt = new Map(); this.ambience = {}; this.bus = null; this.core = 0; this.booted = false;
-    this.music = new Radio(this);
+    this.music = new Radio(this); this.party = new Party(this);
   }
   // ---- start-up ------------------------------------------------------------------------------------------
   /**
@@ -42,7 +43,7 @@ export class AudioEngine {
     if (this.ctx) { this._wake(); if (this.boot) await this.boot; return this.running; }
     try {
       const AC = globalThis.AudioContext || globalThis.webkitAudioContext; if (!this.given && !AC) return false;
-      this.ctx = this.given || new AC({ latencyHint: 0.025 }); this._graph(); this.music._start();
+      this.ctx = this.given || new AC({ latencyHint: 0.025 }); this._graph(); this.music._start(); this.party._start();
       this.boot = this._boot(); for (const f of this.waiting.splice(0)) f(); this._ambient(); await this.boot;
     } catch (e) { console.warn('audio unavailable', e); this.ctx = null; this.bus = null; return false; }
     return this.running;
@@ -169,7 +170,7 @@ export class AudioEngine {
     }
   }
   // ---- life cycle ----------------------------------------------------------------------------------------
-  suspend() { this.music._suspend(); if (this.ctx && !this.offline && this.ctx.state === 'running') return this.ctx.suspend().catch(() => {}); return Promise.resolve(); }
+  suspend() { this.music._suspend(); this.party.el?.pause(); if (this.ctx && !this.offline && this.ctx.state === 'running') return this.ctx.suspend().catch(() => {}); return Promise.resolve(); }
   async resume() { await this._wake(); this.music._resume(); return this.running; }
   /** Tear everything down. The object cannot be used again. */
   close() { clearInterval(this.timer); for (const v of [...this.voices]) v.dispose(); this.music.setMenu(false); this.music.tune(''); if (this.builder) this.builder.close(); if (this.ctx && this.ctx.close && !this.offline) this.ctx.close().catch(() => {}); }

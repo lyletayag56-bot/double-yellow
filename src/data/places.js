@@ -1,5 +1,5 @@
 // Places worth finding. Whoever gets there first time is paid; the map's list of finds leads to them.
-// at: [x, z], or the part of a tunnel; r: how near one has to come; hint: what the list says before.
+// at: [x, z], or the part of a tunnel; r: how near one has to come; by: only counts by night; hint: what the list says before.
 export const PLACES = [
   { id: 'airport', name: 'Port Lantern Airport', icon: 'plane', at: [-1270, 1228], go: [-1270, 1262], r: 46, hint: 'Planes come and go all day. Walk in and look round.', say: 'Gate 1 has a seat for you, if you like' },
   { id: 'club', name: 'Pan Flying Club', icon: 'plane', at: [-1478, 1192], go: [-1400, 1290], r: 17, hint: 'An open hangar at the west end of the airport.', say: 'They keep the small ones here' },
@@ -9,6 +9,7 @@ export const PLACES = [
   { id: 'copper', name: 'Copper Hall', icon: 'tunnel', in: ['Copper Mine', 'hall'], r: 40, hint: 'In the old mine under Amber Mesa.', say: 'They stopped digging in 1931' },
   { id: 'light', name: 'Kestrel Point lighthouse', icon: 'view', at: [2330, -835], r: 42, hint: 'On the cape in the east.', say: 'It has not missed a night yet' },
   { id: 'sky', name: 'Sky Ride', icon: 'cable', at: [446, -1294], go: [470, -1290], also: [-347, -1300], r: 15, hint: 'A cable car between Mount Maeve and Mount Orrin.', say: 'Twenty cabins, all day long. Walk in and take a seat' },
+  { id: 'night', name: 'The Night Shift', icon: 'show', at: [15, 1395], go: [15, 1462], r: 44, by: 'night', hint: 'A car show on the big car park in Port Lantern, every night from 8 to 5.', say: 'Walk up to a car, or drive into a bay and show yours' },
   { id: 'wind', name: 'West cape wind farm', icon: 'view', at: [-1700, -1180], r: 90, hint: 'Where the wind never stops, in the north-west.', say: 'Every lamp on the island hangs on these' },
 ];
 /** What one of them pays, and all of them together. */

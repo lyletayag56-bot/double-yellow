@@ -153,5 +153,11 @@ const weather = (p, ph) => {
 }; weather.live = .5; weather.dark = true;
 
 /** Every page that can be opened from somewhere else. open: does something at once instead. */
-export const APPS = { home, drive, ride: work('ride'), food: work('food'), offer, maps, messages, wallet, car, radio, weather, camera: { open: ph => { ph.P.close(ph.p); ph.g.photo(); } }, bill };
+/** The car show: how it stands tonight, and the way there. */
+const night = (p, ph) => {
+  const G = ph.g, N = G.nights, S = N.show, on = N.open, L = S.list().slice(0, 6), me = ph.p; p.head('The Night Shift', '#c2205f', { sub: on ? 'Open until 5 in the morning' : 'Every night from 8 to 5' }); p.text(on ? 'Best tonight' : 'Best last night', 20, 112, 17, { w: 800 });
+  L.forEach((b, i) => { const y = 126 + i * 48; p.box(12, y, W - 24, 43, 10, b.who ? C.line : '#fff'); p.text(i + 1, 30, y + 28, 18, { w: 900, al: 'center', c: b.who ? C.ink : C.grey }); p.text(b.who ? b.who === 'You' ? 'Your car' : b.who : b.e.name, 48, y + 20, 15.5, { w: 800, max: 150 }); p.text(b.who ? b.e.name : b.e.own, 48, y + 36, 12.5, { w: 600, c: b.who ? C.ink : C.grey, max: 150 }); p.text(b.total, W - 26, y + 29, 20, { w: 900, al: 'right' }); });
+  const y = 126 + 6 * 48 + 10; if (S.d.best) p.text(`Your best so far: ${S.d.best} points`, W / 2, y + 12, 13.5, { w: 700, c: C.grey, al: 'center' }); const to = { x: 15, z: 1462, name: 'The Night Shift' }; p.button('way', 12, y + 26, W - 24, 48, 'Show the way', () => { G.guide(me, to); ph.home(); ph.open(drive); }, { first: true }); p.button('now', 12, y + 80, W - 24, 42, 'Take me there', () => { ph.P.close(me); G.fastTravel({ id: 'pl-night', x: N.x, z: N.z }); }, { c: C.ink, s: 15 });
+}; night.dark = true; night.live = .5;
+export const APPS = { home, drive, night, ride: work('ride'), food: work('food'), offer, maps, messages, wallet, car, radio, weather, camera: { open: ph => { ph.P.close(ph.p); ph.g.photo(); } }, bill };
 export { street, fmtTime, way, BRANDS };

@@ -1,5 +1,6 @@
 // Everything placed on top of the terrain: rails, signs, lamps, fences, city blocks, harbour.
 // Pure data. Registers colliders on the world and returns lists the renderer turns into meshes.
+import { Meet } from './meet.js';
 import { rng, clamp, lerp, hypot2, hash2 } from '../core/math.js';
 import { Network, LIMIT } from '../game/lanes.js';
 import { inCity } from './hill.js';
@@ -78,7 +79,7 @@ export function buildProps(world) {
   const FEET = { barn: b => [[0, 0, b.w, b.d]], pits: b => [[0, 0, b.w, b.d]], grandstand: b => [[0, 0, b.w, 10.8], [0, -7, b.w * .92 + .5, .5]], turbine: () => [[0, 0, 3.4, 3.4]], silo: () => [[0, 0, 4.6, 4.6]], lighthouse: () => [[0, 0, 6, 6]] }, HOME = b => [[0, 0, b.w, b.d], [0, b.d / 2 + 1, 3.5, 2.3], [b.w / 2 + 2.6, 0, 4.7, 6.1]]; for (const k of ['house', 'cottage', 'cabin', 'villa']) FEET[k] = HOME; // what of a building stands on the ground: across, forward, width, depth
   for (const b of world.buildings) { const o = { ...b }, S = Math.sin(b.yaw), C = Math.cos(b.yaw); out.buildings.push(o); if (!FEET[b.kind]) continue; /* on a slope the lower side needs a foundation */ let gap = -9; for (const [u, v, w, d] of FEET[b.kind](b)) for (let i = -1; i <= 1; i += .25) for (const [p, q] of [[i, 1], [i, -1], [1, i], [-1, i]]) { const X = u + p * w / 2, Z = v + q * d / 2; gap = Math.max(gap, b.y - .5 - g(b.x + X * C + Z * S, b.z - X * S + Z * C)); } if (gap > -.15) o.base = gap + .45; } for (const b of out.buildings) { if (b.slim) continue; if (b.shop) { world.shops.walls(b); continue; } if (b.kind === 'grandstand' || b.kind === 'turbine' || b.kind === 'lighthouse' || b.kind === 'silo' || b.kind === 'observatory') world.addBox({ x: b.x, z: b.z, yaw: b.yaw, hx: Math.max(1.2, b.w * .42), hz: Math.max(1.2, b.d * .42), y: b.y - 2 - (b.base || 0), h: b.h + 4 + (b.base || 0), kind: 'stone' }); else if (b.kind === 'hangar') { for (const s of [1, -1]) world.addBox({ x: b.x + Math.cos(b.yaw) * b.w / 2 * s, z: b.z - Math.sin(b.yaw) * b.w / 2 * s, yaw: b.yaw, hx: .5, hz: b.d / 2, y: b.y - 1, h: 12, kind: 'metal' }); world.addBox({ x: b.x - Math.sin(b.yaw) * b.d / 2, z: b.z - Math.cos(b.yaw) * b.d / 2, yaw: b.yaw, hx: b.w / 2, hz: .5, y: b.y - 1, h: 12, kind: 'metal' }); } else world.addBox({ x: b.x, z: b.z, yaw: b.yaw, hx: b.w / 2, hz: b.d / 2, y: b.y - 2 - (b.base || 0), h: b.h + 3 + (b.base || 0), kind: 'stone' }); }
   for (const [x, y, z, , s] of out.inst.cityTree || []) world.addBox({ x, z, yaw: 0, hx: .2 * s + .06, hz: .2 * s + .06, y, h: 6, kind: 'tree' });
-  return out;
+  { const b = (out.blocks || []).find(b => b.kind === 'lot'); world.meet = b ? new Meet(world, b) : null; } return out;
 }
 /** Check a car against breakable props. Calls hit(prop) for each one knocked down. */
 export function smashNear(props, car, hit) {

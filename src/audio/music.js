@@ -19,7 +19,7 @@ class Deck {
   cue(song, at = 0) { const src = this.r.au.base + song.file, el = this.el; if (el.getAttribute('src') !== src) el.src = src; this.song = song; el.currentTime = at; }
   play() { const p = this.el.play(); if (p && p.catch) p.catch(() => {}); return this; }
   fade(v, tau = .06) { const g = this.gain.gain, t = this.r.au.ctx.currentTime; this.v = v; g.cancelScheduledValues(t); g.setTargetAtTime(v, t, tau); this.level(); clearTimeout(this.rest); if (!v) this.rest = setTimeout(() => this.el.pause(), 200 + tau * 4000); return this; }
-  level() { if (!this.wired) this.el.volume = clamp(this.v * this.r.au._musicLevel(), 0, 1); }
+  level() { if (!this.wired) this.el.volume = clamp(this.v * this.r.below * this.r.au._musicLevel(), 0, 1); }
   get left() { const d = this.el.duration; return (Number.isFinite(d) ? d : this.song.seconds) - this.el.currentTime; }
 }
 
@@ -36,12 +36,12 @@ class Stream {
   _lost(slow) { if (!this.s || !this.open) return; this.open = false; clearTimeout(this.t); if (this.tries++ < (this.heard ? 4 : slow ? 0 : 1)) { this.r._live(this.heard ? 'lost' : 'tuning'); this.t = setTimeout(() => this._dial(), 900 * this.tries); } else { this.stop(); this.r._live('dead'); } }
   stop() { if (!this.s) return; this.s = null; clearTimeout(this.t); clearInterval(this.run); this.run = 0; this.v = this.to = 0; this.el.pause(); this.el.removeAttribute('src'); this.el.load(); }
   fade(v) { this.to = v; this.run ||= setInterval(() => { this.v += clamp(this.to - this.v, -.12, .12); this.level(); if (this.v === this.to) { clearInterval(this.run); this.run = 0; } }, 30); }
-  level() { try { this.el.volume = clamp(this.v * this.r.near * this.r.au._musicLevel() * LIVE, 0, 1); } catch { /* some phones keep the volume to themselves */ } }
+  level() { try { this.el.volume = clamp(this.v * this.r.near * this.r.below * this.r.au._musicLevel() * LIVE, 0, 1); } catch { /* some phones keep the volume to themselves */ } }
 }
 
 export class Radio {
   constructor(au) {
-    this.au = au; this.stations = STATIONS; this.known = new Map(STATIONS.map(s => [s.id, s])); this.kept = []; this.id = ''; this.home = 'lantern'; this.phase = 'off'; this.menu = false; this.away = false; this.near = 1; this.turn = 0; this.band = null; this.way = 1; this.hops = 0; this.silent = new Set(); this.skips = 0; this.fails = 0; this.listeners = new Set();
+    this.au = au; this.stations = STATIONS; this.known = new Map(STATIONS.map(s => [s.id, s])); this.kept = []; this.id = ''; this.home = 'lantern'; this.phase = 'off'; this.menu = false; this.away = false; this.near = 1; this.below = 1; this.turn = 0; this.band = null; this.way = 1; this.hops = 0; this.silent = new Set(); this.skips = 0; this.fails = 0; this.listeners = new Set();
     // where each station is in its songs, and since when: they play on while nobody listens, like real ones
     this.place = Object.fromEntries([...STATIONS, MENU].map(s => { const i = s === MENU ? 0 : Math.floor(Math.random() * s.tracks.length); return [s.id, { i, at: s === MENU ? 0 : s.tracks[i].seconds * .4 * Math.random(), t: performance.now() }]; }));
   }
@@ -114,6 +114,9 @@ export class Radio {
   }
   /** A finger on the dial: 1 is right on the station, 0 between two of them. */
   drift(near) { if (Math.abs(near - this.near) < .01) return; this.near = near; if (this.now) this.now.fade(Math.max(near, .001), .03); this.stream?.level(); this.rustle((1 - near) * .42); }
+
+  /** Something louder is going on outside: 1 is the full radio, 0 none of it. */
+  under(k) { this.below = k; if (!this.duckG) return; this.duckG.gain.setTargetAtTime(k, this.au.ctx.currentTime, .25); this._level(); }
 
   // ---- the car, menus, volume, life cycle
   /** Nobody sits in a car any more: the radio goes off with the engine. With the next driver the same station comes on, at the very place in the song where it stopped. */

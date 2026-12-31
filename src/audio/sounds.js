@@ -165,6 +165,9 @@ const SHOTS = {
   // the summits: the big bell, what the mountain sends back of it, and the doors of the cable car
   bell: [-13, () => { const x = buf(7); strike(x, 0, [[98, 0.85, 3.2], [196, 1, 2.5], [235, 0.72, 1.8], [294, 0.42, 1.2], [392, 0.8, 1.05], [494, 0.26, 0.66], [588, 0.36, 0.56], [784, 0.25, 0.36], [1046, 0.15, 0.2], [1568, 0.1, 0.1]], 1, 951); strike(x, 0, [[98.7, 0.45, 3.2], [197.1, 0.5, 2.5], [393, 0.35, 1]], 1, 952); burst(x, 0, 0.03, 0.5, 953, { f: 1900, q: 0.8, att: 0.0004 }); return room(x, { time: 1.1, mix: 0.14, bright: 3200 }); }],
   bell_far: [-22, () => { const x = buf(6.5); for (const [t, a] of [[0, 1], [0.21, 0.5], [0.38, 0.36]]) for (const [f, l, d] of [[98, 0.7, 2.2], [196, 1, 1.9], [235, 0.6, 1.3], [392, 0.4, 0.7]]) ping(x, t, f, a * l, d, { att: 0.09, ph: f }); return room(x, { time: 2.8, mix: 0.6, bright: 900 }); }],
+  // the car show: a crowd that likes what it sees, one that likes it very much, and the DJ's horn
+  cheer: [-15, () => shouting(2.6, 991, 16, 80)], roar: [-12, () => shouting(4.2, 1013, 30, 230)],
+  airhorn: [-15, () => { const x = buf(1.5); for (const [t, d] of [[0, 0.13], [0.19, 0.13], [0.38, 0.62]]) for (const [f, a] of [[466, 0.5], [554, 0.42], [698, 0.36]]) reed(x, t, d, f, a, { bright: 16, att: 0.008, rel: 0.05, glide: -0.06 }); return room(x, { time: 0.9, mix: 0.2, bright: 5200 }); }],
   sky_door: [-22, () => { const x = buf(1.1); burst(x, 0, 0.6, 0.7, 961, { f: 3000, f2: 1500, q: 0.6, att: 0.03, curve: 1.3 }); burst(x, 0.05, 0.75, 0.3, 962, { f: 420, q: 0.8, att: 0.12, curve: 1.2 }); ping(x, 0.74, 118, 0.9, 0.04, { bend: 0.5, bt: 0.012 }); burst(x, 0.74, 0.03, 0.6, 963, { f: 900, q: 1, att: 0.0006 }); return x; }],
   doorbell: [-17, () => { const x = buf(1.9); chime(x, 0, note(76), 0.9, 0.7); chime(x, 0.52, note(72), 0.9, 0.95); return room(x, { time: 0.6, mix: 0.18, bright: 3400 }); }],
   home_open: [-20, () => { const x = buf(0.7); burst(x, 0, 0.012, 0.9, 911, { f: 1900, q: 1, att: 0.0004 }); strike(x, 0, [[1180, 0.4, 0.02], [2210, 0.24, 0.012]], 1, 912); ping(x, 0.01, 210, 0.5, 0.03, { bend: 0.4 }); for (let i = 0; i < 9; i++) ping(x, 0.12 + i * 0.045, 420 + i * 21, 0.10 - i * 0.006, 0.016, { bend: 0.3, bt: 0.01, att: 0.003 }); burst(x, 0.08, 0.4, 0.18, 913, { f: 420, f2: 760, q: 0.8, att: 0.1, curve: 1.3 }); return x; }],
@@ -300,6 +303,16 @@ function* birds(n) {
   // the same birds, further off, by way of the trees
   const y = x.slice(); for (const [d, g] of [[0.047, 0.26], [0.083, 0.2], [0.131, 0.15], [0.197, 0.1]]) { const o = Math.round(d * HALF); for (let i = 0; i < n; i++) x[(i + o) % n] += g * y[i]; }
   mixIn(x, yield* nl(n, 202, f => bell(f, 1900, 1.6), 0.2, HALF), 0.07); return [x, 0.075, HALF];
+}
+/** People who whoop, clap and whistle for a moment. */
+function shouting(secs, seed, voices, claps) {
+  const x = buf(secs + 0.4), r = rng(seed), V = [[760, 1180], [640, 1050], [820, 1500], [560, 960]]; for (let c = 0; c < voices; c++) {
+    const t0 = 0.42 * r() * r() * secs, len = (0.5 + 0.9 * r()) * Math.min(1.5, secs * 0.45), f = (r() < 0.5 ? 165 + 60 * r() : 270 + 130 * r()), i0 = S(t0), n = Math.min(S(len), x.length - i0), y = new Float32Array(n), rise = 0.25 + 0.5 * r(), a = 0.35 + 0.65 * r(), wob = 4 + 3 * r(); let p = r();
+    for (let i = 0; i < n; i++) { const u = i / n; p += f * (1 + rise * Math.sin(Math.PI * Math.min(1, u * 1.25)) + 0.02 * Math.sin(TAU * wob * i / SR)) / SR; const s = p - Math.floor(p); y[i] = Math.sin(Math.PI * u) ** 0.7 * ((s < 0.34 ? Math.sin(Math.PI * s / 0.34) ** 2 : 0) - 0.17 + 0.07 * (r() - 0.5)); }
+    const v = V[r() * V.length | 0], z = y.slice(), w = y.slice(); biquad(y, 'bp', v[0] * (0.9 + 0.25 * r()), 4.5); biquad(z, 'bp', v[1] * (0.9 + 0.25 * r()), 6); biquad(w, 'bp', 2700, 5); for (let i = 0; i < n; i++) x[i0 + i] += a * (y[i] + 0.7 * z[i] + 0.25 * w[i]);
+  }
+  const k = 0.16 / rmsOf(x); scale(x, k); for (let c = 0; c < claps; c++) burst(x, 0.1 + (secs - 0.4) * r(), 0.018 + 0.012 * r(), 0.10 + 0.22 * r(), seed + 40 + c, { f: 900 + 900 * r(), q: 1.2, att: 0.0006 });
+  for (let c = 0; c < voices / 12; c++) { const t = 0.2 + r() * secs * 0.5, f = 2300 + 700 * r(); ping(x, t, f, 0.10, 0.09, { bend: -0.25, bt: 0.05, att: 0.02 }); ping(x, t + 0.2, f * 1.15, 0.12, 0.16, { bend: 0.18, bt: 0.09, att: 0.02 }); } fade(x, 0, 0.5); return room(x, { time: 0.8, mix: 0.14, bright: 3600 });
 }
 function* crowd(n) {
   // Thirty voices chatting, whooping and clapping. Each is a buzzing source through two vowel resonances, gated by syllables.
