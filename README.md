@@ -155,6 +155,28 @@ There are 27 restaurants, cafés, stores and filling stations one can walk into,
 
 `node tools/test/jobs.test.mjs` checks the rules and walks to every front door, `node tools/test/shops.test.mjs` walks through every shop, and `node tools/test/phone.mjs` plays all of it with real keys, a gamepad and fingers. Its part `sharp` steps the game at exactly 60 pictures a second: movement blurs the world outside (`src/render/post.js`), and must leave alone whatever comes along. Materials say so by writing 0 into alpha, as cars, cabins, phones and everybody in a vehicle do.
 
+## Eating and drinking
+
+Every restaurant, café, store and filling station serves whoever walks in. At the counter the action key (F, Enter, X on a gamepad) opens the menu, and the dish one is looking at stands on the counter. Up and down choose, the action key adds, Space (the right Shift key, Y) pays with the phone. The staff turn to the kitchen and bring it: one thing goes into the hand, more comes on a tray.
+
+- **At a table.** Sit down with the tray (X, `;`, B) and it stands on the table. They eat by themselves; the action key takes the next bite, Q and E choose something else. Whoever gets up early takes the tray along, and outside the rest goes into a bag. The other guests have lunch, too.
+- **On the way.** One thing can be in the hand while walking, running, sitting on a bench or riding along. If one hand is enough for it, the other one can hold the phone. Everything else is in the bag: "My bag" on the first page of the phone.
+- **At the wheel.** A cup or a burger stands between the seats, and the right hand fetches it for every bite. Soup needs a table, and a motorcycle needs both hands.
+- **In the stores** there are things in the fridges, on the shelves, in the coffee corner and at the till, and a few one does not eat: an umbrella that opens by itself when it rains, a sponge and screen wash for the car, oil and tape for its dents, and sparklers.
+
+Food does somebody good for some minutes: "+10% pay" for jobs, "+25% flow", or faster legs. The food book on the phone has all 132 dishes, and a stripe for everybody who has had everything at one place.
+
+| File | What it does |
+|---|---|
+| `src/data/food.js` | Every dish and article: price, what it looks like, how it is eaten, what it does, what it says about itself; what the staff say. A new dish needs a line here and in the menu of its brand in `src/data/shops.js`; afterwards draw the pictures again with `node tools/food/sheet.mjs`. |
+| `src/game/eating.js`, `bites.js` | How somebody eats: picking up, biting, chewing, putting down, and where the hands hold each thing; where the next bite goes, so that all are about as big. Nothing is drawn here. |
+| `src/game/diners.js` | The guests who eat, and the staff who bring an order |
+| `src/render/food.js`, `foodkit.js`, `labels.js` | The models, made from code for every stage between whole and gone, and the labels of bottles and bags |
+| `src/render/snack.js` | Eating at the wheel, seen from the driver's seat. `slot()` finds a flat place between the seats of each cabin. |
+| `src/ui/meals.js`, `foodpages.js` | The menu card, paying, trays, the bag, what food does; the pages on the phone |
+
+Hands get their places from `p.feed`, see `feeding()` in `src/render/people.js`. Counters, fridges, shelves and tables are marked in `src/world/shops.js` (`_desk`, and `t` of a seat). `node tools/test/food.test.mjs` lets somebody of every size eat every dish and walks to every counter, `node tools/test/food.mjs` plays it with real keys, a gamepad and fingers.
+
 ## Time and weather
 
 Press T while driving (hold the D-pad up on a gamepad), or use the weather app on the phone. Drag the sun along the day, pick one of eight kinds of weather or let it change by itself, and set how fast the clock runs. Races follow what you chose, unless the event's page asks for something else. What you change during a race lasts until that race is over.
@@ -369,6 +391,8 @@ Everything in the scene is put in its place once a frame, right after the system
     node tools/test/shops.test.mjs        # every shop: in by the door, to the shelf and back, seats, staff, the camera inside
     node tools/test/jobs.test.mjs         # "offers", "ride", "food", "pay" or "homes": what the apps offer, moods, warm food, pay, and the way to every front door
     node tools/test/phone.mjs             # the phone, rides and deliveries in the real game: keys, two players, gamepad, fingers
+    node tools/test/food.test.mjs         # "list", "bites", "eat", "hands", "models", "shops" or "serve": dishes, bites, hands and lips, models, the way to every counter, the staff
+    node tools/test/food.mjs              # ordering, shopping, eating and drinking in the real game: keys, two players, gamepad, fingers, at the wheel
     node tools/test/occlude.test.mjs 260 7         # cameras, seed: is everything that is left out really hidden?
     node tools/test/hidden.mjs            # the same in the real game: every picture drawn with and without the hidden things must be the same
 

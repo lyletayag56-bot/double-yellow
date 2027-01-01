@@ -185,11 +185,14 @@ function limb(F, hx, hy, hz, tx, ty, tz, px, py, pz) {
   const f = F[0].F, g = F[1].F; for (let i = 0; i < 3; i++) { M1[i] = ax * f[i] + bx * f[3 + i] + cx * f[6 + i]; M1[3 + i] = ay * f[i] + by * f[3 + i] + cy * f[6 + i]; M1[6 + i] = az * f[i] + bz * f[3 + i] + cz * f[6 + i]; M2[i] = ux * g[i] + bx * g[3 + i] + vx * g[6 + i]; M2[3 + i] = uy * g[i] + by * g[3 + i] + vy * g[6 + i]; M2[6 + i] = uz * g[i] + bz * g[3 + i] + vz * g[6 + i]; } G[0] = ex; G[1] = ey; G[2] = ez; G[3] = wx; G[4] = wy; G[5] = wz;
 }
 /** Bring the palm to a place: p.rig says where it is beside the body and how firmly it holds (0: the arm hangs as it likes). Solved with the real arm, so that it ends up there to the millimetre as long as it is within reach. */
+/** Which way the elbow points: out, down and back, the more out the larger e is, and forwards for a hand at the ear. Beside the mouth it has a direction of its own: PO, for each arm, and how much it counts. */
+const PV = new Float64Array(3), PO = new Float64Array(8);
+function elbow(e, sd) { const ef = S(1.35, 2.1, e), o = sd * 4, w = PO[o + 3]; PV[0] = lerp(lerp(.18 + e, .42, ef), PO[o], w); PV[1] = lerp(-.62, PO[o + 1], w); PV[2] = lerp(lerp(-.70, .80, ef), PO[o + 2], w); }
 function grab(g, i, sg, a, sx, st) {
-  const w = g[i + 3]; if (w <= 0) return; const J = sg.J, W = st.wide, R = RM, X = XM, H = RIG, dx = g[i] - X[6], dy = g[i + 1] - X[7], dz = g[i + 2] - X[8], tx = sx * (R[18] * dx + R[21] * dy + R[24] * dz), ty = R[19] * dx + R[22] * dy + R[25] * dz, tz = R[20] * dx + R[23] * dy + R[26] * dz, e = g[i + 4], ef = S(1.35, 2.1, e), f = sg.arm[1].d; let x = 0, y = 0, z = 0, jx, jy, jz;
+  const w = g[i + 3]; if (w <= 0) return; const J = sg.J, W = st.wide, R = RM, X = XM, H = RIG, dx = g[i] - X[6], dy = g[i + 1] - X[7], dz = g[i + 2] - X[8], tx = sx * (R[18] * dx + R[21] * dy + R[24] * dz), ty = R[19] * dx + R[22] * dy + R[25] * dz, tz = R[20] * dx + R[23] * dy + R[26] * dz, e = g[i + 4], f = sg.arm[1].d; elbow(e, sx < 0 ? 1 : 0); let x = 0, y = 0, z = 0, jx, jy, jz;
   for (let k = 0; k < 4; k++) {
     const X0 = J[15] - J[6] + W, Y0 = J[16] - J[7], Z0 = J[17] - J[8]; if (!k) { x = tx - X0; y = ty - Y0; z = tz - Z0; const l = hypot(x, y, z) || 1, q = max(.05, l - .085) / l; x *= q; y *= q; z *= q; } const up = S(-.05, .34, y), fw = S(.15, .5, z); jx = X0 - .018 * up - .012 * fw; jy = Y0 + .052 * up; jz = Z0 + .030 * fw;
-    limb(sg.arm, jx, jy, jz, jx + x, jy + y, jz + z, lerp(.18 + e, .42, ef), -.62, lerp(-.70, .80, ef)); axisRot(T3, f[0], f[1], f[2], g[i + 5]); mul(M3, 0, M2, 0, T3, 0); if (g[i + 6]) { axisRot(T3, H.HT[0], H.HT[1], H.HT[2], -g[i + 6]); T4.set(M3); mul(M3, 0, T4, 0, T3, 0); } if (g[i + 7]) { axisRot(T3, H.HM[0], H.HM[1], H.HM[2], g[i + 7]); T4.set(M3); mul(M3, 0, T4, 0, T3, 0); }
+    limb(sg.arm, jx, jy, jz, jx + x, jy + y, jz + z, PV[0], PV[1], PV[2]); axisRot(T3, f[0], f[1], f[2], g[i + 5]); mul(M3, 0, M2, 0, T3, 0); if (g[i + 6]) { axisRot(T3, H.HT[0], H.HT[1], H.HT[2], -g[i + 6]); T4.set(M3); mul(M3, 0, T4, 0, T3, 0); } if (g[i + 7]) { axisRot(T3, H.HM[0], H.HM[1], H.HM[2], g[i + 7]); T4.set(M3); mul(M3, 0, T4, 0, T3, 0); }
     const G_ = H.G; if (k < 3) { x += tx - G[3] - M3[0] * G_[0] - M3[1] * G_[1] - M3[2] * G_[2]; y += ty - G[4] - M3[3] * G_[0] - M3[4] * G_[1] - M3[5] * G_[2]; z += tz - G[5] - M3[6] * G_[0] - M3[7] * G_[1] - M3[8] * G_[2]; }
   }
   const put_ = (j, v) => { T[a + j] = lerp(T[a + j], v, w); st.cur[a + j] = T[a + j]; }; put_(0, x); put_(1, y); put_(2, z); put_(3, e); put_(4, g[i + 5]); put_(5, g[i + 6]); put_(6, g[i + 7]); put_(7, g[i + 8]);
@@ -211,7 +214,7 @@ export function pose(p, out, o, time, dt, rain) {
   if (item === 'umbrella') st.um = fresh ? 1 : min(1, st.um + dt * 1.7); else if (st.um > 0 && !item && !fresh) { st.um = max(0, st.um - dt * 2.6); if (st.um > .35) item = 'umbrella'; else st.um = 0; } else st.um = 0;
   // distance walked drives the feet
   const dd = p.d - st.d; if (dd > 0 && dd < 3) st.ph += dd / (st.stride || 1.4 * s); else if (fresh) st.ph = rnd(p.seed | 0, 2); st.d = p.d; st.v = fresh ? p.v || 0 : lerp(st.v, p.v || 0, min(1, dt * 9)); if (!fresh && act === 'leap') { const vx = (p.x - st.x) / dt, vz = (p.z - st.z) / dt, c = cos(p.yaw), n = sin(p.yaw), k = min(1, dt * 14), sp = max(2.2, hypot(vx, vz)); st.mx = lerp(st.mx, (vx * c - vz * n) / sp, k); st.mz = lerp(st.mz, (vx * n + vz * c) / sp, k); } else { st.mx = 0; st.mz = 0; } st.x = p.x; st.z = p.z; st.t = time;
-  let mouth = want(p, st, L, time, dt, item); const key = act + item + (p.load ? '+' : '') + (p.reads ? '=' : p.reads === false ? '-' : ''); if (key !== st.key) { if (st.key && !fresh) { st.from.set(st.cur); st.k = 0; } else st.k = 1; st.key = key; }
+  let mouth = want(p, st, L, time, dt, item); if (p.feed) { const F = p.feed; T[HPIT] += F.nod; T[SPIT] += F.lean; T[HROL] += F.roll || 0; mouth = max(mouth * (1 - F.on), F.mouth); } const key = act + item + (p.load ? '+' : '') + (p.reads ? '=' : p.reads === false ? '-' : ''); if (key !== st.key) { if (st.key && !fresh) { st.from.set(st.cur); st.k = 0; } else st.k = 1; st.key = key; }
   if (st.k < 1) { st.k = min(1, st.k + dt / (act === 'leap' || act === 'jump' ? .09 : .25)); const k = st.k * st.k * (3 - 2 * st.k); for (let i = 0; i < NP; i++) T[i] = lerp(st.from[i], T[i], k); mouth *= k; } st.cur.set(T); st.sit = fresh ? +(act === 'sit') : clamp((st.sit || 0) + (act === 'sit' ? dt : -dt) * 4, 0, 1);
   // where the head turns
   let ly = 0, lp = 0; if (p.look) { const dx = p.look[0] - p.x, dz = p.look[2] - p.z, h = hypot(dx, dz); let a = Math.atan2(dx, dz) - p.yaw; a -= TAU * Math.round(a / TAU); if (abs(a) < 2.4 && h > .3) { ly = clamp(a, -1.25, 1.25); lp = clamp(-Math.atan2(p.look[1] - p.y - 1.62 * s, h), -.6, .6); } } else if (p.gaze) { ly = clamp(p.gaze[0], -1.25, 1.25); lp = clamp(-p.gaze[1], -.6, .6); } const lk = fresh ? 1 : 1 - exp(-dt * 7); st.ly += (ly - st.ly) * lk; st.lp += (lp - st.lp) * lk; const on = p.look || p.gaze ? 1 : 0; st.lo = (st.lo ?? on) + (on - (st.lo ?? on)) * lk;
@@ -220,8 +223,9 @@ export function pose(p, out, o, time, dt, rain) {
   put(3, 0, jd(1, 0, 0), jd(1, 0, 1), jd(1, 0, 2)); copy(R, 9, 0); rotY(R, 9, T[SYAW] * .45); rotX(R, 9, T[SPIT] * .5); rotZ(R, 9, T[SROL] * .5); put(6, 1, jd(2, 1, 0), jd(2, 1, 1), jd(2, 1, 2)); copy(R, 18, 9); rotY(R, 18, T[SYAW] * .55); rotX(R, 18, T[SPIT] * .5); rotZ(R, 18, T[SROL] * .5);
   const tw = T[PYAW] + T[SYAW], hy = lerp(T[HYAW], clamp(st.ly - tw, -1.3, 1.3), st.lo), hp = T[HPIT] + (st.lp - (act === 'rig' ? 0 : T[SPIT] * .5)) * st.lo; put(9, 2, jd(3, 2, 0), jd(3, 2, 1), jd(3, 2, 2)); copy(R, 27, 18); rotY(R, 27, hy * .42); rotX(R, 27, hp * .42); rotZ(R, 27, T[HROL] * .5); put(12, 3, jd(4, 3, 0), jd(4, 3, 1), jd(4, 3, 2)); copy(R, 36, 27); rotY(R, 36, hy * .58); rotX(R, 36, hp * .58); rotZ(R, 36, T[HROL] * .5);
   // arms, solved beside the chest
+  PO.fill(0); if (p.feed) feeding(p.feed, s);
   for (let sd = 0; sd < 2; sd++) {
-    const a = sd ? AR : AL, b = sd ? B.armR : B.armL, sx = sd ? -1 : 1; if (act === 'rig') grab(FIT, RIG_.hand + sd * 9, sg, a, sx, st); const up = S(-.05, .34, T[a + 1]), fw = S(.15, .5, T[a + 2]), jx = jd(5, 2, 0) + st.wide - .018 * up - .012 * fw, jy = jd(5, 2, 1) + .052 * up, jz = jd(5, 2, 2) + .030 * fw, e = T[a + 3]; const ef = S(1.35, 2.1, e); limb(sg.arm, jx, jy, jz, jx + T[a], jy + T[a + 1], jz + T[a + 2], lerp(.18 + e, .42, ef), -.62, lerp(-.70, .80, ef));
+    const a = sd ? AR : AL, b = sd ? B.armR : B.armL, sx = sd ? -1 : 1; if (act === 'rig') grab(FIT, RIG_.hand + sd * 9, sg, a, sx, st); if (p.feed) grab(FEED, sd * 9, sg, a, sx, st); const up = S(-.05, .34, T[a + 1]), fw = S(.15, .5, T[a + 2]), jx = jd(5, 2, 0) + st.wide - .018 * up - .012 * fw, jy = jd(5, 2, 1) + .052 * up, jz = jd(5, 2, 2) + .030 * fw, e = T[a + 3]; elbow(e, sd); limb(sg.arm, jx, jy, jz, jx + T[a], jy + T[a + 1], jz + T[a + 2], PV[0], PV[1], PV[2]);
     const f = sg.arm[1].d, H = RIG; axisRot(T3, f[0], f[1], f[2], T[a + 4]); mul(M3, 0, M2, 0, T3, 0); if (T[a + 5]) { axisRot(T3, H.HT[0], H.HT[1], H.HT[2], -T[a + 5]); T4.set(M3); mul(M3, 0, T4, 0, T3, 0); } if (T[a + 6]) { axisRot(T3, H.HM[0], H.HM[1], H.HM[2], T[a + 6]); T4.set(M3); mul(M3, 0, T4, 0, T3, 0); } axisRot(T3, f[0], f[1], f[2], T[a + 4] * .5); T4.set(M2); mul(M2, 0, T4, 0, T3, 0); if (sd) { mirror(M1); mirror(M2); mirror(M3); }
     mul(R, b * 9, R, 18, M1, 0); mul(R, b * 9 + 9, R, 18, M2, 0); mul(R, b * 9 + 18, R, 18, M3, 0); put(b * 3, 2, sx * jx, jy, jz); put(b * 3 + 3, 2, sx * G[0], G[1], G[2]); put(b * 3 + 6, 2, sx * G[3], G[4], G[5]);
   }
@@ -231,7 +235,7 @@ export function pose(p, out, o, time, dt, rain) {
   }
   // skirt and coat hems lie on whichever leg is further forward or back
   const pf = max(PITCH[0], PITCH[1]), pb = min(PITCH[0], PITCH[1]); for (let i = 0; i < 2; i++) { const q = 17 + i, a = i ? pb : pf; copy(R, q * 9, 0); rotX(R, q * 9, -T[PPIT]); rotX(R, q * 9, -(i ? (a > .7 ? a * .97 : min(a * .92, .02)) : max(a * .96, .02))); put(q * 3, 0, 0, jd(17, 0, 1), jd(17, 0, 2)); }
-  thing(p, st, L, item, time);
+  thing(p, st, L, item, time); if (p.feed) carried(p.feed, p, s);
   // into the world: turn, scale, move
   const fr = p.frame, cy = fr ? s : cos(p.yaw) * s, sy = fr ? 0 : sin(p.yaw) * s, px = fr ? 0 : p.x, py = fr ? 0 : p.y, pz = fr ? 0 : p.z; Jd.set(J);
   for (let b = 0; b < NB; b++) {
@@ -251,6 +255,31 @@ function thing(p, st, L, item, time) {
   else if (item === 'phone') { const fx = X[12] - X[x], fy = X[13] + .07 - X[x + 1], fz = X[14] + .06 - X[x + 2], l = hypot(fx, fy, fz) || 1; if (L.call && p.act === 'phone') { copy(R, o, B.head * 9); rotY(R, o, 1.75); rotZ(R, o, -.42); put(x, B.head, -.092, .045, .050); } else { const nx = fx / l, ny = fy / l, nz = fz / l, k = ny, ux = -nx * k, uy = 1 - ny * k, uz = -nz * k, ul = hypot(ux, uy, uz) || 1, a = ux / ul, b = uy / ul, c = uz / ul; R[o] = b * nz - c * ny; R[o + 1] = a; R[o + 2] = nx; R[o + 3] = c * nx - a * nz; R[o + 4] = b; R[o + 5] = ny; R[o + 6] = a * ny - b * nx; R[o + 7] = c; R[o + 8] = nz; X[x] += nx * .012 + a * .035; X[x + 1] += ny * .012 + b * .035; X[x + 2] += nz * .012 + c * .035; } }
   else if (item === 'broom') { const ax = X[x], ay = X[x + 1], az = X[x + 2]; let dx = 0, dy = 1, dz = 0; if (p.act === 'sweep') { const m = B.handL * 9, q = B.handL * 3; const lx = X[q] + R[m] * g[0] + R[m + 1] * g[1] + R[m + 2] * g[2], ly = X[q + 1] + R[m + 3] * g[0] + R[m + 4] * g[1] + R[m + 5] * g[2], lz = X[q + 2] + R[m + 6] * g[0] + R[m + 7] * g[1] + R[m + 8] * g[2]; dx = ax - lx; dy = ay - ly; dz = az - lz; const l = hypot(dx, dy, dz) || 1; dx /= l; dy /= l; dz /= l; } else { dx = -.08; dz = -.12; const l = hypot(dx, dy, dz); dx /= l; dy /= l; dz /= l; } const k = (ay - 1.10 * dy) / dy; X[x] = ax - dx * k; X[x + 1] = 1.10 * dy; X[x + 2] = az - dz * k; const sx = p.act === 'sweep' ? -dz : 1 - dx * dx, sy = p.act === 'sweep' ? 0 : -dx * dy, sz = p.act === 'sweep' ? dx : -dx * dz, sl = hypot(sx, sy, sz) || 1; // the brush lies flat, across the way the handle leans
     R[o] = sx / sl; R[o + 3] = sy / sl; R[o + 6] = sz / sl; R[o + 1] = dx; R[o + 4] = dy; R[o + 7] = dz; R[o + 2] = R[o + 3] * dz - R[o + 6] * dy; R[o + 5] = R[o + 6] * dx - R[o] * dz; R[o + 8] = R[o] * dy - R[o + 3] * dx; }
+}
+
+// ---- somebody eats
+/**
+ * What they hold for it is in p.feed (src/game/eating.js): things: each with k, how far it is on its way to the mouth; c0 and a0, where it is and how it is turned (round, up and along) until then, beside
+ * the chest or, with seat, in the frame of the seat; tip, the point of it that touches the lips, and a1, how it is turned there, seen from the head; R and L: where on it the palms go,
+ * and how the hands are held below (h0) and above (h1): elbow, forearm turn, wrist bend, wrist tilt, grip; on: how much all of this counts. lips and rise: whoever looks through their own eyes has
+ * it all a little further away, or they would never see it. M: where it is in the world, for src/render/food.js.
+ */
+const FEED = new Float64Array(18), MOUTH = [0, -.012, .098], R0 = new Float64Array(9), R1 = new Float64Array(9), R2 = new Float64Array(9), HOLD = [.35, .05, 0, 0, .7];
+const turned = (O, a) => { O.set(ID); rotY(O, 0, a[0]); rotX(O, 0, a[1]); rotZ(O, 0, a[2]); return O; }, by = (R, o, p, i) => R[o + i * 3] * p[0] + R[o + i * 3 + 1] * p[1] + R[o + i * 3 + 2] * p[2];
+function feeding(F, s) {
+  const R = RM, X = XM; FEED.fill(0); for (const t of F.things) {
+    const q = t.k * t.k * (3 - 2 * t.k), D = t.R_ ||= new Float64Array(9), c = t.C_ ||= [0, 0, 0]; turned(R0, t.a0); turned(R2, t.a1); mul(R1, 0, R, B.head * 9, R2, 0); for (let i = 0; i < 9; i++) D[i] = lerp(R0[i], R1[i], q);
+    for (const [u, w] of [[0, -1], [1, 0], [2, 0]]) { if (w >= 0) { const d = D[0] * D[u] + D[3] * D[3 + u] + D[6] * D[6 + u]; for (let i = 0; i < 3; i++) D[i * 3 + u] -= d * D[i * 3]; } if (u === 2) { const d = D[1] * D[2] + D[4] * D[5] + D[7] * D[8]; for (let i = 0; i < 3; i++) D[i * 3 + 2] -= d * D[i * 3 + 1]; } const l = hypot(D[u], D[3 + u], D[6 + u]) || 1; for (let i = 0; i < 3; i++) D[i * 3 + u] /= l; }
+    for (let i = 0; i < 3; i++) { const a = t.seat ? t.c0[i] / s : X[B.chest * 3 + i] + by(R, B.chest * 9, t.c0, i) + (F.rise ? F.rise[i] : 0), b = X[B.head * 3 + i] + by(R, B.head * 9, F.lips || MOUTH, i) - by(D, 0, t.tip, i); c[i] = lerp(a, b, q); } const o = sin(PI * t.k) * (t.arc ?? .035); c[2] += o; c[1] -= o * .25;
+    for (const [n, h] of [[1, t.R], [0, t.L]]) { if (!h) continue; const o = n * 9, a = h.h0 || HOLD, b = h.h1 || a; for (let i = 0; i < 3; i++) FEED[o + i] = c[i] + by(D, 0, h.p, i); FEED[o + 3] = t.on ?? F.on; for (let i = 0; i < 5; i++) FEED[o + 4 + i] = lerp(a[i], b[i], q); PO[n * 4] = .50; PO[n * 4 + 1] = -.85; PO[n * 4 + 2] = .25; PO[n * 4 + 3] = q * FEED[o + 3]; }
+  }
+}
+/** Where these things end up: they stay in the palm, wherever that has got to. */
+function carried(F, p, s) {
+  const R = RM, X = XM, g = RIG.G, fr = p.frame, cy = cos(p.yaw), sy = sin(p.yaw); for (const t of F.things) {
+    const n = t.R ? 1 : 0, h = t.R || t.L, M = t.M ||= new Float32Array(16), D = t.R_, c = t.C_; if (h) { const b = n ? B.handR : B.handL; for (let i = 0; i < 3; i++) c[i] = X[b * 3 + i] + R[b * 9 + i * 3] * (n ? -g[0] : g[0]) + R[b * 9 + i * 3 + 1] * g[1] + R[b * 9 + i * 3 + 2] * g[2] - by(D, 0, h.p, i); }
+    for (let j = 0; j < 4; j++) { const x = j < 3 ? D[j] : c[0] * s, y = j < 3 ? D[3 + j] : c[1] * s, z = j < 3 ? D[6 + j] : c[2] * s, w = j < 3 ? 0 : 1, o = j * 4; if (fr) { M[o] = fr[0] * x + fr[3] * y + fr[6] * z + p.x * w; M[o + 1] = fr[1] * x + fr[4] * y + fr[7] * z + p.y * w; M[o + 2] = fr[2] * x + fr[5] * y + fr[8] * z + p.z * w; } else { M[o] = cy * x + sy * z + p.x * w; M[o + 1] = y + p.y * w; M[o + 2] = cy * z - sy * x + p.z * w; } M[o + 3] = w; }
+  }
 }
 
 // ------------------------------------------------------------------ drawing

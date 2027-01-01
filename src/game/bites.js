@@ -1,0 +1,51 @@
+// What is left of something after a few bites. Seen from above every thing has an outline; it is eaten from its front, towards -z, and each bite takes a round piece out of it.
+// The models in src/render/food.js are cut with this, and the hands in src/game/eating.js know from it where the mouth goes next. No DOM, no three.js.
+const { PI, sin, cos, abs, min, max, hypot, sqrt, round } = Math, clamp = (x, a, b) => x < a ? a : x > b ? b : x;
+
+/** Outlines, as corners [x, z] that run once round. */
+export const disc = (r, n = 40, rz = r) => Array.from({ length: n }, (_, i) => { const a = i / n * 2 * PI; return [sin(a) * r, -cos(a) * rz]; });
+export const rect = (w, d, c = .006, n = 3) => [[1, -1, -PI / 2], [1, 1, 0], [-1, 1, PI / 2], [-1, -1, PI]].flatMap(([x, z, a]) => Array.from({ length: n + 1 }, (_, i) => { const t = a + i / n * PI / 2; return [x * (w / 2 - c) + cos(t) * c, z * (d / 2 - c) + sin(t) * c]; }));
+/** A piece of a round thing: its point towards the eater, its round end away from them. R: how long, a: half the angle. */
+export const fan = (R, a, n = 10, c = .004) => [[c, -R * .62 + c * 1.5], ...Array.from({ length: n + 1 }, (_, i) => { const t = a - 2 * a * i / n; return [sin(t) * R, cos(t) * R - R * .62]; }), [-c, -R * .62 + c * 1.5]];
+/** Half a round thing, the round side towards the eater. */
+export const half = (r, n = 22, k = .1) => [...Array.from({ length: n + 1 }, (_, i) => { const a = -PI / 2 + PI * i / n; return [sin(a) * r, -cos(a) * r * (1 + k) + r * .42]; }), [r * .92, r * .50], [-r * .92, r * .50]];
+/** Three corners, rounded; one of them points to the eater. */
+export const tri = (w, d, c = .006) => { const P = [[0, -d * .6], [w / 2, d * .4], [-w / 2, d * .4]]; return P.flatMap((p, i) => { const a = P[(i + 2) % 3], b = P[(i + 1) % 3], u = (q, l = hypot(q[0] - p[0], q[1] - p[1])) => [(q[0] - p[0]) / l, (q[1] - p[1]) / l], A = u(a), E = u(b); return [0, .5, 1].map(t => [p[0] + (A[0] * (1 - t) + E[0] * t) * c * 1.5, p[1] + (A[1] * (1 - t) + E[1] * t) * c * 1.5]); }); };
+/** Where an outline begins and ends along z, at x. */
+export function span(P, x) { let a = 1e9, b = -1e9; for (let i = 0; i < P.length; i++) { const p = P[i], q = P[(i + 1) % P.length]; if ((p[0] - x) * (q[0] - x) > 0 || p[0] === q[0]) continue; const z = p[1] + (q[1] - p[1]) * (x - p[0]) / (q[0] - p[0]); a = min(a, z); b = max(b, z); } return a > b ? null : [a, b]; }
+
+const areaOf = L => abs(L.reduce((s, p, i) => { const q = L[(i + 1) % L.length]; return s + p[0] * q[1] - q[0] * p[1]; }, 0)) / 2;
+/** How something with this outline gets smaller in n bites, all of them about as big. */
+export class Bites {
+  constructor(P, n, cols = 0) {
+    this.P = P; this.n = n; let a = 1e9, b = -1e9; for (const [x] of P) { a = min(a, x); b = max(b, x); } const W = b - a, area = areaOf(P), r = max(.015, sqrt(area / n / 2.2)), m = this.one = cols || (W < .05 ? 1 : max(1, round(W / (1.6 * r)))); this.r = max(r, W / m * .64); this.cols = []; for (let j = 0; j < m; j++) { const x = a + W * (m === 1 ? .5 : .5 + (j + .5 - m / 2) / m * .94), s = span(P, x) || [0, 0]; this.cols.push({ x, f: s[0], l: max(.004, s[1] - s[0]) }); } this.step = this.cols.reduce((s, c) => s + c.l, 0) / n; this.seen = [];
+    /* in a single row the bites follow the area, so that the point of a slice of pizza goes first and quickly */ if (m === 1) { const c = this.cols[0], Q = [0], N = 40; for (let i = 0; i < N; i++) { const z = c.f + c.l * (i + .5) / N; let p = 1e9, q = -1e9; for (let k = 0; k < P.length; k++) { const u = P[k], v = P[(k + 1) % P.length]; if ((u[1] - z) * (v[1] - z) > 0 || u[1] === v[1]) continue; const x = u[0] + (v[0] - u[0]) * (z - u[1]) / (v[1] - u[1]); p = min(p, x); q = max(q, x); } Q.push(Q[i] + max(0, q - p)); } this.deep = k => { const t = Q[N] * k / n; let i = 0; while (i < N && Q[i + 1] < t) i++; return c.l * min(1, (i + (t - Q[i]) / max(1e-9, Q[i + 1] - Q[i])) / N); }; }
+  }
+  /** After k bites: { C: the round pieces that are gone, A: a place in what is left from where one sees all of it, m: where the next bite goes, [x, z] }. */
+  at(k) {
+    k = clamp(k, 0, this.n); if (this.seen[k]) return this.seen[k]; const L = this.cols, D = L.map(() => 0), pick = () => { let b = 0, m = 1e9; L.forEach((c, j) => { const q = D[j] / c.l + abs(c.x) * .9 + (c.x < 0 ? 0 : .004) + (D[j] >= c.l * .999 ? 9 : 0); if (q < m) { m = q; b = j; } }); return b; };
+    if (this.deep) D[0] = this.deep(k); else for (let i = 0; i < k; i++) { let left = this.step; for (let g = 0; g < 6 && left > 1e-5; g++) { const j = pick(), t = min(left, L[j].l - D[j]); if (t <= 0) break; D[j] += t; left -= t; } }
+    const C = []; L.forEach((c, j) => { if (D[j] > 0) C.push([c.x, c.f + D[j] - this.r, this.r]); }); const j = pick(), o = { C, A: null, m: [L[j].x, L[j].f + D[j]] }; if (!C.length) { o.A = [0, 1].map(i => this.P.reduce((s, p) => s + p[i], 0) / this.P.length); return this.seen[k] = o; }
+    /* the place with the best view */ let best = -1; for (const [j, c] of L.entries()) for (const t of [.12, .35, .6, .85]) { const l = c.l - D[j]; if (l < .002) continue; const A = [c.x, c.f + D[j] + l * t]; if (C.some(q => hypot(A[0] - q[0], A[1] - q[1]) < q[2] + .0012)) continue; const R = []; for (let i = 0; i < 30; i++) { const a = i / 30 * 2 * PI, dx = sin(a), dz = cos(a), d = min(ray(this.P, A, dx, dz)[0], hit(C, A, dx, dz)[0], 1); R.push([A[0] + dx * d, A[1] + dz * d]); } const q = areaOf(R); if (q > best) { best = q; o.A = A; } }
+    o.A ||= [L[j].x, L[j].f + L[j].l - .002]; return this.seen[k] = o;
+  }
+}
+const ray = (P, A, dx, dz) => { let t = 1e9, n = null; for (let i = 0; i < P.length; i++) { const p = P[i], q = P[(i + 1) % P.length], ex = q[0] - p[0], ez = q[1] - p[1], den = dx * ez - dz * ex; if (abs(den) < 1e-12) continue; const px = p[0] - A[0], pz = p[1] - A[1], s = (px * ez - pz * ex) / den, u = (px * dz - pz * dx) / den; if (s > 1e-6 && u >= -1e-6 && u <= 1 + 1e-6 && s < t) { t = s; n = i; } } return [t, n]; };
+const hit = (C, A, dx, dz) => { let t = 1e9, n = -1; C.forEach(([x, z, r], i) => { const px = x - A[0], pz = z - A[1], b = px * dx + pz * dz, d = b * b - (px * px + pz * pz - r * r); if (d <= 0 || b <= 0) return; const s = b - sqrt(d); if (s > 0 && s < t) { t = s; n = i; } }); return [t, n]; };
+/** The edge of what is left: points { x, z, nx, nz, cut } once round, seen from A. cut: -1 where it is still whole, or which bite went through there. */
+export function rim(P, b = null, n = 44) {
+  const C = b?.C || [], mid = [0, 1].map(i => P.reduce((s, p) => s + p[i], 0) / P.length), in_ = ([x, z]) => { let o = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const p = P[i], q = P[j]; if ((p[1] > z) !== (q[1] > z) && x < (q[0] - p[0]) * (z - p[1]) / (q[1] - p[1]) + p[0]) o = !o; } return o; }, A = b?.A && in_(b.A) ? b.A : mid; if (A === mid && C.some(c => hypot(A[0] - c[0], A[1] - c[1]) < c[2])) return { A, L: [] }; /* a layer that is smaller than the rest, and gone already */ const at = a => { const dx = sin(a), dz = cos(a), [t, i] = ray(P, A, dx, dz), [h, c] = hit(C, A, dx, dz), cut = h < t ? c : -1, d = min(t, h) > .5 ? 0 : min(t, h) /* seen from outside of it there is nothing */, x = A[0] + dx * d, z = A[1] + dz * d; let nx, nz; if (cut >= 0) { nx = (C[c][0] - x) / C[c][2]; nz = (C[c][1] - z) / C[c][2]; } else { const p = P[i ?? 0], q = P[((i ?? 0) + 1) % P.length], l = hypot(q[0] - p[0], q[1] - p[1]) || 1; nx = (q[1] - p[1]) / l; nz = -(q[0] - p[0]) / l; if (nx * dx + nz * dz < 0) { nx = -nx; nz = -nz; } } return { a, x, z, nx, nz, cut, e: cut >= 0 ? -1 - cut : i }; };
+  const T = Array.from({ length: n }, (_, i) => i / n * 2 * PI); if (P.length < 20) for (const p of P) T.push((Math.atan2(p[0] - A[0], p[1] - A[1]) + 2 * PI) % (2 * PI)); T.sort((p, q) => p - q); const L = []; for (let i = 0; i < T.length; i++) { if (i && T[i] - T[i - 1] < 1e-4) continue; L.push(at(T[i])); }
+  const O = []; for (let i = 0; i < L.length; i++) { const p = L[i], q = L[(i + 1) % L.length]; O.push(p); if (p.cut === q.cut) continue; let a = p.a, e = q.a < a ? q.a + 2 * PI : q.a; for (let k = 0; k < 8; k++) { const m = (a + e) / 2; at(m).cut === p.cut ? a = m : e = m; } O.push(at(a), at(e)); } return { A, L: O };
+}
+
+// ---- the shapes of everything that is held in the hand and bitten into
+const naan = [[0, -.105], [.030, -.098], [.055, -.075], [.066, -.040], [.064, 0], [.052, .040], [.034, .075], [.016, .098], [0, .104], [-.016, .098], [-.034, .075], [-.054, .040], [-.066, 0], [-.066, -.040], [-.053, -.075], [-.030, -.098]];
+const FLAT = { burger: () => disc(.055), calzone: () => half(.098), loaf: () => disc(.098, 40, .078), naan: () => naan, garlic: () => disc(.033, 30, .050), samosa: () => tri(.082, .078, .004), pizza: () => fan(.122, .49), toast: () => rect(.092, .082, .012), jam: () => disc(.041), scone: () => disc(.033), creamtea: () => disc(.033), sandwich: () => tri(.112, .094, .003), toastie: () => tri(.118, .100, .004), egg: f => f.o.scotch ? disc(.033) : disc(.0225, 30, .030), muffin: () => disc(.034), cookie: () => disc(.036), apple: () => disc(.036), rice: () => tri(.082, .076, .014), pastry: () => rect(.046, .112, .010), taco: () => half(.066, 20, 0).map(([x, z]) => [z * .94 + .004, x * 1.06]), donut: () => disc(.046), six: () => disc(.046), croissant: () => disc(.06) };
+/** Long things lie along z: how long they are, and half as thick. They are eaten from the front end. */
+const LONG = { roll: [.170, .027], wrap: [.180, .029], skewer: [.250, .019], churros: [.150, .0095], bar: [.118, .015], banana: [.170, .0165], choc: [.100, .024], cone: [.150, .030], lolly: [.095, .021], ribs: [.120, .016], corn: [.165, .0235] };
+const seen = new Map();
+/** What one needs to know about a thing in the hand: { B: its bites, P: its outline } for flat things, { l, r } for long ones. Nothing for cups and plates. */
+export function shape(f) { const k = f.key || f.kind; let s = seen.get(k); if (s === undefined) { const P = FLAT[f.kind]?.(f), L = LONG[f.kind]; s = P ? { P, B: new Bites(P, f.b, f.kind === 'pizza' || f.kind === 'pastry' || f.kind === 'taco' ? 1 : 0) } : L ? { l: L[0], r: L[1] } : null; seen.set(k, s); } return s; }
+/** How much of something long is gone after b bites, from 0 to 1. */
+export const gone = (f, b) => b <= 0 ? 0 : min(.95, b / f.b);

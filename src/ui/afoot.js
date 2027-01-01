@@ -134,7 +134,7 @@ export class Afoot {
   }
   /** What can be done with the door or a seat, for the line at the bottom of the picture. busy: there is something else to use, which comes first. */
   prompt(p, busy) {
-    const I = this.g.input, k = I.hint('foot', p.i), f = p.foot, w = f?.w, L = []; if (f) { if (w.seq || w.lh > 0) return L; if (f.near) L.push({ key: k === 'Out' ? 'In' : k, text: p.e.car.k.bike ? 'Get on' : 'Get in' }); const s = w.sat; if (s ? s.k === 'rest' && !s.off && s.kind !== 'scope' : f.spot || (f.still > 1.4 && !busy && !f.near && f.cam.mix <= 0)) L.push({ key: I.hint('sit', p.i), text: s ? 'Stand up' : 'Sit down' }); return L; }
+    const I = this.g.input, k = I.hint('foot', p.i), f = p.foot, w = f?.w, L = []; if (f) { if (w.seq || w.lh > 0) return L; if (f.near) L.push({ key: k === 'Out' ? 'In' : k, text: p.e.car.k.bike ? 'Get on' : 'Get in' }); const s = w.sat; if (s ? s.k === 'rest' && !s.off && s.kind !== 'scope' : f.spot || (f.still > 1.4 && !busy && !f.near && f.cam.mix <= 0)) L.push({ key: I.hint('sit', p.i), text: s ? 'Stand up' : 'Sit down' }); return [...this.g.meals.hints(p), ...L]; }
     return p.stood > 1.3 && this.free(p) && p.e.car.flipT < .2 && !p.top?.fly ? { key: k, text: p.e.car.k.bike ? 'Get off' : 'Get out' } : null;
   }
 

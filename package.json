@@ -4,7 +4,7 @@
   "description": "Open-road racing for one or two",
   "scripts": {
     "start": "node tools/serve.mjs 8080",
-    "test": "node tools/test/physics.test.mjs && node tools/test/steps.test.mjs && node tools/test/blocked.test.mjs && node tools/test/occlude.test.mjs 60 3 && node tools/test/roofs.test.mjs && node tools/test/figure.test.mjs && node tools/test/shops.test.mjs && node tools/test/jobs.test.mjs && node tools/test/cable.test.mjs && node tools/test/meet.test.mjs && node tools/test/glow.test.mjs && node tools/test/woods.test.mjs && node tools/test/events.test.mjs 0/1"
+    "test": "node tools/test/physics.test.mjs && node tools/test/steps.test.mjs && node tools/test/blocked.test.mjs && node tools/test/occlude.test.mjs 60 3 && node tools/test/roofs.test.mjs && node tools/test/figure.test.mjs && node tools/test/shops.test.mjs && node tools/test/jobs.test.mjs && node tools/test/food.test.mjs && node tools/test/cable.test.mjs && node tools/test/meet.test.mjs && node tools/test/glow.test.mjs && node tools/test/woods.test.mjs && node tools/test/events.test.mjs 0/1"
   },
   "keywords": [],
   "author": "",

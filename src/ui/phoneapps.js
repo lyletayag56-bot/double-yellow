@@ -17,6 +17,7 @@ import { say as wears } from '../game/look.js';
 import { PATTERNS, PAIRS, COLOURS as LAMPS, DRIVES, KEYS, settings, surprise } from '../game/glow.js';
 import { Peek } from './glow.js';
 import { lineup, BONUS } from '../game/lineup.js';
+import { bag, book, paid, peekBag } from './foodpages.js';
 import { clamp, hypot2, fmtTime, lerp } from '../core/math.js';
 
 const PURPLE = '#6b45a0', num = n => Math.round(n).toLocaleString('en-US'), clock = s => `${s < 0 ? '−' : ''}${Math.floor(Math.abs(s) / 60)}:${String(Math.floor(Math.abs(s) % 60)).padStart(2, '0')}`;
@@ -47,8 +48,8 @@ function wallpaper(g, h) {
 }
 export const home = (p, ph) => {
   const g = p.g, G = ph.g, me = ph.p, at = G.at(me), D = ph.desk; wallpaper(g, G.hour); p.text(clockText(G.hour), 17, 82, 56, { w: 900, c: '#fff' }); p.text(where(G.world, at[0], at[1], at[2]) || 'Sorrel Island', 19, 104, 15.5, { w: 700, c: '#fff', max: 230 }); p.text(KINDS[G.wx.kind].name, 19, 123, 14, { w: 600, c: '#ffffffd0' });
-  HOME.forEach(([k, t], i) => { const x = 20 + (i % 3) * 84, y = 152 + (i / 3 | 0) * 118, on = p.hit(k, x - 6, y - 6, 74, 98, () => APPS[k].open ? APPS[k].open(ph) : ph.open(APPS[k]), { first: k === 'ride' }); if (on) { p.box(x - 5, y - 5, 72, 72, 20, C.line); } appIcon(g, k, x, y, 62); p.text(t, x + 31, y + 81, 14, { w: 700, c: '#fff', al: 'center', max: 82 }); const n = D && (k === 'ride' || k === 'food') ? D.offers[k].length : 0; if (n) { fl(g, C.red, g => g.arc(x + 58, y + 4, 10.5, 0, 7)); p.text(n, x + 58, y + 9, 13.5, { w: 900, c: '#fff', al: 'center' }); } });
-  if (ph.focus) { const w = 128, on = p.hit('away', W / 2 - w / 2, 488, w, 36, () => me.foot ? ph.P.pocket(me, true) : ph.P.close(me)); p.box(W / 2 - w / 2, 488, w, 36, 18, on ? '#ffffff66' : '#ffffff30'); if (on) p.edge(W / 2 - w / 2 - 2, 486, w + 4, 40, 20, C.line, 2.6); p.text(me.foot ? 'Put it away' : 'Hands on wheel', W / 2, 511, 14.5, { w: 800, c: '#fff', al: 'center' }); }
+  HOME.forEach(([k, t], i) => { const x = 20 + (i % 3) * 84, y = 142 + (i / 3 | 0) * 102, on = p.hit(k, x - 6, y - 6, 74, 92, () => APPS[k].open ? APPS[k].open(ph) : ph.open(APPS[k]), { first: k === 'ride' }); if (on) { p.box(x - 5, y - 5, 72, 72, 20, C.line); } appIcon(g, k, x, y, 62); p.text(t, x + 31, y + 81, 14, { w: 700, c: '#fff', al: 'center', max: 82 }); const n = D && (k === 'ride' || k === 'food') ? D.offers[k].length : 0; if (n) { fl(g, C.red, g => g.arc(x + 58, y + 4, 10.5, 0, 7)); p.text(n, x + 58, y + 9, 13.5, { w: 900, c: '#fff', al: 'center' }); } });
+  peekBag(p, ph, 14, 440, W - 28, 42); if (ph.focus) { const w = 128, on = p.hit('away', W / 2 - w / 2, 494, w, 34, () => me.foot ? ph.P.pocket(me, true) : ph.P.close(me)); p.box(W / 2 - w / 2, 494, w, 34, 17, on ? '#ffffff66' : '#ffffff30'); if (on) p.edge(W / 2 - w / 2 - 2, 492, w + 4, 38, 19, C.line, 2.6); p.text(me.foot ? 'Put it away' : 'Hands on wheel', W / 2, 516, 14.5, { w: 800, c: '#fff', al: 'center' }); }
   p.text(G.pf.purse === Infinity ? 'Unlimited cr' : cr(G.pf.d.cr), W / 2, 550, 15, { w: 800, c: '#fff', al: 'center' });
 }; home.dark = true; home.live = 1;
 
@@ -177,5 +178,5 @@ const night = (p, ph) => {
   L.forEach((b, i) => { const y = 172 + i * 48; p.box(12, y, W - 24, 43, 10, b.who ? C.line : '#fff'); p.text(i + 1, 30, y + 28, 18, { w: 900, al: 'center', c: b.who ? C.ink : C.grey }); p.text(b.who ? b.who === 'You' ? 'Your car' : b.who : b.e.name, 48, y + 20, 15.5, { w: 800, max: 150 }); p.text(b.who ? b.e.name : b.e.own, 48, y + 36, 12.5, { w: 600, c: b.who ? C.ink : C.grey, max: 150 }); p.text(b.total, W - 26, y + 29, 20, { w: 900, al: 'right' }); });
   const y = 172 + 5 * 48 + 4; if (S.d.best) p.text(`Your best so far: ${S.d.best} points`, W / 2, y + 12, 13.5, { w: 700, c: C.grey, al: 'center' }); const to = { x: 15, z: 1462, name: 'The Night Shift' }; p.button('way', 12, y + 26, W - 24, 48, 'Show the way', () => { G.guide(me, to); ph.home(); ph.open(drive); }, { first: true }); p.button('now', 12, y + 80, W - 24, 42, 'Take me there', () => { ph.P.close(me); G.fastTravel({ id: 'pl-night', x: N.x, z: N.z }); }, { c: C.ink, s: 15 });
 }; night.dark = true; night.live = .5;
-export const APPS = { home, drive, night, glow, ride: work('ride'), food: work('food'), offer, maps, messages, wallet, car, radio, weather, camera: { open: ph => { ph.P.close(ph.p); ph.g.photo(); } }, bill };
+export const APPS = { home, drive, night, glow, ride: work('ride'), food: work('food'), offer, maps, messages, wallet, car, radio, weather, camera: { open: ph => { ph.P.close(ph.p); ph.g.photo(); } }, bill, bag, book, paid };
 export { street, fmtTime, way, BRANDS };

@@ -169,7 +169,7 @@ export class Jobs {
 
   // ---- the money
   _paid(p) {
-    const g = this.g, D = this.desks[p.i], b = D.finish(); if (!b) return; this.now[p.i] = null; g.pf.pay(b.cr); g.pf.save(); const ph = g.phones.of(p); ph.home(); ph.open(PAGES.bill, b); ph.peek = 7; ph.dirty = true; g.audio.play('cash'); if (b.rank) setTimeout(() => g.audio.play('stripe'), 900); p.hud.message(cr(b.cr), `${b.stars} ${b.stars === 1 ? 'star' : 'stars'} from ${b.first}`, b.stars > 3 ? 'yellow' : 'dark', 3600); g.reroute();
+    const g = this.g, D = this.desks[p.i], b = D.finish(); if (!b) return; this.now[p.i] = null; { const k = g.meals.boost(p, 'full'); if (k > 1) { const m = Math.round(b.cr * (k - 1)); b.cr += m; b.lines.push(['Well fed', m]); } } g.pf.pay(b.cr); g.pf.save(); const ph = g.phones.of(p); ph.home(); ph.open(PAGES.bill, b); ph.peek = 7; ph.dirty = true; g.audio.play('cash'); if (b.rank) setTimeout(() => g.audio.play('stripe'), 900); p.hud.message(cr(b.cr), `${b.stars} ${b.stars === 1 ? 'star' : 'stars'} from ${b.first}`, b.stars > 3 ? 'yellow' : 'dark', 3600); g.reroute();
   }
 
   // ---- finding the way
