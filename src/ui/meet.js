@@ -23,7 +23,7 @@ export class Nights {
   // ---- every frame of the game
   update(dt) {
     const g = this.g, S = this.show, P = g.players, busy = g.race || g.versus, d = g.pf.d.meet ||= {}; if (d !== S.d) S.load(d); /* somebody started all over */ S.level = busy ? 0 : g.engine.qName === 'low' ? 1 : 2; const jump = Math.abs(g.hour - (this.hour ?? g.hour)) > .2 && Math.abs(g.hour - this.hour) < 23.8; this.hour = g.hour; const had = S.ring; S.update(dt, g.hour, P.map(p => { const a = g.at(p); return { x: a[0], z: a[2] }; }), jump); if (had && had !== S.ring) this._hush(had);
-    /* the car in the ring is as solid as a plane that taxies */ const L = g.world.movers ||= [], b = S.mover, i = this.box ? L.indexOf(this.box) : -1; if (i >= 0 && this.box !== b) L.splice(i, 1); if (b && !L.includes(b)) L.push(b); this.box = b; const r = S.on && S.ring; if (r?.vis) { if (!r.voice) { r.player = -1; g.voices(r, -1); } if (S.near < 130) g.engine.fx.car(r, dt, true, false); }
+    /* the car in the ring is as solid as a plane that taxies */ const L = g.world.movers ||= [], b = S.mover, i = this.box ? L.indexOf(this.box) : -1; if (i >= 0 && this.box !== b) L.splice(i, 1); if (b && !L.includes(b)) L.push(b); this.box = b; const r = S.on && S.ring; if (r?.vis) { if (!r.voice) { r.player = -1; g.voices(r, -1); } if (S.near < 130) g.engine.fx.car(r, dt, S.near, false); }
     if (S.news) { S.news = false; this._call(); } for (const p of P) this._watch(p, dt);
   }
   /** Nobody is playing any more: everything is taken down. */

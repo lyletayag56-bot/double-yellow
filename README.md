@@ -192,6 +192,17 @@ Rain and snow take grip by type of tyre (`weatherGrip()` in `src/vehicles/physic
 
 It does not rain indoors: a new building one can enter, or a new roof to stand under, belongs in `roofs.js` (a place with a `roofs` list of its own is asked by it). `node tools/test/roofs.test.mjs` goes through all of them.
 
+## Dust, stones, leaves and spray
+
+Something comes off the wheels on every road, and it is what lies there: dust and small stones on tarmac, more of both at the edge and on tracks, red dust in the canyons, sand by the sea, salt on the pan, leaves of the trees that really stand beside the road, petals below the blossom, blades of grass and lumps of earth on a meadow, stalks in the corn, powder and crumbs in the snow, mud, spray, and a splash in every deep puddle. Spinning, sliding, braking and landing throw more of it. Every vehicle near a player does it, trailers too. Settings, Graphics, "Dust and spray from the wheels" goes from off to a lot.
+
+| File | What it does |
+|---|---|
+| `src/game/grit.js` | The rules: `look()` says what lies at a place, `_wheel()` what one wheel throws up there. `DUST`, `LITTER` and the other tables have the colours and the leaves of every kind of tree. Nothing is drawn here. |
+| `src/render/grit.js` | Draws it. Each particle is written down once, when it comes off the wheel; where it is after that is worked out on the graphics card. `MANY` is how many there can be at every level of graphics. |
+
+When many cars are about, everybody gets a little less, so the limit holds. Sun, shadows, street lamps, headlights, underglow and the red lights behind a car all shine on the dust.
+
 ## Radio
 
 Press J while driving (D-pad left on a gamepad, the FM button on a phone) to open the radio, N for the next station and K for the next song. Four stations belong to the island. Live FM finds real stations by country, kind or name and plays them as they are on air; the ones you keep join the island's. While a live station is on, N goes along the list it was picked from and passes over stations that do not answer.
@@ -373,6 +384,8 @@ Everything in the scene is put in its place once a frame, right after the system
     node tools/test/cable.test.mjs        # "rope", "door", "walk", "square" or "road": the cable car and the second summit
     node tools/test/skyride.mjs           # the same in the real game: keys, two players, gamepad, fingers
     node tools/test/meet.test.mjs         # the car show: two hundred evenings, the room, points and prizes, every wheel on the ground, the crowd
+    node tools/test/grit.test.mjs         # "roads", "land", "weather", "wheels" or "many": what comes off the wheels on every road, and how much of it
+    node tools/test/grit.mjs              # "road", "wet", "two" or "setting": the same in the real game with real keys, and whether every shader compiles
     node tools/test/glow.test.mjs         # the light under the cars: every pattern with every setting, speed, flashes, colours, the texture
     node tools/test/glow.mjs              # "garage", "phone", "show" or "traffic": the same in the real game with real keys
     node tools/test/meet.mjs              # "vote", "foot", "two" or "day": the same in the real game with real keys
